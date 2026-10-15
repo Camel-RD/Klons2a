@@ -215,12 +215,11 @@ namespace KlonsF.FormsReportParams
             lbCm.BackColor = System.Drawing.SystemColors.Control;
             lbCm.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             lbCm.FormattingEnabled = true;
-            lbCm.ItemHeight = 16;
-            lbCm.Items.AddRange(new object[] { "Debitoru, kreditoru apgrozijumu pārskats", "Debitoru, kreditoru apgrozijumu pārskats pa kontiem", "Rēķinu saraksts", "Rēķinu un maksājumu saraksts", "Neapmaksātie rēķini", "Neapmaksātie rēķini - līdz norādītajam datumam" });
+            lbCm.Items.AddRange(new object[] { "Debitoru, kreditoru apgrozijumu pārskats", "Debitoru, kreditoru apgrozijumu pārskats pa kontiem", "Rēķinu saraksts", "Rēķinu un maksājumu saraksts", "Neapmaksātie rēķini", "Neapmaksātie rēķini - līdz norādītajam datumam", "Salīdzināšanas akts" });
             lbCm.Location = new System.Drawing.Point(11, 109);
             lbCm.Margin = new System.Windows.Forms.Padding(2);
             lbCm.Name = "lbCm";
-            lbCm.Size = new System.Drawing.Size(380, 114);
+            lbCm.Size = new System.Drawing.Size(380, 130);
             lbCm.TabIndex = 6;
             lbCm.MouseDoubleClick += lbCm_MouseDoubleClick;
             // 
@@ -228,7 +227,7 @@ namespace KlonsF.FormsReportParams
             // 
             myLabel1.BorderColor = System.Drawing.SystemColors.ControlDarkDark;
             myLabel1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            myLabel1.Location = new System.Drawing.Point(7, 244);
+            myLabel1.Location = new System.Drawing.Point(7, 246);
             myLabel1.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             myLabel1.Name = "myLabel1";
             myLabel1.Padding = new System.Windows.Forms.Padding(2);

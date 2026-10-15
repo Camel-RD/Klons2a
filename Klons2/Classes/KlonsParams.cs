@@ -760,6 +760,31 @@ namespace KlonsF.Classes
             set { SetParamStr("PmtTrxIdFmt", value); }
         }
 
+        public string SalAktsSignature
+        {
+            get { return GetParamStr("SalAktsSignature"); }
+            set { SetParamStr("SalAktsSignature", value); }
+        }
+
+        public string SalAktsPhone
+        {
+            get { return GetParamStr("SalAktsPhone"); }
+            set { SetParamStr("SalAktsPhone", value); }
+        }
+
+        public string SalAktsEmail
+        {
+            get { return GetParamStr("SalAktsEmail"); }
+            set { SetParamStr("SalAktsEmail", value); }
+        }
+
+        public int SalAktsWaitDays
+        {
+            get { return GetParamInt("SalAktsWaitDays")??15; }
+            set { SetParamInt("SalAktsWaitDays", value); }
+        }
+
+
         private bool roundupset = false;
         private bool roundup = false;
 

@@ -1,4 +1,12 @@
-﻿using System;
+﻿using KlonsF.Classes;
+using KlonsF.DataSets.klonsRepDataSetTableAdapters;
+using KlonsF.Forms;
+using KlonsLIB.Forms;
+using KlonsLIB.Misc;
+using MathNet.Numerics.Distributions;
+using Microsoft.Reporting.WinForms;
+using NPOI.SS.UserModel;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -7,12 +15,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using KlonsF.Classes;
-using KlonsF.Forms;
-using KlonsF.DataSets.klonsRepDataSetTableAdapters;
-using KlonsLIB.Forms;
-using KlonsLIB.Misc;
-using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
@@ -123,10 +125,16 @@ namespace KlonsF.FormsReportParams
         {
             DoOnF5(sender as ComboBox);
         }
+
         private void lbCm_MouseDoubleClick(object sender, MouseEventArgs e)
         {
             MyData.ReportHelperF.CheckForErrors(() =>
             {
+                if (lbCm.SelectedIndex == 6)
+                {
+                    PrepareSalAktsReport();
+                    return;
+                }
                 DoIt();
             });
         }
@@ -144,7 +152,7 @@ namespace KlonsF.FormsReportParams
         public override void SaveParams()
         {
             MyData.Params.RSD = tbSD.Text;
-            MyData.Params.RED= tbED.Text;
+            MyData.Params.RED = tbED.Text;
             MyData.Params.RACX = cbAC.Text;
             MyData.Params.RPER = cbClid.Text;
         }
@@ -162,7 +170,7 @@ namespace KlonsF.FormsReportParams
             startDateStr = Utils.DateToString(startDate);
             endDateStr = Utils.DateToString(endDate);
 
-            ac = cbAC.Text.Replace('*','%');
+            ac = cbAC.Text.Replace('*', '%');
             clid = cbClid.Text;
 
             if (ac == "") ac = "%";
@@ -177,6 +185,11 @@ namespace KlonsF.FormsReportParams
         {
             MyData.ReportHelperF.CheckForErrors(() =>
             {
+                if (lbCm.SelectedIndex == 6)
+                {
+                    PrepareSalAktsReport();
+                    return;
+                }
                 DoIt();
             });
         }
@@ -185,6 +198,11 @@ namespace KlonsF.FormsReportParams
         {
             MyData.ReportHelperF.CheckForErrors(() =>
             {
+                if (lbCm.SelectedIndex == 6)
+                {
+                    PrepareSalAktsReport();
+                    return;
+                }
                 PrepareTableReport();
             });
         }
@@ -214,7 +232,7 @@ namespace KlonsF.FormsReportParams
             if (!string.IsNullOrEmpty(lbClName.Text))
                 s = string.Format("{0} {1}", s, lbClName.Text);
 
-            
+
             string rtitle = "";
 
             switch (selectedreport)
@@ -372,7 +390,77 @@ namespace KlonsF.FormsReportParams
             }
 
         }
+
+        public void PrepareSalAktsReport()
+        {
+            string rt = Check();
+            if (rt != "OK")
+            {
+                MyMainForm.ShowWarning(rt);
+                return;
+            }
+            SaveParams();
+
+            ROps2aTableAdapter ad2a = MyData.GetKlonsFRepAdapter("ROps2a") as ROps2aTableAdapter;
+            TRepA1TableAdapter ada1 = MyData.GetKlonsFRepAdapter("TRepA1") as TRepA1TableAdapter;
+
+            int selectedreport = lbCm.SelectedIndex;
+
+            List<RepRowSalAkts2> reprows = null;
+            List<RepRowPersonsDocs> reprowsdocs = null;
+
+            ad2a.FillBy_pers_11(MyData.DataSetKlonsFRep.ROps2a, startDate, endDate, ac, clid);
+            MyData.ReportHelperF.PrepareRops2a();
+            var table_apgr = MyData.DataSetKlonsFRep.ROps2a;
+            reprows = table_apgr.Select(x => RepRowSalAkts2.MakeFrom(x)).ToList();
+
+            var dt1 = new DateTime(2000, 1, 1);
+            ada1.FillBy_pers_17(MyData.DataSetKlonsFRep.TRepA1, dt1, endDate, ac, clid);
+            var table_docs = MyData.DataSetKlonsFRep.TRepA1;
+            reprowsdocs = table_docs.Select(x => RepRowPersonsDocs.MakeFrom(x, 0))
+                .OrderBy(x => x.Code)
+                .ThenBy(x => x.Dt)
+                .ToList();
+            var dic_docs = reprowsdocs
+                .GroupBy(x => x.Code + x.Ac)
+                .ToDictionary(x => x.Key, y => y.OrderBy(z => z.Dt).ToList());
+
+            foreach (var reprow in reprows)
+            {
+                if (dic_docs.TryGetValue(reprow.Code + reprow.Ac, out var list_docs))
+                {
+                    reprow.Docs = list_docs;
+                }
+                else
+                {
+                    reprow.Docs = [];
+                }
+            }
             
+            var reprows2 = reprows.SelectMany(x => x.MakeFrom(x.Docs)).ToList();
+
+            var maindata = new RepRowSalAkts1()
+            {
+                CompName = MyData.Params.CompName,
+                CompRegNr = MyData.Params.CompRegNr,
+                CompAddress = MyData.Params.CompAddr,
+                DateStart = startDateStr,
+                DateEnd = endDateStr,
+            };
+
+            string s = $"Periods: {startDate:dd.MM.yyyy} - {endDate:dd.MM.yyyy}; Konts: [{cbAC.Text}]";
+            if (!string.IsNullOrEmpty(lbACName.Text))
+                s = $"{s} {lbACName.Text}";
+            if (!string.IsNullOrEmpty(cbClid.Text))
+                s = $"{s}; Persona: [{cbClid.Text}]";
+            if (!string.IsNullOrEmpty(lbClName.Text))
+                s = $"{s} {lbClName.Text}";
+
+            var frm = MyMainForm.ShowForm(typeof(FormRep_SalAkts)) as FormRep_SalAkts;
+            frm.Title = s;
+            frm.SetData(maindata, reprows, reprows2);
+        }
+
         public List<RepRowPersonsApgr> PrepareRepApgr1(DataSets.klonsRepDataSet.ROps2aDataTable table)
         {
             var reprows = table.Select(x => RepRowPersonsApgr.MakeFrom(x, 0)).ToList();
@@ -381,7 +469,7 @@ namespace KlonsF.FormsReportParams
                 Kind = 2,
                 Code = "KOPĀ"
             };
-            foreach(var row in reprows)
+            foreach (var row in reprows)
             {
                 reptotalrow.Deb0 += row.Deb0;
                 reptotalrow.Cred0 += row.Cred0;
@@ -490,5 +578,6 @@ namespace KlonsF.FormsReportParams
             reprows2.Add(reptotalrow);
             return reprows2;
         }
+
     }
 }

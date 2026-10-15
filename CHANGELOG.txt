@@ -1,3 +1,8 @@
+v2026.10.#02
+	Personu atskaites:
+		pievienota salīdzināšanas akta veidlapa
+		neapmaksāto rēķinu parskatam pievienota Saldo kolonna
+
 v2026.10.#01
 	Noliktava:
 		rēķinu veidlapas korekcijas

@@ -87,6 +87,7 @@ namespace KlonsA.Forms
 
         private string CheckParamsA()
         {
+            Validate();
             if (string.IsNullOrEmpty(cbYear.Text) || string.IsNullOrEmpty(cbMonth.Text))
                 return "Nav norādīts gads un mēnesis.";
             if (!int.TryParse(cbYear.Text, out Year) || !int.TryParse(cbMonth.Text, out Month) ||

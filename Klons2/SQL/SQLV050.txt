@@ -1,0 +1,160 @@
+SET TERM ^ ;
+
+CREATE PROCEDURE SP_F_REP_PERS_17(
+  SDT DATE,
+  EDT DATE,
+  PAC VARCHAR(8),
+  PCLID VARCHAR(15))
+RETURNS (
+  ID TYPE OF COLUMN F_TREPA1.ID,
+  SPID TYPE OF COLUMN F_TREPA1.SPID,
+  AC TYPE OF COLUMN F_OPS.AC11,
+  I1 TYPE OF COLUMN F_TREPA1.I1,
+  NM TYPE OF COLUMN F_TREPA1.NM,
+  DT TYPE OF COLUMN F_TREPA1.DT,
+  ST TYPE OF COLUMN F_TREPA1.ST,
+  NR TYPE OF COLUMN F_TREPA1.NR,
+  S1 TYPE OF COLUMN F_TREPA1.S1,
+  S2 TYPE OF COLUMN F_TREPA1.S2,
+  S3 TYPE OF COLUMN F_TREPA1.S3,
+  S4 TYPE OF COLUMN F_TREPA1.S4)
+AS
+begin
+-- neapmaksātās pavadzīmess no :sdt līdz :edt
+
+    FOR SELECT
+        gen_id(GEN_F_TREPA1_ID, 1) as ID,
+        current_connection as SPID,
+        T2.AC AS AC,
+        T2.ClId AS i1,
+        F_Persons.Name AS nm,
+        T2.dt AS dt,
+        T2.DocSt AS st,
+        T2.DocNr AS nr,
+        T2.BDb AS s1,
+        T2.BCr AS s2,
+        0.0 AS s3, 
+        0.0 AS s4
+    FROM
+    (
+        SELECT
+            Ac,
+            ClId,
+            COALESCE(MAX(dtx),
+            MIN(dt)) AS dt,
+            DocSt,
+            DocNr,
+            SUM(TDb) AS BDb,
+            SUM(TCr) AS BCr
+        FROM
+        (
+            SELECT 
+                F_OPS.AC11 AS Ac,
+                F_OPSd.ClId AS ClId,
+                F_OPSd.Dete AS dt,
+                F_OPSd.DocSt AS DocSt,
+                F_OPSd.DocNr AS DocNr,
+                F_OPS.Summ AS TDb,
+                0.00 AS TCr,
+                iif(:pac starting '2', F_OPSd.Dete, null) as dtx
+
+            FROM 
+                F_OPSd JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                INNER JOIN F_AcP21 ON F_OPS.AC11 = F_AcP21.AC
+            WHERE 
+                F_OPSD.dete BETWEEN :SDT AND :EDT AND
+                F_OPS.AC11 LIKE :pac AND
+                F_AcP21.id2 IN ('DB','KR') AND
+                (:pclid IS NULL OR F_OPSd.ClId = :pclid)
+
+            UNION ALL
+
+            SELECT 
+                F_OPS.AC21 AS Ac,
+                F_OPSd.ClId AS ClId,
+                F_OPSd.Dete AS dt,
+                F_OPSd.DocSt AS DocSt,
+                F_OPSd.DocNr AS DocNr,
+                0.00 AS TDb,
+                F_OPS.Summ AS TCr,
+                iif(:pac starting '5', F_OPSd.Dete, null) as dtx
+
+            FROM 
+                F_OPSd JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                INNER JOIN F_AcP21 ON F_OPS.AC21 = F_AcP21.AC
+            WHERE 
+                F_OPSD.dete BETWEEN :SDT AND :EDT AND
+                F_OPS.AC21 LIKE :pac AND
+                F_AcP21.id2 IN ('DB','KR') AND
+                (:pclid IS NULL OR F_OPSd.ClId = :pclid)
+
+            UNION ALL
+
+            SELECT 
+                F_DOCS0.AC AS Ac,
+                F_DOCS0.ClId AS ClId,
+                F_DOCS0.Dete AS dt,
+                F_DOCS0.DocSt AS DocSt,
+                F_DOCS0.DocNr AS DocNr,
+                F_DOCS0.Summ AS TDb,
+                0.00 AS TCr,
+                iif(:pac starting '2', F_DOCS0.Dete, null) as dtx
+
+            FROM 
+                F_DOCS0
+                INNER JOIN F_AcP21 ON F_DOCS0.AC = F_AcP21.AC
+            WHERE 
+                F_DOCS0.Summ > 0.0 AND
+                F_DOCS0.AC LIKE :pac AND
+                F_AcP21.id2 IN ('DB','KR') AND
+                (:pclid IS NULL OR F_DOCS0.ClId = :pclid)
+
+            UNION ALL
+
+            SELECT 
+                F_DOCS0.AC AS Ac,
+                F_DOCS0.ClId AS ClId,
+                F_DOCS0.Dete AS dt,
+                F_DOCS0.DocSt AS DocSt,
+                F_DOCS0.DocNr AS DocNr,
+                0.00 AS TDb,
+                -F_DOCS0.Summ AS TcR,
+                iif(:pac starting '5', F_DOCS0.Dete, null) as dtx
+
+            FROM 
+                F_DOCS0
+                INNER JOIN F_AcP21 ON F_DOCS0.AC = F_AcP21.AC
+            WHERE 
+                F_DOCS0.Summ < 0.0 AND
+                F_DOCS0.AC LIKE :pac AND
+                F_AcP21.id2 IN ('DB','KR') AND
+                (:pclid IS NULL OR F_DOCS0.ClId = :pclid)
+
+        ) AS T1
+
+        GROUP BY T1.AC, T1.ClId, T1.DocSt, T1.DocNr
+
+    ) AS T2    
+    
+    INNER JOIN F_Persons ON F_Persons.ClId = T2.Clid
+    
+    WHERE BDb <> BCr
+    ORDER BY ac, i1, dt, nr
+
+    into
+        :id, :spid, :ac, :i1, :nm, :dt, :st, :nr,
+        :s1, :s2, :s3, :s4
+    do
+    begin
+        suspend;
+    end
+end
+^
+
+SET TERM ; ^
+
+GRANT EXECUTE ON PROCEDURE SP_F_REP_PERS_17 TO KLONS WITH GRANT OPTION;
+
+UPDATE Params
+SET PVALUE = '050'
+WHERE PNAME = 'version';

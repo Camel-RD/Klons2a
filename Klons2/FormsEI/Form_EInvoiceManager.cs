@@ -792,6 +792,7 @@ namespace KlonsM.FormsEI
 
         void SendEmails()
         {
+            dgvInvoiceList.EndEdit();
             var selected_invoices = InvoiceList_Filtered.Where(x => x.Checked).ToList();
             if (selected_invoices.Count == 0)
             {

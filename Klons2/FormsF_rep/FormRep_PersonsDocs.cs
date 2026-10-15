@@ -63,6 +63,7 @@ namespace KlonsF.FormsReportParams
     {
         public int Kind = 0;
         public bool IsFirstInGroup = false;
+        public string Ac { get; set; }
         public string Code { get; set; }
         public string Name { get; set; }
         public DateTime Dt { get; set; }
@@ -77,6 +78,7 @@ namespace KlonsF.FormsReportParams
         {
             var ret = new RepRowPersonsDocs()
             {
+                Ac = dr.ac,
                 Code = dr.i1,
                 Name = dr.nm,
                 Dt = dr.dt,
