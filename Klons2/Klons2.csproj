@@ -178,10 +178,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
-    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
     <PackageReference Include="Refit" Version="8.0.0" />
     <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.0.0" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FirebirdSql.Data.FirebirdClient" Version="10.3.1" />
@@ -207,11 +205,13 @@
     <None Remove="SQL\SQLV045.txt" />
     <None Remove="SQL\SQLV046.txt" />
     <None Remove="SQL\SQLV050.txt" />
+    <None Remove="SQL\SQLV051.txt" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="SQL\SQLV045.txt" />
     <EmbeddedResource Include="SQL\SQLV046.txt" />
     <EmbeddedResource Include="SQL\SQLV050.txt" />
+    <EmbeddedResource Include="SQL\SQLV051.txt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="SourceGrid">

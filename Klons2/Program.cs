@@ -30,7 +30,7 @@ namespace KlonsF
             try
             {
                 var ci_lv = new CultureInfo("lv-LV", true);
-                //ci_lv.NumberFormat.NumberDecimalSeparator = ".";
+                ci_lv.NumberFormat.NumberDecimalSeparator = ".";
                 ci_lv.NumberFormat.NumberGroupSeparator = " ";
                 CultureInfo.CurrentCulture = ci_lv;
             }

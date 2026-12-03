@@ -23,10 +23,11 @@ namespace KlonsF.Classes
         }
 
         private static string[] dbversions =
-            new string[] { "003", "012", "023", "024", "027", "035", "042", "044", "045", "046", "050"};
+            new string[] { "003", "012", "023", "024", "027", "035", "042", "044", "045", "046", "050",
+                "051"};
 
         private static string[] dbversions_silentupgrade =
-            new string[] { "046" };
+            new string[] { "046", "051" };
 
         public static bool HasUpgrade(string db_ver, string app_ver)
         {

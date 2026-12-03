@@ -1,0 +1,56 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/KlonsChat/">
+    <Project Path="KlonsChat/KlonsChatAdmin/KlonsChatAdmin.csproj" />
+    <Project Path="KlonsChat/KlonsChatApiServer/KlonsChatApiServer.csproj" />
+    <Project Path="KlonsChat/KlonsChatDb/KlonsChatDb.csproj" />
+    <Project Path="KlonsChat/KlonsChatDto/KlonsChatDto.csproj" />
+  </Folder>
+  <Folder Name="/XmlTools/">
+    <Project Path="XmlTools/EInvoiceLib/EInvoiceLib.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|x86" Project="x86" />
+    </Project>
+    <Project Path="XmlTools/EInvoiceXSL/EInvoiceXSL.shproj" />
+    <Project Path="XmlTools/XmlTools/XmlTools.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|x86" Project="x86" />
+    </Project>
+    <Project Path="XmlTools/XmlValidatorDll/XmlValidatorDll.csproj">
+      <Platform Solution="Debug|x64" Project="x64" />
+      <Platform Solution="Debug|x86" Project="x86" />
+    </Project>
+  </Folder>
+  <Project Path="DataObjects/DataObjects.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="Klons1.DataSets/Klons1.DataSets.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="Klons2.DataSets/Klons2.DataSets.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="Klons2/Klons2.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="KlonsLIB/KlonsLIB.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="MyReportLib/MyReportLib.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+  <Project Path="NotyfyProp/NotyfyProp.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+  </Project>
+</Solution>
