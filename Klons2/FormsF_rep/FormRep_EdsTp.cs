@@ -1,4 +1,8 @@
-﻿using System;
+﻿using KlonsF.Classes;
+using KlonsF.ClassesF;
+using KlonsF.FormsF_rep;
+using KlonsLIB.Misc;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -9,9 +13,6 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Serialization;
-using KlonsF.Classes;
-using KlonsF.ClassesF;
-using KlonsLIB.Misc;
 
 namespace KlonsF.FormsReportParams
 {
@@ -145,7 +146,7 @@ namespace KlonsF.FormsReportParams
                 "Valsts sociālās apdrošināšanas obligātās iemaksas - Minimālās VSAOI - Aprēķins", "VSAOI - Min",
                 "Valsts sociālās apdrošināšanas obligātās iemaksas - Minimālās VSAOI - Pārrēķins", "VSAOI - Min - pārrēķins"
             };
-        
+
         public string GetTitleShort1(string titlefull)
         {
             for (int i = 0; i < titlemap1.Length; i += 2)
@@ -157,7 +158,7 @@ namespace KlonsF.FormsReportParams
 
         public string GetTitleShort2(string titlefull)
         {
-            for(int i = 0; i < titlemap2.Length; i += 2)
+            for (int i = 0; i < titlemap2.Length; i += 2)
             {
                 if (titlemap2[i] == titlefull) return titlemap2[i + 1];
             }
@@ -189,6 +190,17 @@ namespace KlonsF.FormsReportParams
             return ret;
         }
 
+        public List<TPTransakcija> GetDeklarēts2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            var trs = EdsTp.Transakcijas
+                .Where(x => x.PeriodsLidz >= dt1 && x.PeriodsLidz <= dt2 ||
+                        x.Datums >= dt1 && x.Datums <= dt2)
+                .Where(x => x.Aprekins == "Aprēķins" && x.Info == "Deklarēts")
+                .Where(x => x.IenemumuVeids == reprow.Title1 && x.SaistibasVeids == reprow.Title2)
+                .ToList();
+            return trs;
+        }
+
         public List<RepRowEdsTp> GetNokavējumaNauda()
         {
             var trs = EdsTp.Transakcijas
@@ -212,11 +224,21 @@ namespace KlonsF.FormsReportParams
             return ret;
         }
 
+        public List<TPTransakcija> GetNokavējumaNauda2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            var trs = EdsTp.Transakcijas
+                .Where(x => x.Datums >= dt1 && x.Datums <= dt2)
+                .Where(x => x.Aprekins == "Aprēķins" && x.Info == "Nokavējuma naudas aprēķins")
+                .Where(x => x.IenemumuVeids == reprow.Title1)
+                .ToList();
+            return trs;
+        }
+
         public List<RepRowEdsTp> GetCits()
         {
             var trs = EdsTp.Transakcijas
                 .Where(x => x.Datums >= StartDate && x.Datums <= EndDate)
-                .Where(x => x.Aprekins == "Aprēķins" && 
+                .Where(x => x.Aprekins == "Aprēķins" &&
                     x.Info != "Nokavējuma naudas aprēķins" &&
                     x.Info != "Deklarēts" &&
                     x.Info != "FIFO savstarpējā segšana" &&
@@ -228,6 +250,7 @@ namespace KlonsF.FormsReportParams
             {
                 var reprow = new RepRowEdsTp();
                 reprow.Title1 = gr_tr.Key.IenemumuVeids;
+                reprow.Title2 = gr_tr.Key.Info;
                 reprow.TitleFull = gr_tr.Key.IenemumuVeids;
                 reprow.TitleShort = GetTitleShort1(reprow.TitleFull) + " - " + gr_tr.Key.Info;
                 ret.Add(reprow);
@@ -237,6 +260,20 @@ namespace KlonsF.FormsReportParams
                 .OrderBy(x => x.TitleShort)
                 .ToList();
             return ret;
+        }
+
+        public List<TPTransakcija> GetCits2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            var trs = EdsTp.Transakcijas
+                .Where(x => x.Datums >= dt1 && x.Datums <= dt2)
+                .Where(x => x.Aprekins == "Aprēķins" &&
+                    x.Info != "Nokavējuma naudas aprēķins" &&
+                    x.Info != "Deklarēts" &&
+                    x.Info != "FIFO savstarpējā segšana" &&
+                    x.Info != "PVN apstiprināts samazinājums")
+                .Where(x => x.IenemumuVeids == reprow.Title1 && x.Info == reprow.Title2)
+                .ToList();
+            return trs;
         }
 
         public List<RepRowEdsTp> GetIemaksa()
@@ -252,6 +289,23 @@ namespace KlonsF.FormsReportParams
         public List<RepRowEdsTp> GetIeskaits()
         {
             return GetIemaksaAtmaksaIeskaits((x) => x.Aprekins == "Aprēķins" && x.Info == "FIFO savstarpējā segšana");
+        }
+
+
+        public List<TPTransakcija> GetIemaksa2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            return GetIemaksaAtmaksaIeskaits2((x) => x.Aprekins == "Iemaksa", reprow, dt1, dt2);
+        }
+
+        public List<TPTransakcija> GetAtmaksa2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            return GetIemaksaAtmaksaIeskaits2((x) => x.Aprekins == "Atmaksa", reprow, dt1, dt2);
+        }
+
+        public List<TPTransakcija> GetIeskaits2(RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            return GetIemaksaAtmaksaIeskaits2((x) => x.Aprekins == "Aprēķins" && x.Info == "FIFO savstarpējā segšana",
+                reprow, dt1, dt2);
         }
 
         public List<RepRowEdsTp> GetIemaksaAtmaksaIeskaits(Func<TPTransakcija, bool> func_filter)
@@ -270,6 +324,7 @@ namespace KlonsF.FormsReportParams
             {
                 var reprow = new RepRowEdsTp();
                 reprow.Title1 = gr_tr.Key.IenemumuVeids;
+                reprow.Title2 = gr_tr.Key.SummasVeids;
                 reprow.TitleFull = gr_tr.Key.IenemumuVeids;
                 reprow.TitleShort = GetTitleShort1(reprow.TitleFull);
                 gr_tr.ForEach(x => reprow.AddVal(x.Datums, Year, -x.Summa));
@@ -282,6 +337,7 @@ namespace KlonsF.FormsReportParams
             {
                 var reprow = new RepRowEdsTp();
                 reprow.Title1 = gr_tr.Key;
+                reprow.Title2 = "KOPĀ";
                 reprow.TitleFull = gr_tr.Key;
                 reprow.TitleShort = GetTitleShort1(reprow.TitleFull);
                 gr_tr.ForEach(x => reprow.AddVal(x.Datums, Year, -x.Summa));
@@ -290,7 +346,7 @@ namespace KlonsF.FormsReportParams
             ret_ps = ret_ps.OrderBy(x => x.TitleShort).ToList();
             ret_kn = ret_kn.OrderBy(x => x.TitleShort).ToList();
             ret_t = ret_t.OrderBy(x => x.TitleShort).ToList();
-            if(ret_ps.Count > 0)
+            if (ret_ps.Count > 0)
             {
                 var reprow = new RepRowEdsTp();
                 reprow.TitleShort = "--PAMATSUMMA--";
@@ -312,6 +368,18 @@ namespace KlonsF.FormsReportParams
                 ret.AddRange(ret_t);
             }
             return ret;
+        }
+
+        public List<TPTransakcija> GetIemaksaAtmaksaIeskaits2(Func<TPTransakcija, bool> func_filter,
+            RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            var trs = EdsTp.Transakcijas
+                .Where(x => x.Datums >= dt1 && x.Datums <= dt2)
+                .Where(x => func_filter(x))
+                .Where(x => x.IenemumuVeids == reprow.Title1)
+                .Where(x => x.SummasVeids == reprow.Title2 || reprow.Title2 == "KOPĀ")
+                .ToList();
+            return trs;
         }
 
         private void btImport_Click(object sender, EventArgs e)
@@ -337,7 +405,7 @@ namespace KlonsF.FormsReportParams
 
         public void ShowReport(int repid)
         {
-            if(cbReport.SelectedIndex != repid)
+            if (cbReport.SelectedIndex != repid)
             {
                 cbReport.SelectedIndex = repid;
                 return;
@@ -350,13 +418,73 @@ namespace KlonsF.FormsReportParams
             else if (repid == 5) dgvRows.DataSource = RepRowsCits;
             dgcMp.Visible = repid == 0;
             dgvRows.AutoResizeColumn(dgcTitleShort.Index);
+        }
 
+        public void ShowReport2(int repid, RepRowEdsTp reprow, DateTime dt1, DateTime dt2)
+        {
+            if (cbReport.SelectedIndex != repid)
+            {
+                cbReport.SelectedIndex = repid;
+                return;
+            }
+            var trs = repid switch
+            {
+                0 => GetDeklarēts2(reprow, dt1, dt2),
+                1 => GetNokavējumaNauda2(reprow, dt1, dt2),
+                2 => GetIemaksa2(reprow, dt1, dt2),
+                3 => GetAtmaksa2(reprow, dt1, dt2),
+                4 => GetIeskaits2(reprow, dt1, dt2),
+                _ => GetCits2(reprow, dt1, dt2)
+            };
+            FormRep_EdsTp2.ShowModal(trs);
+        }
+
+        public void ShowReport2(int rowindex, int columnindex)
+        {
+            if (cbReport.SelectedIndex == -1 || EdsTp == null || EdsTp.Transakcijas.Length == 0) return;
+            if (rowindex < 0 || columnindex < 0) return;
+            var reprow = dgvRows.Rows[rowindex].DataBoundItem as RepRowEdsTp;
+            if (reprow == null) return;
+            DateTime dt1 = StartDate;
+            DateTime dt2 = EndDate;
+            var propnm = dgvRows.Columns[columnindex].DataPropertyName;
+            if (propnm == nameof(RepRowEdsTp.TitleShort))
+            {
+                dt1 = new DateTime(2000, 1, 1);
+            }
+            else if (propnm == nameof(RepRowEdsTp.Mp))
+            {
+                dt1 = new DateTime(2000, 1, 1);
+                dt2 = StartDate.AddDays(-1);
+            }
+            else if (propnm.StartsWith('M'))
+            {
+                int mt = int.Parse(propnm.Substring(1));
+                dt1 = new DateTime(Year, mt, 1);
+                dt2 = Utils.LastDayOfMonth(dt1);
+            }
+            else
+            {
+                return;
+            }
+            ShowReport2(cbReport.SelectedIndex, reprow, dt1, dt2);
         }
 
         private void cbReport_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (IsLoading || cbReport.SelectedIndex == -1) return;
             ShowReport(cbReport.SelectedIndex);
+        }
+
+        private void dgvRows_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            ShowReport2(e.RowIndex, e.ColumnIndex);
+        }
+
+        private void cmTrList_Click(object sender, EventArgs e)
+        {
+            if (dgvRows.CurrentCell == null) return;
+            ShowReport2(dgvRows.CurrentCell.RowIndex, dgvRows.CurrentCell.ColumnIndex);
         }
     }
 

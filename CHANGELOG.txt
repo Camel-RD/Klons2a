@@ -1,3 +1,9 @@
+v2026.12.#01
+	Algas
+		pievienotas 2027. gada likmes un svētku dienas
+	EDS transakciju pārskats
+		pievienota iespēja iegū kopsavilkuma summās iekļauto transakciju sarakstu
+
 v2026.10.#02
 	Personu atskaites:
 		pievienota salīdzināšanas akta veidlapa

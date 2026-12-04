@@ -34,7 +34,7 @@ namespace KlonsF.Classes
         private DataSetHelper _klonsARepDataSetHelper = null;
 
         public string Version = "051";
-        public string VersionStr = "2026.11.#1";
+        public string VersionStr = "2026.12.#1";
 
         public readonly string SettingsFileName = GetBasePath() + "\\Config\\Settings.xml";
         public readonly string MasterListFileName = GetBasePath() + "\\Config\\MasterList.xml";

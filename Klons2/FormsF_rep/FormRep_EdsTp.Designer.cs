@@ -65,6 +65,7 @@ namespace KlonsF.FormsReportParams
             dgcM10 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcM11 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcM12 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            cmTrList = new System.Windows.Forms.Button();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvRows).BeginInit();
             SuspendLayout();
@@ -72,6 +73,7 @@ namespace KlonsF.FormsReportParams
             // panel1
             // 
             panel1.Controls.Add(cbReport);
+            panel1.Controls.Add(cmTrList);
             panel1.Controls.Add(btImport);
             panel1.Controls.Add(cbYear);
             panel1.Controls.Add(label1);
@@ -91,7 +93,7 @@ namespace KlonsF.FormsReportParams
             cbReport.Location = new System.Drawing.Point(338, 4);
             cbReport.Name = "cbReport";
             cbReport.Size = new System.Drawing.Size(277, 24);
-            cbReport.TabIndex = 3;
+            cbReport.TabIndex = 4;
             cbReport.SelectedIndexChanged += cbReport_SelectedIndexChanged;
             // 
             // btImport
@@ -99,7 +101,7 @@ namespace KlonsF.FormsReportParams
             btImport.Location = new System.Drawing.Point(171, 2);
             btImport.Name = "btImport";
             btImport.Size = new System.Drawing.Size(151, 27);
-            btImport.TabIndex = 2;
+            btImport.TabIndex = 3;
             btImport.Text = "Nolasīt mo XML faila";
             btImport.UseVisualStyleBackColor = true;
             btImport.Click += btImport_Click;
@@ -146,6 +148,7 @@ namespace KlonsF.FormsReportParams
             dgvRows.ShowCellToolTips = false;
             dgvRows.Size = new System.Drawing.Size(1106, 417);
             dgvRows.TabIndex = 1;
+            dgvRows.CellDoubleClick += dgvRows_CellDoubleClick;
             dgvRows.CellFormatting += dgvRows_CellFormatting;
             // 
             // dgcTitleShort
@@ -316,6 +319,16 @@ namespace KlonsF.FormsReportParams
             dgcM12.ReadOnly = true;
             dgcM12.Width = 95;
             // 
+            // cmTrList
+            // 
+            cmTrList.Location = new System.Drawing.Point(634, 2);
+            cmTrList.Name = "cmTrList";
+            cmTrList.Size = new System.Drawing.Size(151, 27);
+            cmTrList.TabIndex = 0;
+            cmTrList.Text = "transakciju saraksts";
+            cmTrList.UseVisualStyleBackColor = true;
+            cmTrList.Click += cmTrList_Click;
+            // 
             // FormRep_EdsTp
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
@@ -354,5 +367,6 @@ namespace KlonsF.FormsReportParams
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcM10;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcM11;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcM12;
+        private System.Windows.Forms.Button cmTrList;
     }
 }
