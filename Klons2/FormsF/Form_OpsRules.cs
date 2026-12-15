@@ -12,6 +12,12 @@ using KlonsF.DataSets;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Editor of the automatic posting-correction rules (Reģistri → Grāmatojumu korekcijas): checkboxes and
+    /// default codes stored in PARAMS UPR* (see the list in KlonsParams). Form_Docs applies them while postings
+    /// are typed (OPS_ColumnChenged) and when a posting row is validated. Companies that are not VAT or IIN
+    /// payers switch the corresponding rules off.
+    /// </summary>
     public partial class Form_OpsRules : MyFormBaseF
     {
         public Form_OpsRules()

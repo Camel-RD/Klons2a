@@ -13,6 +13,11 @@ using KlonsLIB.Misc;
 namespace KlonsF.Classes
 {
     [Serializable()] 
+    /// <summary>
+    /// Per-installation settings kept in Config\Settings.xml next to the program (not in the database): last user,
+    /// colour theme and font, database location, column widths and panel choices of the forms, backup plan, report zoom.
+    /// Saved when the main form closes (and by the e-invoice manager); HasChanged is set by the setters but not read.
+    /// </summary>
     public class KlonsSettings: IKlonsSettings
     {
        
@@ -85,6 +90,9 @@ namespace KlonsF.Classes
         private bool opsShowPersonsRegNum = false;
         private bool opsShowPersonsPVNRegNum = false;
 
+        /// <summary>
+        /// True when the program runs from a "debug" or "release" build folder.
+        /// </summary>
         public static bool DesignMode
         {
             get
@@ -252,7 +260,7 @@ namespace KlonsF.Classes
             set
             {
                 if (formFontStyle == value) return;
-                FormFontStyle = value;
+                formFontStyle = value;
                 CheckFont();
                 HasChanged = true;
             }
@@ -693,6 +701,9 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Reads the XML file; a missing or unreadable file silently gives the defaults (and the next save overwrites it).
+        /// </summary>
         public static KlonsSettings LoadSettings(string filename)
         {
             KlonsSettings settings = new KlonsSettings();
@@ -719,6 +730,9 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Writes the XML file; errors are ignored.
+        /// </summary>
         public void SaveSettings(string filename)
         {
             //XmlSerializer xs = new XmlSerializer(typeof(KlonsSettings));
@@ -741,6 +755,7 @@ namespace KlonsF.Classes
 
     }
 
+    /// <summary>When Form_StartUp makes an automatic backup of the database file before connecting.</summary>
     public enum EBackUpPlan
     {
         Never, WhenUpgrading, Daily, WhenConnecting

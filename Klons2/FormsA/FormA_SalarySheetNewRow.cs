@@ -31,6 +31,7 @@ namespace KlonsA.Forms
         private int Id_sar = -1;
         private int _snr = 1;
 
+        /// <summary>Dialog for a new sheet row: number, person, position.</summary>
         public bool Execute(int ids, ref int snr, out int idp, out int idam)
         {
             Id_sar = ids;

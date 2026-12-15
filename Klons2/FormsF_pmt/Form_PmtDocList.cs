@@ -15,14 +15,25 @@ using System.Windows.Forms;
 
 namespace KlonsF.FormsF_pmt
 {
+    /// <summary>
+    /// List of payment-order batches (F_PMT_MSG). A batch becomes one ISO 20022 credit-transfer file
+    /// (pain.001) for import into the internet bank. New and copied batches get the next message number; copied
+    /// batches also get fresh transaction (end-to-end) numbers.
+    /// </summary>
     public partial class Form_PmtDocList : MyFormBaseF
     {
+        /// <summary>
+        /// Standard form setup.
+        /// </summary>
         public Form_PmtDocList()
         {
             InitializeComponent();
             CheckMyFontAndColors();
         }
 
+        /// <summary>
+        /// Loads all batches (F_PMT_MSG) if none are loaded.
+        /// </summary>
         private void Form_PmtDocList_Load(object sender, EventArgs e)
         {
             var table_docs = MyData.DataSetKlonsF.F_PMT_MSG;
@@ -32,6 +43,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Ends grid edits, replaces temporary IDs and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvDocs.EndEditX()) return false;
@@ -52,16 +66,25 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Colours the save button by unsaved changes.
+        /// </summary>
         private void CheckSave()
         {
             SetSaveButton(bsDocs.HasChanges());
         }
 
+        /// <summary>
+        /// Turns the save button red (unsaved) or normal.
+        /// </summary>
         private void SetSaveButton(bool red)
         {
             bnavDocs.SetSaveButtonRed(red);
         }
 
+        /// <summary>
+        /// Shows the payer account's name instead of its ID.
+        /// </summary>
         private void dgvDocs_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.Value == null || e.Value == DBNull.Value) return;
@@ -77,6 +100,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// The current batch, or null (also on the new-row line).
+        /// </summary>
         private klonsDataSet.F_PMT_MSGRow GetCurrentDocRow()
         {
             if (bsDocs.Count == 0 || bsDocs.Current == null ||
@@ -85,6 +111,9 @@ namespace KlonsF.FormsF_pmt
             return dr_doc;
         }
 
+        /// <summary>
+        /// Deletes the current batch with its transfers (loading them first) after confirmation.
+        /// </summary>
         public void DoDeleteDoc()
         {
             if (!SaveData()) return;
@@ -100,6 +129,9 @@ namespace KlonsF.FormsF_pmt
             SaveData();
         }
 
+        /// <summary>
+        /// Saves, loads the batch's transfers and opens it in Form_PmtDoc.
+        /// </summary>
         public void DoOpenDoc()
         {
             if (!SaveData()) return;
@@ -110,6 +142,10 @@ namespace KlonsF.FormsF_pmt
         }
 
 
+        /// <summary>
+        /// Highest message number used so far: the larger of the PARAMS counter (advanced only on successful
+        /// export) and the numbers of loaded batches, so drafts that were never exported are not reused.
+        /// </summary>
         public int GetLastMsgId()
         {
             int id1 = MyData.Params.PmtLastMsgId;
@@ -121,6 +157,7 @@ namespace KlonsF.FormsF_pmt
             return id1;
         }
 
+        /// <summary>Highest transaction number: PARAMS counter, database maximum (SP_F_PMT_GETMAXTRXID) and loaded rows.</summary>
         public int GetLastTrxId()
         {
             int id1 = MyData.Params.PmtLastTrxId;
@@ -136,6 +173,9 @@ namespace KlonsF.FormsF_pmt
         }
 
 
+        /// <summary>
+        /// New batch with the next message number, today's date and the first payer account; saved and opened.
+        /// </summary>
         public void DoAddNewDoc()
         {
             if (!SaveData()) return;
@@ -174,6 +214,10 @@ namespace KlonsF.FormsF_pmt
             Form_PmtDoc.ShowDocMyDialog(dr.ID);
         }
 
+        /// <summary>
+        /// Copies a batch with its transfers under the next message number and new end-to-end numbers, keeping the salary
+        /// flag TP (SALA purpose code).
+        /// </summary>
         public void DoCopyDoc()
         {
             if (!SaveData()) return;
@@ -202,6 +246,7 @@ namespace KlonsF.FormsF_pmt
             dr_doc_new.MSGIDSTR = msgidstr;
             dr_doc_new.ACCOUNT = dr_doc_cur.ACCOUNT;
             dr_doc_new.DESCR = dr_doc_cur.DESCR;
+            dr_doc_new.TP = dr_doc_cur.TP;
             table_docs.AddF_PMT_MSGRow(dr_doc_new);
 
             ClassesF.DataLoader.LoadPmtTrxByMsgId(dr_doc_cur.ID, true);
@@ -241,6 +286,9 @@ namespace KlonsF.FormsF_pmt
             SelectDocById(dr_doc_new.ID);
         }
 
+        /// <summary>
+        /// Moves to a batch by ID.
+        /// </summary>
         void SelectDocById(int id)
         {
             if (bsDocs.Count == 0) return;
@@ -256,6 +304,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Ctrl+Del deletes the batch, Shift+Ins adds a row.
+        /// </summary>
         private void dgvDocs_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvDocs.CurrentCell == null) return;
@@ -274,44 +325,68 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Toolbar: save.
+        /// </summary>
         private void tsbSave_Click(object sender, EventArgs e)
         {
             SaveData();
         }
 
 
+        /// <summary>
+        /// Saves every change made in the list at once.
+        /// </summary>
         private void dgvDocs_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
             SaveData();
         }
 
+        /// <summary>
+        /// Refreshes the save button.
+        /// </summary>
         private void bsDocs_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Toolbar: reload all batches.
+        /// </summary>
         private void tsbReloadData_Click(object sender, EventArgs e)
         {
             ClassesF.DataLoader.LoadPmtMsgs();
         }
 
+        /// <summary>
+        /// Toolbar: open batch.
+        /// </summary>
         private void tsbOpenDoc_Click(object sender, EventArgs e)
         {
             DoOpenDoc();
         }
 
+        /// <summary>
+        /// Toolbar: new batch.
+        /// </summary>
         private void tsbAddNew_Click(object sender, EventArgs e)
         {
             DoAddNewDoc();
         }
 
+        /// <summary>
+        /// Toolbar: delete batch.
+        /// </summary>
         private void tsbDelete_Click(object sender, EventArgs e)
         {
             DoDeleteDoc();
         }
 
+        /// <summary>
+        /// Double click on the date or number opens the batch.
+        /// </summary>
         private void dgvDocs_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcDT.Index ||
@@ -322,6 +397,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Toolbar: copy batch.
+        /// </summary>
         private void tsbCopy_Click(object sender, EventArgs e)
         {
             DoCopyDoc();

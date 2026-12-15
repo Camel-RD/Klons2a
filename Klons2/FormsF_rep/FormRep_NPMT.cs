@@ -16,6 +16,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Cash flow (direct method) by month from the cash-flow dimension (AC12/AC22), in three layouts.</summary>
     public partial class FormRep_NPMT : MyFormBaseF
     {
         public FormRep_NPMT()

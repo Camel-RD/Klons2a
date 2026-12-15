@@ -16,6 +16,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Turnover by IIN journal code (3rd dimension, AC13/AC23) – the totals of the income/expense journal for IIN/MUN payers.</summary>
     public partial class FormRep_ApgrDZ : MyFormBaseF
     {
         public FormRep_ApgrDZ()

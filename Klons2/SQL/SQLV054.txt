@@ -1,0 +1,1546 @@
+-- 054: warehouse module fixes (ISSUES.md M-n).
+-- Procedures: write-on price source (#M-6), fractional quantities on customer returns / credit notes (#M-25), per-warehouse
+-- amounts of an item new to a warehouse (#M-28), lots given back twice by repeated returns / credit notes (#M-30), cost
+-- signs of customer returns after a recalculation (#M-46), credit note proposals from returns (#M-10, #M-24), the items' last
+-- purchase price kept by posting (#M-15), internal movements by account in the cost-of-sales reports (#M-12). Data: sign change of the later-month posting schemes of customer
+-- returns and credit notes (#M-31).
+
+SET TERM !! ;
+
+-- #M-6: last purchase price from purchases, opening balances and production; no row when there is none
+ALTER PROCEDURE SP_M_MAKELINKS_12 (
+    PIDDOC INTEGER)
+RETURNS (
+    IDITEM INTEGER,
+    LASTBUYPRICE DPRICEX)
+AS
+declare variable vdt date;
+begin
+    -- pēdējās iepirkuma cenas
+
+    select m_docs.dt
+    from m_docs
+    where id = :piddoc
+    into :vdt;
+    
+    for select R1.iditem
+    from m_rows as R1
+    join m_docs as D1 on D1.id = :piddoc and
+        D1.id = R1.iddoc
+    into :iditem
+    do
+    begin
+
+        lastbuyprice = null;
+
+        select first 1 R1.buyprice
+        from m_rows as R1
+        join m_docs as D1 on R1.iditem = :iditem and
+            D1.id = R1.iddoc and
+            D1.tp in (2, 9, 13) and
+            D1.state in (2, 3) and
+            D1.dt <= :vdt
+        order by D1.dt desc, R1.idseq desc
+        into :lastbuyprice;
+
+        if (lastbuyprice is not null) then suspend;
+    end
+
+end!!
+
+-- #M-6: write-on priced at the last price of a purchase, opening balance or production
+ALTER PROCEDURE SP_M_MAKELINKS_13 (
+    PIDDOC INTEGER,
+    PNEWDOCSTATE INTEGER)
+RETURNS (
+    RESULT VARCHAR(300))
+AS
+declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable viditem integer;
+    declare variable vlastbuyprice dpricex;
+    declare variable vtprice dpricex;
+    declare variable vamount damount;
+begin
+    -- pierakstīšana - saņemšana ar pēdējām iepirkuma cenām
+
+    execute procedure SP_M_CALC_DOC_AMOUNTS(piddoc, 0);
+
+    select m_docs.dt
+    from m_docs
+    where id = :piddoc
+    into :vdt;
+    
+    for select R1.id, R1.iditem, R1.amount
+    from m_rows as R1
+    join m_docs as D1 on D1.id = :piddoc and
+        D1.id = R1.iddoc
+    into :vidrow, :viditem, :vamount
+    do
+    begin
+
+        vlastbuyprice = null;
+
+        select first 1 R1.buyprice
+        from m_rows as R1
+        join m_docs as D1 on R1.iditem = :viditem and
+            D1.id = R1.iddoc and
+            D1.tp in (2, 9, 13) and
+            D1.state in (2, 3) and
+            D1.dt <= :vdt
+        order by D1.dt desc, R1.idseq desc
+        into :vlastbuyprice;
+
+        vlastbuyprice = coalesce(vlastbuyprice, 0);
+        vtprice = round(vlastbuyprice * vamount, 2);
+
+        update m_rows
+        set
+            idseq = gen_id(gen_m_docseq, 1),
+            price0 = :vlastbuyprice,
+            price = :vlastbuyprice,
+            tprice = :vtprice,
+            buyprice = :vlastbuyprice,
+            tbuyprice = :vtprice
+        where id = :vidrow
+        order by idseq, id;
+
+    end
+
+    update m_docs
+    set
+        idseq = gen_id(gen_m_docseq, 1),
+        state = :pnewdocstate
+    where id = :piddoc;
+
+    RESULT = 'OK';
+    suspend;
+end!!
+
+-- #M-6: full recalculation relinks returns to supplier with that supplier's purchases (type 2)
+ALTER PROCEDURE SP_M_RECALCITEM_04 (
+    PIDROW INTEGER,
+    PCURIDROW1 INTEGER)
+RETURNS (
+    RCURAMOUNTUSED DAMOUNT)
+AS
+declare variable viditem integer;
+    declare variable vidstorein integer;
+    declare variable vidstoreout integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgotamount damount;
+    declare variable vamountlinked damount;
+    declare variable vprice dpricex;
+    declare variable vtotalprice dpricex;
+begin
+    -- atgriezts piegadatajam
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstorein, m_docs.idstoreout
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vdt, :vamounttolink, :vidstorein, :vidstoreout;
+
+    rcuramountused = 0;
+    vgotamount = 0;
+    vtotalprice = 0;
+
+    for select
+        R1.id,
+        R1.price,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :viditem and
+        R1.isgone = 0 and
+        D1.idstoreout = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 2
+    order by D1.dt desc, R1.idseq desc
+    into :vidrow, :vprice, :vamounttotal
+    do
+    begin
+        select sum(m_links.amount) as amountused
+        from m_links
+        where id1 = :vidrow
+        into :vamountused;
+        vamountused = coalesce(vamountused, 0);
+
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamounttotal - vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+    
+            insert into m_links (id1, id2, iditem, amount)
+            values (:vidrow, :pidrow, :viditem, :vamountlinked);
+            
+            if ((pcuridrow1 is not null) and (vidrow = pcuridrow1)) then
+            begin
+                rcuramountused = vamountlinked;
+            end
+
+            vtotalprice = vtotalprice + vprice * vamountlinked;
+    
+            if (vgotamount >= vamounttolink) then leave;
+        end
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        exception ex_failure 'Not enough amount recieved from supplier to return for '
+            || 'item:[' || :viditem || ']';
+    end
+
+    vtotalprice = round(vtotalprice, 2);
+    vprice = round(:vtotalprice / :vamounttolink, 4);
+
+    update m_rows
+    set
+        buyprice = :vprice,
+        tbuyprice = :vtotalprice
+    where id = :pidrow and
+        (buyprice <> :vprice or
+        tbuyprice <> :vtotalprice);
+
+    suspend;
+end!!
+
+-- #M-25 quantities as damount; #M-30 lots already given back are skipped; #M-46 unit cost positive (total stays negative)
+ALTER PROCEDURE SP_M_MAKELINKS_31A (
+    PIDROW INTEGER)
+RETURNS (
+    RESULT VARCHAR(300))
+AS
+declare variable viditem integer;
+    declare variable vidstoreout integer;
+    declare variable vidstorein integer;
+    declare variable vamounttolink damount;
+    declare variable vamountlinked damount;
+    declare variable vamountlinked2 damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vidrow2 integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgivenback damount;
+    declare variable vgotamount damount;
+    declare variable vsellprice dpricex;
+    declare variable vselltotalprice dpricex;
+    declare variable vbuyprice dpricex;
+    declare variable vbuytotalprice dpricex;
+begin
+    -- atgriezts no pirceja
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstoreout, m_docs.idstorein
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vdt, :vamounttolink, :vidstoreout, :vidstorein;
+
+    if (vamounttolink >= 0) then
+        exception ex_failure 'Amount must be negative '
+                || 'item:[' || :viditem || ']';
+
+    vamounttolink = -vamounttolink;
+
+    /*delete
+    from m_links
+    where id2 = :pidrow;*/
+
+
+    vgotamount = 0;
+    vselltotalprice = 0;
+    vbuytotalprice = 0;
+
+    for select
+        R1.id,
+        R1.price,
+        R1.buyprice,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :viditem and
+        D1.idstorein = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 3
+    order by D1.dt desc, R1.idseq desc
+    into :vidrow, :vsellprice, :vbuyprice, :vamounttotal
+    do
+    begin
+        vamountlinked2 = 0;
+
+        for select id1, sum(amount)
+        from m_links
+        where id2 = :vidrow
+        group by id1
+        order by id1
+        into :vidrow2, :vamountused
+        do
+        begin
+            vamountused = coalesce(vamountused, 0);
+            -- ISSUES.md #M-30: units of this lot already given back by earlier returns / credit notes of the same sale
+            vgivenback = null;
+            select -sum(G.amount)
+            from m_links as G
+            where G.id1 = :vidrow2 and G.id2 <> :pidrow and G.amount < 0 and
+                exists (select 1 from m_links as B where B.id1 = :vidrow and B.id2 = G.id2)
+            into :vgivenback;
+            vamountused = vamountused - coalesce(vgivenback, 0);
+            vamountlinked = minvalue(vamounttolink - vgotamount, vamountused);
+    
+            if (vamountlinked > 0) then
+            begin
+                vgotamount = vgotamount + vamountlinked;
+                vamountlinked2 = vamountlinked2 + vamountlinked;
+
+                -- the same lot can come back through two sales (primary key ID1, ID2)
+                update m_links set amount = amount - :vamountlinked
+                where id1 = :vidrow2 and id2 = :pidrow;
+                if (row_count = 0) then
+                    insert into m_links
+                    values (:vidrow2, :pidrow, :viditem, -:vamountlinked);
+                
+                update m_rows
+                set isgone = 0
+                where id = :vidrow2 and isgone = 1;
+
+                vselltotalprice = vselltotalprice + vsellprice * vamountlinked;
+                vbuytotalprice = vbuytotalprice + vbuyprice * vamountlinked;
+                        
+                if (vgotamount >= vamounttolink) then leave;
+            end
+        end
+
+        if (vamountlinked2 > 0) then
+        begin
+            insert into m_links
+            values (:vidrow, :pidrow, :viditem, :vamountlinked2);
+        end
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        result = 'FAILURE';
+        exception ex_failure
+            'Not enough amount sent to buyer to return for '
+            || 'item:[' || :viditem || ']';
+    end
+
+    vselltotalprice = round(vselltotalprice, 2);
+    vsellprice = round(vselltotalprice / vamounttolink, 6);
+    vbuytotalprice = round(vbuytotalprice, 2);
+    vbuyprice = round(vbuytotalprice / vamounttolink, 6);
+
+    update m_rows
+    set 
+        oldprice = :vsellprice,
+        toldprice = :vselltotalprice,
+        buyprice = :vbuyprice,
+        tbuyprice = -:vbuytotalprice
+    where id = :pidrow;
+
+    result = 'OK';
+    suspend;
+end!!
+
+-- #M-25: quantities as damount
+ALTER PROCEDURE SP_M_MAKELINKS_33A (
+    PIDROW INTEGER)
+RETURNS (
+    SELLPRICE DPRICEX,
+    SELLTOTALPRICE DPRICEX,
+    BUYPRICE DPRICEX,
+    BUYTOTALPRICE DPRICEX,
+    RESULT VARCHAR(300))
+AS
+declare variable viditem integer;
+    declare variable viditem2 integer;
+    declare variable vidstorein integer;
+    declare variable vidstoreout integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgotamount damount;
+    declare variable vamountlinked damount;
+    declare variable vsellprice dpricex;
+    declare variable vselltotalprice dpricex;
+    declare variable vbuyprice dpricex;
+    declare variable vbuytotalprice dpricex;
+begin
+    -- atgriezts no pirceja - testi un cenas
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstorein, m_docs.idstoreout
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vdt, :vamounttolink, :vidstorein, :vidstoreout;
+
+    if (vamounttolink >= 0) then
+    begin
+        result = 'Amount must be negative for item:[' || :viditem || ']';
+        suspend;
+        exit;
+    end
+
+    vamounttolink = -vamounttolink;
+
+    vgotamount = 0;
+    selltotalprice = 0;
+    buytotalprice = 0;
+
+    for select
+        R1.id,
+        R1.price,
+        R1.buyprice,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :viditem and
+        D1.idstorein = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 3
+    order by D1.dt desc, R1.idseq desc
+    into :vidrow, :vsellprice, :vbuyprice, :vamounttotal
+    do
+    begin
+        select sum(m_links.amount) as amountused
+        from m_links
+        where id1 = :vidrow
+        into :vamountused;
+
+        vamountused = coalesce(vamountused, 0);
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamounttotal - vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+
+            selltotalprice = selltotalprice + vsellprice * vamountlinked;
+            buytotalprice = buytotalprice + vbuyprice * vamountlinked;
+                    
+            if (vgotamount >= vamounttolink) then leave;
+        end
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        result = 'Not enough amount sent to buyer to return for ' || :viditem;
+        suspend;
+        exit;
+    end
+
+    selltotalprice = round(selltotalprice, 2);
+    sellprice = round(selltotalprice / vamounttolink, 6);
+    buytotalprice = round(buytotalprice, 2);
+    buyprice = round(buytotalprice / vamounttolink, 6);
+    result = 'OK';
+
+    suspend;
+end!!
+
+-- #M-25 quantities as damount; #M-30 lots already given back are skipped
+ALTER PROCEDURE SP_M_MAKELINKS_51A (
+    PIDROW INTEGER)
+RETURNS (
+    RESULT VARCHAR(300))
+AS
+declare variable vidrow2 integer;
+    declare variable viditem integer;
+    declare variable vamounttolink damount;
+    declare variable vamountincredit damount;
+    declare variable vamountsold damount;
+    declare variable vamountlinked damount;
+    declare variable vamountused damount;
+    declare variable vgivenback damount;
+    declare variable vgotamount damount;
+    declare variable vidcredrow integer;
+    declare variable voldsellprice dpricex;
+    declare variable vbuyprice dpricex;
+    declare variable vdt date;
+    declare variable vdt2 date;
+begin
+    -- realizacijas kreditrekins
+    select
+        m_rows.iditem, m_rows.amount, m_rows.idcredrow, m_docs.dt
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vamounttolink, :vidcredrow, :vdt;
+    
+    if (vamounttolink >= 0) then
+        exception ex_failure 'Amount must be negative for '
+                || 'item:[' || :viditem || ']';
+
+    vamounttolink = -vamounttolink;
+
+    select R1.amount, R1.price, R1.buyprice, D1.dt
+    from m_rows as R1
+    join m_docs as D1 on D1.id = R1.iddoc
+    where R1.id = :vidcredrow
+    into :vamountsold, :voldsellprice, :vbuyprice, :vdt2;
+
+    if (vamountsold is null) then
+        exception ex_failure 'Credit row not found';
+
+    if (vamounttolink > vamountsold) then
+        exception ex_failure 'Credited amount greater than sale '
+            || 'item:[' || :viditem || ']';
+
+    if (vdt < vdt2) then
+        exception ex_failure 'Creditdoc date older than original doc';
+
+    select sum(R1.amount)
+    from m_rows as R1
+    join m_docs as D1 on D1.id = R1.iddoc and 
+        R1.idcredrow = :vidcredrow and
+        D1.state in (2,3)
+    into :vamountincredit;
+
+    vamountincredit = -coalesce(vamountincredit, 0);
+
+    if (vamountincredit + vamounttolink > vamountsold) then
+        exception ex_failure 'Credited amount greater than sale '
+            || 'item:[' || :viditem || ']';
+
+    select sum(amount)
+    from m_links
+    where id1 = :vidcredrow
+    into :vamountlinked;
+
+    if (vamountlinked + vamounttolink > vamountsold) then
+        exception ex_failure 'Used amount greater than sale item:[' || :viditem || ']';
+
+    update or insert into m_links (id1, id2, iditem, amount)
+    values (:vidcredrow, :pidrow, :viditem, :vamounttolink);
+
+    update m_rows
+    set
+        price = :voldsellprice,
+        tprice = round(amount * :voldsellprice, 2),
+        oldprice = :voldsellprice,
+        toldprice = round(amount * :voldsellprice, 2),
+        buyprice = :vbuyprice,
+        tbuyprice = round(amount * :vbuyprice, 2)
+    where id = :pidrow;
+
+
+    vgotamount = 0;
+
+    for select id1, sum(amount)
+    from m_links
+    where id2 = :vidcredrow
+    group by id1
+    order by id1
+    into :vidrow2, :vamountused
+    do
+    begin
+        vamountused = coalesce(vamountused, 0);
+        -- ISSUES.md #M-30: units of this lot already given back by earlier returns / credit notes of the same sale
+        vgivenback = null;
+        select -sum(G.amount)
+        from m_links as G
+        where G.id1 = :vidrow2 and G.id2 <> :pidrow and G.amount < 0 and
+            exists (select 1 from m_links as B where B.id1 = :vidcredrow and B.id2 = G.id2)
+        into :vgivenback;
+        vamountused = vamountused - coalesce(vgivenback, 0);
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+
+            insert into m_links
+            values (:vidrow2, :pidrow, :viditem, -:vamountlinked);
+
+            update m_rows
+            set isgone = 0
+            where id = :vidrow2 and isgone = 1;
+    
+            if (vgotamount >= vamounttolink) then leave;
+        end
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        result = 'FAILURE';
+        exception ex_failure
+            'Not enough amount sent to buyer to return for '
+            || 'item:[' || :viditem || ']';
+    end
+
+
+    result = 'OK';
+    suspend;
+end!!
+
+-- full recalculation of a customer return, as SP_M_MAKELINKS_31A: #M-25, #M-30, #M-46 total cost negative as when posted
+ALTER PROCEDURE SP_M_RECALCITEM_05 (
+    PIDROW INTEGER,
+    PCURIDROW1 INTEGER)
+RETURNS (
+    RCURAMOUNTUSED INTEGER)
+AS
+declare variable viditem integer;
+    declare variable vidstorein integer;
+    declare variable vidstoreout integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vidrow2 integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgivenback damount;
+    declare variable vgotamount damount;
+    declare variable vamountlinked damount;
+    declare variable vamountlinked2 damount;
+    declare variable vsellprice dpricex;
+    declare variable vselltotalprice dpricex;
+    declare variable vbuyprice dpricex;
+    declare variable vbuytotalprice dpricex;
+begin
+    -- atgriezts no pirceja
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstorein, m_docs.idstoreout
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vdt, :vamounttolink, :vidstorein, :vidstoreout;
+
+    if (vamounttolink >= 0) then
+        exception ex_failure 'Amount must be negative '
+                || 'item:[' || :viditem || ']';
+
+    vamounttolink = -vamounttolink;
+
+    rcuramountused = 0;
+    vgotamount = 0;
+    vselltotalprice = 0;
+    vbuytotalprice = 0;
+
+    for select
+        R1.id,
+        R1.price,
+        R1.buyprice,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :viditem and
+        D1.idstorein = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 3
+    order by D1.dt desc, R1.idseq desc
+    into :vidrow, :vsellprice, :vbuyprice, :vamounttotal
+    do
+    begin
+        vamountlinked2 = 0;
+
+        for select id1, sum(amount)
+        from m_links
+        where id2 = :vidrow
+        group by id1
+        order by id1
+        into :vidrow2, :vamountused
+        do
+        begin
+            vamountused = coalesce(vamountused, 0);
+            -- ISSUES.md #M-30: units of this lot already given back by earlier returns / credit notes of the same sale
+            vgivenback = null;
+            select -sum(G.amount)
+            from m_links as G
+            where G.id1 = :vidrow2 and G.id2 <> :pidrow and G.amount < 0 and
+                exists (select 1 from m_links as B where B.id1 = :vidrow and B.id2 = G.id2)
+            into :vgivenback;
+            vamountused = vamountused - coalesce(vgivenback, 0);
+            vamountlinked = minvalue(vamounttolink - vgotamount, vamountused);
+    
+            if (vamountlinked > 0) then
+            begin
+                vgotamount = vgotamount + vamountlinked;
+                vamountlinked2 = vamountlinked2 + vamountlinked;
+
+                if ((pcuridrow1 is not null) and (vidrow2 = pcuridrow1)) then
+                    rcuramountused = rcuramountused - vamountlinked;
+
+                update m_links set amount = amount - :vamountlinked
+                where id1 = :vidrow2 and id2 = :pidrow;
+                if (row_count = 0) then
+                    insert into m_links
+                    values (:vidrow2, :pidrow, :viditem, -:vamountlinked);
+                
+                if (vgotamount >= vamounttolink) then leave;
+            end
+        end
+
+        if (vamountlinked2 > 0) then
+        begin
+            vselltotalprice = vselltotalprice + vsellprice * vamountlinked2;
+            vbuytotalprice = vbuytotalprice + vbuyprice * vamountlinked2;
+
+            insert into m_links
+            values (:vidrow, :pidrow, :viditem, :vamountlinked2);
+        end
+
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        exception ex_failure
+            'Not enough amount sent to buyer to return for '
+            || 'item:[' || :viditem || ']';
+    end
+
+    vselltotalprice = round(vselltotalprice, 2);
+    vsellprice = round(vselltotalprice / vamounttolink, 6);
+    vbuytotalprice = round(vbuytotalprice, 2);
+    vbuyprice = round(vbuytotalprice / vamounttolink, 6);
+
+    update m_rows
+    set 
+        oldprice = :vsellprice,
+        toldprice = :vselltotalprice,
+        buyprice = :vbuyprice,
+        tbuyprice = -:vbuytotalprice
+    where id = :pidrow and
+        (oldprice <> :vsellprice or
+        toldprice <> :vselltotalprice or
+        buyprice <> :vbuyprice or
+        tbuyprice <> -:vbuytotalprice);
+
+    suspend;
+end!!
+
+-- full recalculation of a customer credit note, as SP_M_MAKELINKS_51A: #M-30; #M-46 totals negative as when posted; amount used of the current lot
+ALTER PROCEDURE SP_M_RECALCITEM_07 (
+    PIDROW INTEGER,
+    PCURIDROW1 INTEGER)
+RETURNS (
+    RCURAMOUNTUSED INTEGER)
+AS
+declare variable vidrow integer;
+    declare variable viditem integer;
+    declare variable vamounttolink damount;
+    declare variable vamountincredit damount;
+    declare variable vamountsold damount;
+    declare variable vamountlinked damount;
+    declare variable vgotamount damount;
+    declare variable vamountused damount;
+    declare variable vgivenback damount;
+    declare variable vdt date;
+    declare variable vdt2 date;
+    declare variable vidcreddoc integer;
+    declare variable vidcredrow integer;
+    declare variable vsellprice dpricex;
+    declare variable vbuyprice dpricex;
+    declare variable vtsellprice dpricex;
+    declare variable vtbuyprice dpricex;
+begin
+    -- realizacijas kreditrekins
+    rcuramountused = 0;
+
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idcreddoc, m_rows.idcredrow
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :viditem, :vdt, :vamounttolink,
+        :vidcreddoc, :vidcredrow;
+    
+    select R1.amount, D1.dt, R1.price, R1.buyprice
+    from m_rows as R1
+    join m_docs as D1 on D1.id = R1.iddoc
+    where R1.id = :vidcredrow
+    into :vamountsold, :vdt2, :vsellprice, :vbuyprice;
+
+
+    if (vamounttolink >= 0) then
+        exception ex_failure 'Amount must be negative ' || :pidrow;
+
+    vamounttolink = -vamounttolink;
+
+    if (vamounttolink > vamountsold) then
+        exception ex_failure 'Credited amount greater than sale '
+            || 'item:[' || :viditem || ']';
+
+    if (vdt < vdt2) then
+        exception ex_failure 'Creditdoc date older than original doc';
+
+    select sum(R1.amount)
+    from m_rows as R1
+    join m_docs as D1 on D1.id = R1.iddoc and 
+        R1.idcredrow = :vidcredrow and
+        D1.state in (2,3)
+    into :vamountincredit;
+
+    vamountincredit = coalesce(vamountincredit, 0);
+
+    if (vamountincredit > vamountsold) then
+        exception ex_failure 'Credited amount greater than sold '
+            || 'item:[' || :viditem || ']';
+
+    update or insert into m_links (id1, id2, iditem, amount)
+    values (:vidcredrow, :pidrow, :viditem, :vamounttolink);
+    
+    select sum(amount)
+    from m_links
+    where id1 = :vidcredrow and iditem = :viditem
+    into :vamountlinked;
+
+    vamountlinked = coalesce(vamountlinked, 0);
+
+    if (vamountlinked > vamountsold) then
+        exception ex_failure 'Used amount greater than sale item:[' || :viditem || ']';
+
+
+    vgotamount = 0;
+
+    for select id1, sum(amount)
+    from m_links
+    where id2 = :vidcredrow
+    group by id1
+    order by id1
+    into :vidrow, :vamountused
+    do
+    begin
+        vamountused = coalesce(vamountused, 0);
+        -- ISSUES.md #M-30: units of this lot already given back by earlier returns / credit notes of the same sale
+        vgivenback = null;
+        select -sum(G.amount)
+        from m_links as G
+        where G.id1 = :vidrow and G.id2 <> :pidrow and G.amount < 0 and
+            exists (select 1 from m_links as B where B.id1 = :vidcredrow and B.id2 = G.id2)
+        into :vgivenback;
+        vamountused = vamountused - coalesce(vgivenback, 0);
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+
+            if ((pcuridrow1 is not null) and (vidrow = pcuridrow1)) then
+                rcuramountused = rcuramountused - vamountlinked;
+
+            insert into m_links
+            values (:vidrow, :pidrow, :viditem, -:vamountlinked);
+    
+            if (vgotamount >= vamounttolink) then leave;
+        end
+    end
+
+    if (vgotamount < vamounttolink) then
+    begin
+        exception ex_failure
+            'Not enough amount sent to buyer to return for '
+            || 'item:[' || :viditem || ']';
+    end
+
+    vtsellprice = -round(vamounttolink * vsellprice, 2);
+    vtbuyprice = -round(vamounttolink * vbuyprice, 2);
+
+    update m_rows
+    set
+        oldprice = :vsellprice,
+        toldprice = :vtsellprice,
+        buyprice = :vbuyprice,
+        tbuyprice = :vtbuyprice
+    where id = :pidrow and
+        (oldprice <> :vsellprice or
+        toldprice <> :vtsellprice or
+        buyprice <> :vbuyprice or
+        tbuyprice <> :vtbuyprice);
+
+    suspend;
+end!!
+
+-- #M-28: per-warehouse amount of an item with no row yet for the warehouse; the last sale date is saved
+ALTER PROCEDURE SP_M_CALC_DOC_AMOUNTS (
+    PIDDOC INTEGER,
+    PISREVERSED INTEGER)
+AS
+declare vtrackstockout integer;
+    declare vtrackstockin integer;
+    declare vamountindoc damount;
+    declare vamountinstore damount;
+    declare viditem integer;
+    declare vidrow integer;
+    declare vidstoreout integer;
+    declare vidstorein integer;
+    declare vtemp integer;
+    declare vdoctp integer;
+    declare vdt date;
+    declare vtp integer;
+    declare vlastsaledate date;
+begin
+    select
+        D1.dt, 
+        D1.tp,
+        D1.idstoreout,
+        D1.idstorein,
+        STPout.trackstock as trout,
+        STPin.trackstock as trin
+    from m_docs as D1
+    join m_stores as STout on D1.id = :piddoc and
+        STout.id = D1.idstoreout
+    join m_stores as STin on STin.id = D1.idstorein
+    join m_storetype as STPout on STPout.id = STout.tp
+    join m_storetype as STPin on STPin.id = STin.tp
+    into :vdt, :vdoctp, :vidstoreout, :vidstorein,
+        :vtrackstockout, :vtrackstockin;
+    
+    if ((vtrackstockout = 0) and (vtrackstockin = 0)) then exit;
+
+    if (pisreversed = 1) then
+    begin
+        vtemp = vidstoreout;
+        vidstoreout = vidstorein;
+        vidstorein = vtemp;
+
+        vtemp = vtrackstockout;
+        vtrackstockout = vtrackstockin;
+        vtrackstockin = vtemp;
+    end
+
+    for select
+        R1.id, R1.iditem, R1.amount, D1.tp
+    from m_docs as D1
+    join m_rows as R1 on D1.id = :piddoc and
+        D1.id = R1.iddoc
+    join m_items as IT1 on IT1.id = R1.iditem and
+        IT1.isservice = 0
+    into :vidrow, :viditem, :vamountindoc, :vtp
+    do
+    begin
+        if (vtp in (5, 7)) then
+        begin
+            if (vamountindoc >= 0) then
+                exception ex_failure 'Amount must be negative for ' || :vidrow;
+        end else
+        begin
+            if (vamountindoc <= 0) then
+                exception ex_failure 'Amount cant be < 0 for ' || :vidrow;
+        end
+
+        select amountinstore, lastsaledate
+        from m_items
+        where id = :viditem
+        into :vamountinstore, :vlastsaledate;
+
+        if (vtrackstockout = 1) then
+        begin
+            if (vtrackstockin = 0) then
+            begin
+                if (vamountinstore < vamountindoc) then
+                    exception ex_failure 'Not enough amount in stock '
+                        || 'item:[' || :viditem || ']';
+
+                if (vdoctp = 3) then
+                    if ((vlastsaledate is null) or (vlastsaledate < vdt))
+                    then vlastsaledate = vdt;
+
+                update m_items
+                set amountinstore = amountinstore - :vamountindoc,
+                    lastsaledate = :vlastsaledate
+                where id = :viditem;
+            end
+
+            vamountinstore = null;  -- #M-28: a SELECT INTO that finds no row keeps the old value
+            select amount
+            from m_items_per_store
+            where iditem = :viditem and idstore = :vidstoreout
+            into :vamountinstore;
+
+            vamountinstore = coalesce(vamountinstore, 0) - vamountindoc;
+
+            if (vamountinstore < 0) then
+                exception ex_failure 'Not enough amount in stock '
+                    || 'item:[' || :viditem || ']'
+                    || 'store:[' || :vidstoreout || ']';
+        
+            update or insert into m_items_per_store
+            values (:viditem, :vidstoreout, :vamountinstore);
+        end
+
+        if (vtrackstockin = 1) then
+        begin
+            if (vtrackstockout = 0) then
+            begin
+                update m_items
+                set amountinstore = amountinstore + :vamountindoc
+                where id = :viditem;
+            end
+
+            vamountinstore = null;  -- #M-28: a SELECT INTO that finds no row keeps the old value
+            select amount
+            from m_items_per_store
+            where iditem = :viditem and idstore = :vidstorein
+            into :vamountinstore;
+
+            vamountinstore = coalesce(vamountinstore, 0) + vamountindoc;
+
+            update or insert into m_items_per_store
+            values (:viditem, :vidstorein, :vamountinstore);
+        end
+
+    end
+
+end!!
+
+-- #M-28: the stock check of a supplier credit note uses our warehouse (the issuing store), and no stale value
+ALTER PROCEDURE SP_M_MAKELINKS_62 (
+    PIDDOC INTEGER)
+RETURNS (
+    RIDROW INTEGER,
+    RESULT VARCHAR(300))
+AS
+declare variable viditem integer;
+    declare variable vidstore integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vamountincredit damount;
+    declare variable vamountreceived damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vidcreddoc integer;
+    declare variable vidcredrow integer;
+begin
+    -- piegades kreditrekins - tests
+    for select
+        m_rows.iditem, m_docs.dt, m_rows.amount, m_docs.idstoreout,
+        m_docs.idcreddoc, m_rows.idcredrow, m_rows.id
+    from m_rows
+    join m_docs on m_docs.id = :piddoc and m_docs.id = m_rows.iddoc
+    join m_items on m_items.id = m_rows.iditem and
+        m_items.isservice = 0
+    order by m_rows.idseq, m_rows.id
+    into :viditem, :vdt, :vamounttolink, :vidstore,
+        :vidcreddoc, :vidcredrow, :ridrow
+    do
+    begin
+
+        if (vamounttolink <= 0) then
+        begin
+            result = 'Amount cant be < 0 ' || :ridrow;
+            suspend;
+            exit;
+        end
+
+        select amountinstore
+        from m_items
+        where id = :viditem
+        into :vamountinstore;
+    
+        if (vamountinstore < vamounttolink) then
+        begin
+            result = 'Not enough amount in stock for item:[' || :viditem || ']';
+            suspend;
+            exit;
+        end
+    
+        vamountinstore = null;  -- #M-28
+        select amount
+        from m_items_per_store
+        where iditem = :viditem and idstore = :vidstore
+        into :vamountinstore;
+    
+        vamountinstore = coalesce(:vamountinstore, 0) - :vamounttolink;
+    
+        if (vamountinstore < 0) then
+        begin
+            result = 'Not enough amount in stock for item:[' || :viditem || ']';
+            suspend;
+            exit;
+        end
+
+        select R1.amount
+        from m_rows as R1
+        where R1.id = :vidcredrow
+        into :vamountreceived;
+    
+        if (vamounttolink > vamountreceived) then
+        begin
+            result = 'Credited amount greater than received for item:[' || :viditem || ']';
+            suspend;
+            exit;
+        end
+    
+        select sum(R1.amount)
+        from m_rows as R1
+        join m_docs as D1 on D1.id = R1.iddoc and 
+            R1.idcredrow = :vidcredrow and
+            D1.state in (2,3)
+        into :vamountincredit;
+    
+        vamountincredit = coalesce(vamountincredit, 0);
+
+        if ((vamountincredit + vamounttolink) > vamountreceived) then
+        begin
+            result = 'Credited amount greater than received for item:[' || :viditem || ']';
+            suspend;
+        end
+
+    end
+
+end!!
+
+-- #M-10: proposals subtract what was already used of the purchase row
+ALTER PROCEDURE SP_M_MAKELINKS_23A (
+    PIDROW INTEGER)
+RETURNS (
+    CREDDOCID INTEGER,
+    CREDROWID INTEGER,
+    IDITEM INTEGER,
+    AMOUNT DAMOUNT,
+    BUYPRICE DPRICEX,
+    TBUYPRICE MONEY)
+AS
+declare variable vidstorein integer;
+    declare variable vidstoreout integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vamountlinked damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgotamount damount;
+    declare variable visservices integer;
+begin
+    -- atgriezts piegadatajam - atlasam linkus
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstorein, m_docs.idstoreout, m_items.isservice
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    join m_items on m_items.id = m_rows.iditem
+    into :iditem, :vdt, :vamounttolink, :vidstorein, :vidstoreout, :visservices;
+
+    if (visservices = 1) then exit;
+
+    vgotamount = 0;
+
+    for select
+        D1.id as iddoc,
+        R1.id as idrow,
+        R1.buyprice,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :iditem and
+        R1.isgone = 0 and
+        D1.idstoreout = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 2
+    order by D1.dt desc, R1.idseq desc, R1.id desc
+    into :creddocid, :credrowid, :buyprice, :vamounttotal
+    do
+    begin
+        select sum(m_links.amount) as amountused
+        from m_links
+        where id1 = :credrowid
+        into :vamountused;
+
+        vamountused = coalesce(vamountused, 0);
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamounttotal - vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+
+            amount = vamountlinked;
+            tbuyprice = round(buyprice * vamountlinked, 2);
+            
+            suspend;
+            if (vgotamount >= vamounttolink) then exit;
+        end
+    end
+
+end!!
+
+-- #M-24: one proposal per sale row, up to what is left of it (the lot loop read an unset variable)
+ALTER PROCEDURE SP_M_MAKELINKS_32A (
+    PIDROW INTEGER)
+RETURNS (
+    CREDDOCID INTEGER,
+    CREDROWID INTEGER,
+    IDITEM INTEGER,
+    AMOUNT DAMOUNT,
+    PRICE DPRICEX,
+    TPRICE MONEY)
+AS
+declare variable vidstorein integer;
+    declare variable vidstoreout integer;
+    declare variable vamounttolink damount;
+    declare variable vamountinstore damount;
+    declare variable vdt date;
+    declare variable vidrow integer;
+    declare variable vidrow2 integer;
+    declare variable vamounttotal damount;
+    declare variable vamountused damount;
+    declare variable vgotamount damount;
+    declare variable vamountlinked damount;
+    declare variable visservices integer;
+begin
+    -- atgriezts no pirceja - atlasam linkus
+    select
+        m_rows.iditem, m_docs.dt, m_rows.amount,
+        m_docs.idstorein, m_docs.idstoreout
+    from m_rows
+    join m_docs on m_rows.id = :pidrow and m_docs.id = m_rows.iddoc
+    into :iditem, :vdt, :vamounttolink, :vidstorein, :vidstoreout;
+
+    if (vamounttolink >= 0) then exit;
+
+    vamounttolink = -vamounttolink;
+
+    vgotamount = 0;
+
+    for select
+        D1.id as iddoc,
+        R1.id as idrow,
+        R1.price,
+        R1.amount as amountotal
+    from m_rows as R1
+    join m_docs as D1 on
+        R1.iditem = :iditem and
+        D1.idstorein = :vidstorein and
+        D1.id = R1.iddoc and
+        D1.dt <= :vdt and
+        D1.state in (2, 3) and
+        D1.tp = 3
+    order by D1.dt desc, R1.idseq desc, R1.id desc
+    into :creddocid, :credrowid, :price, :vamounttotal
+    do
+    begin
+        -- what earlier returns and credit notes already took back from this sale row (links ID1 = sale row)
+        vamountused = null;
+        select sum(amount)
+        from m_links
+        where id1 = :credrowid and id2 <> :pidrow
+        into :vamountused;
+        vamountused = coalesce(vamountused, 0);
+        vamountlinked = minvalue(vamounttolink - vgotamount, vamounttotal - vamountused);
+
+        if (vamountlinked > 0) then
+        begin
+            vgotamount = vgotamount + vamountlinked;
+
+            amount = vamountlinked;
+            tprice = round(price * vamountlinked, 2);
+
+            suspend;
+            if (vgotamount >= vamounttolink) then exit;
+        end
+    end
+
+    if (vgotamount < vamounttolink) then exit;
+        --exception ex_failure
+        --    'Not enough amount sent to buyer to return for '
+        --    || 'item:[' || :viditem || ']';
+
+end!!
+
+-- M_ITEMS.LASTBUYPRICE / LASTBUYDATE updated when a purchase, opening balance or production is posted (#M-15)
+ALTER PROCEDURE SP_M_MAKELINKS_11 (
+    PIDDOC INTEGER,
+    PNEWDOCSTATE INTEGER)
+RETURNS (
+    RESULT VARCHAR(300))
+AS
+declare variable vidrow integer;
+    declare variable viditem integer;
+    declare variable vprice dpricex;
+    declare variable vdt date;
+begin
+    -- sanemts no piegadataja
+    execute procedure SP_M_CALC_DOC_AMOUNTS(piddoc, 0);
+
+    update m_rows
+    set
+        idseq = gen_id(gen_m_docseq, 1),
+        buyprice = price,
+        tbuyprice = tprice
+    where iddoc = :piddoc
+    order by idseq, id;
+
+    -- the item's last purchase price and date (purchase, opening balance, production): default price of transfers and
+    -- stock-count documents; the last one of a document wins
+    for select R1.iditem, R1.price, D1.dt
+    from m_rows as R1
+    join m_docs as D1 on D1.id = R1.iddoc and
+        D1.id = :piddoc and
+        D1.tp in (2, 9, 13)
+    join m_items as I1 on I1.id = R1.iditem and
+        I1.isservice = 0
+    order by R1.idseq, R1.id
+    into :viditem, :vprice, :vdt
+    do
+    begin
+        update m_items
+        set
+            lastbuyprice = :vprice,
+            lastbuydate = :vdt
+        where id = :viditem and
+            (lastbuydate is null or lastbuydate <= :vdt);
+    end
+
+    update m_docs
+    set
+        idseq = gen_id(gen_m_docseq, 1),
+        state = :pnewdocstate
+    where id = :piddoc;
+
+    result = 'OK';
+    suspend;
+end!!
+
+-- #M-12: internal movements by account, at cost (debit the receiving store's account ACCIN, credit the issuing store's
+-- ACCOUT; moves between equal accounts net to nothing and are left out), for the monthly summary posting in finance
+CREATE OR ALTER PROCEDURE SP_M_REP_INNERACC_1 (
+    PDT1 DATE,
+    PDT2 DATE)
+RETURNS (
+    TP INTEGER,
+    ACC1 TYPE OF COLUMN M_DOCS.ACCIN,
+    ACC2 TYPE OF COLUMN M_DOCS.ACCIN,
+    COST MONEY)
+AS
+begin
+    for select
+        D1.tp,
+        D1.accin,
+        D1.accout,
+        sum(R1.tbuyprice)
+    from m_docs as D1
+    join m_rows as R1 on D1.id = R1.iddoc and
+        D1.dt between :pdt1 and :pdt2 and
+        D1.tp in (8, 9, 12, 13, 16, 17) and
+        D1.state in (2, 3) and
+        D1.acctp2 = 1 and
+        D1.accin <> D1.accout
+    join m_items on m_items.id = R1.iditem and
+        m_items.isservice = 0
+    group by D1.tp, D1.accin, D1.accout
+    order by 1, 2, 3
+    into :tp, :acc1, :acc2, :cost
+    do
+        suspend;
+end!!
+
+-- #M-12: the same per document
+CREATE OR ALTER PROCEDURE SP_M_REP_INNERACC_2 (
+    PDT1 DATE,
+    PDT2 DATE)
+RETURNS (
+    ID TYPE OF COLUMN M_DOCS.ID,
+    DT TYPE OF COLUMN M_DOCS.DT,
+    SR TYPE OF COLUMN M_DOCS.SR,
+    NR TYPE OF COLUMN M_DOCS.NR,
+    TP TYPE OF COLUMN M_DOCS.TP,
+    IDSTOREOUT TYPE OF COLUMN M_DOCS.IDSTOREOUT,
+    IDSTOREIN TYPE OF COLUMN M_DOCS.IDSTOREIN,
+    ACC1 TYPE OF COLUMN M_DOCS.ACCIN,
+    ACC2 TYPE OF COLUMN M_DOCS.ACCIN,
+    COST MONEY)
+AS
+begin
+    for select
+        D1.id,
+        min(D1.dt),
+        min(D1.sr),
+        min(D1.nr),
+        min(D1.tp),
+        min(D1.idstoreout),
+        min(D1.idstorein),
+        D1.accin,
+        D1.accout,
+        sum(R1.tbuyprice)
+    from m_docs as D1
+    join m_rows as R1 on D1.id = R1.iddoc and
+        D1.dt between :pdt1 and :pdt2 and
+        D1.tp in (8, 9, 12, 13, 16, 17) and
+        D1.state in (2, 3) and
+        D1.acctp2 = 1 and
+        D1.accin <> D1.accout
+    join m_items on m_items.id = R1.iditem and
+        m_items.isservice = 0
+    group by D1.id, D1.accin, D1.accout
+    order by 2, 1
+    into :id, :dt, :sr, :nr, :tp, :idstoreout, :idstorein, :acc1, :acc2, :cost
+    do
+        suspend;
+end!!
+
+-- #M-12: the cost-of-sales report also lists the internal movements by account
+ALTER PROCEDURE SP_M_REP_COSTACC_1 (
+    PDT1 DATE,
+    PDT2 DATE)
+RETURNS (
+    TP INTEGER,
+    ACC1 TYPE OF COLUMN M_DOCS.ACCIN,
+    ACC2 TYPE OF COLUMN M_DOCS.ACCIN,
+    COST MONEY)
+AS
+begin
+    for select tp, acc1, acc2, tbuyprice
+    from
+    (
+        select
+            D1.tp,
+            R1.acc7 as acc1,
+            D1.accout as acc2,
+            sum(R1.tbuyprice) as tbuyprice
+        from m_docs as D1
+        join m_rows as R1 on D1.id = R1.iddoc and
+            D1.dt between :pdt1 and :pdt2 and
+            D1.tp in (3,5,7,10,14) and
+            D1.state in (2,3) and
+            D1.acctp2 = 1
+        join m_stores as S1 on S1.id = D1.idstorein
+        join m_storetype as ST1 on ST1.id = S1.tp and
+            ST1.trackstock = 0
+        join m_stores as S2 on S2.id = D1.idstoreout
+        join m_storetype as ST2 on ST2.id = S2.tp and
+            ST2.trackstock = 1
+        join m_items on m_items.id = R1.iditem and
+            m_items.isservice = 0
+        group by D1.tp, R1.acc7, D1.accout
+    ) as T1
+    order by tp
+    into :tp, :acc1, :acc2, :cost
+    do
+    begin
+        if (tp in (5,7)) then
+            cost = -cost;
+        suspend;
+    end
+
+    -- internal movements (#M-12)
+    for select tp, acc1, acc2, cost
+    from SP_M_REP_INNERACC_1(:pdt1, :pdt2)
+    into :tp, :acc1, :acc2, :cost
+    do
+        suspend;
+end!!
+
+-- #M-12: the same per document
+ALTER PROCEDURE SP_M_REP_COSTACC_2 (
+    PDT1 DATE,
+    PDT2 DATE)
+RETURNS (
+    ID TYPE OF COLUMN M_DOCS.ID,
+    DT TYPE OF COLUMN M_DOCS.DT,
+    SR TYPE OF COLUMN M_DOCS.SR,
+    NR TYPE OF COLUMN M_DOCS.NR,
+    TP TYPE OF COLUMN M_DOCS.TP,
+    IDSTOREOUT TYPE OF COLUMN M_DOCS.IDSTOREOUT,
+    IDSTOREIN TYPE OF COLUMN M_DOCS.IDSTOREIN,
+    ACC1 TYPE OF COLUMN M_DOCS.ACCIN,
+    ACC2 TYPE OF COLUMN M_DOCS.ACCIN,
+    COST MONEY)
+AS
+begin
+    for select
+        id,
+        dt,
+        sr,
+        nr,
+        tp,
+        idstoreout,
+        idstorein,
+        acc1,
+        acc2,
+        tbuyprice
+    from
+    (
+        select
+            D1.id,
+            min(D1.dt) as dt,
+            min(D1.sr) as sr,
+            min(D1.nr) as nr,
+            min(D1.tp) as tp,
+            min(D1.idstoreout) as idstoreout,
+            min(D1.idstorein) as idstorein,
+            R1.acc7 as acc1,
+            D1.accout as acc2,
+            sum(R1.tbuyprice) as tbuyprice
+        from m_docs as D1
+        join m_rows as R1 on D1.id = R1.iddoc and
+            D1.dt between :pdt1 and :pdt2 and
+            D1.tp in (3,5,7) and
+            D1.state in (2,3) and
+            D1.acctp2 = 1
+        join m_stores as S1 on S1.id = D1.idstorein
+        join m_storetype as ST1 on ST1.id = S1.tp and
+            ST1.trackstock = 0
+        join m_stores as S2 on S2.id = D1.idstoreout
+        join m_storetype as ST2 on ST2.id = S2.tp and
+            ST2.trackstock = 1
+        join m_items on m_items.id = R1.iditem and
+            m_items.isservice = 0
+        group by D1.id, R1.acc7, D1.accout
+    ) as T1
+    order by dt
+    into :id, :dt, :sr, :nr, :tp, :idstoreout, :idstorein, :acc1, :acc2, :cost
+    do
+    begin
+        if (tp in (5,7)) then
+            cost = -cost;
+        suspend;
+    end
+
+    -- internal movements (#M-12)
+    for select id, dt, sr, nr, tp, idstoreout, idstorein, acc1, acc2, cost
+    from SP_M_REP_INNERACC_2(:pdt1, :pdt2)
+    into :id, :dt, :sr, :nr, :tp, :idstoreout, :idstorein, :acc1, :acc2, :cost
+    do
+        suspend;
+end!!
+
+SET TERM ; !!
+
+-- ISSUES.md #M-31 (owner's rule): a return or credit note in the same month as its original posts like the original with
+-- negative amounts; a later one posts on the opposite sides with positive amounts. Customer returns (5) and credit notes (7)
+-- carry negative quantities, so their later-month schemes, booked debit income / credit receivable, need the sign change.
+UPDATE M_PVNRATES2 SET CHANGESIGN = 1
+WHERE IDTRTP IN (5, 7) AND INCURMT = 0 AND CHANGESIGN = 0 AND BASE_DEB_FIN = 5 AND BASE_CRED_FIN = 3;
+
+-- #M-15: fill the items' last purchase price and date from the posted purchases, opening balances and production
+-- (items with no such document keep their values)
+UPDATE M_ITEMS I SET
+    LASTBUYPRICE = COALESCE((
+        SELECT FIRST 1 R.BUYPRICE
+        FROM M_ROWS R
+        JOIN M_DOCS D ON D.ID = R.IDDOC
+        WHERE R.IDITEM = I.ID AND D.TP IN (2, 9, 13) AND D.STATE IN (2, 3)
+        ORDER BY D.DT DESC, R.IDSEQ DESC), I.LASTBUYPRICE),
+    LASTBUYDATE = COALESCE((
+        SELECT MAX(D.DT)
+        FROM M_ROWS R
+        JOIN M_DOCS D ON D.ID = R.IDDOC
+        WHERE R.IDITEM = I.ID AND D.TP IN (2, 9, 13) AND D.STATE IN (2, 3)), I.LASTBUYDATE)
+WHERE I.ISSERVICE = 0;
+
+UPDATE OR INSERT INTO F_DOCTYP (ID, NAME, ID1, NAME1, TPZ, PVNPAZ) 
+VALUES ('PPR', 'Preču pavadzīme rēķins', 'PPR', NULL, NULL, '1');
+
+UPDATE Params
+SET PVALUE = '054'
+WHERE PNAME = 'version';

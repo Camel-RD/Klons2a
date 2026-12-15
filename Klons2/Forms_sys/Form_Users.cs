@@ -14,6 +14,10 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Application users (USERS table): name, password, type. At least one administrator must remain –
+    /// deleting or demoting the last one is refused. Passwords are stored in plain text (ISSUES.md #SYS-4).
+    /// </summary>
     public partial class Form_Users : MyFormBaseF
     {
         public Form_Users()

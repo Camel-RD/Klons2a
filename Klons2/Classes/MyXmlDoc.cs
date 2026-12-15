@@ -10,6 +10,11 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// XmlDocument with terse helpers for building export files (EDS declarations, payment orders): XE adds a
+    /// child element with a formatted value, XEIF/XENZ only when the value is present; dates and amounts are
+    /// written in invariant XML formats. SaveWithBrowse remembers the last folder per purpose.
+    /// </summary>
     public class MyXmlDoc : XmlDocument
     {
         public MyXmlDoc()

@@ -16,6 +16,7 @@ using NPOI.SS.Formula.Functions;
 
 namespace KlonsA.Forms
 {
+    /// <summary>List of employees employed in a period.</summary>
     public partial class FormARep_ActivePersons : MyFormBaseF
     {
         public FormARep_ActivePersons()

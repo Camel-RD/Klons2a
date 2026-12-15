@@ -17,10 +17,22 @@ using UblSharp;
 
 namespace KlonsM.FormsEI
 {
+    /// <summary>
+    /// <para>E-invoice file manager. Works on UBL XML files in the subfolders of the e-invoice folder (Params; the
+    /// subfolders "Ienākošie" and "Izejošie" are created): lists and filters them, validates them against the
+    /// EN 16931 and Peppol rules, shows their header and lines, moves them between subfolders, and e-mails them with a
+    /// template, attaching the same-named "full invoice" file (e.g. the PDF).</para>
+    /// <para>It doesn't create e-invoices: a warehouse document is saved as an XML file from the document form
+    /// (FormM_Doc.DoMakeEInvoice, EInvoiceTools). SMTP settings are in Params; the SMTP password is stored encrypted
+    /// with a short password typed when sending.</para>
+    /// </summary>
     public partial class Form_EInvoiceManager : MyFormBaseF
     {
-        public static Form_EInvoiceManager Instance { get; private set; }
+        public static Form_EInvoiceManager Instance { get; private set; }  // never set in this file
 
+        /// <summary>
+        /// Builds the invoice detail grid. TabPages[1].Hide() doesn't remove a tab page in WinForms.
+        /// </summary>
         public Form_EInvoiceManager()
         {
             SetupMenuRenderer();
@@ -30,12 +42,15 @@ namespace KlonsM.FormsEI
             tcTabs.TabPages[1].Hide();
         }
 
-        string peppol_filename = "PEPPOL-EN16931-UBL.xsl";
-        string cen_filename = "CEN-EN16931-UBL.xsl";
+        string peppol_filename = "PEPPOL-EN16931-UBL.xsl";  // Peppol BIS 3 schematron rules (compiled to XSLT), in the program folder
+        string cen_filename = "CEN-EN16931-UBL.xsl";  // EN 16931 core rules (compiled to XSLT)
 
-        List<InvoiceView> InvoiceList_Full = new();
-        BindingList<InvoiceView> InvoiceList_Filtered = new();
+        List<InvoiceView> InvoiceList_Full = new();  // all files of the folder shown
+        BindingList<InvoiceView> InvoiceList_Filtered = new();  // the files matching the text filter; bound to the list
 
+        /// <summary>
+        /// Builds the invoice header grid and sizes the splitter to the rows above the note.
+        /// </summary>
         private void MakeGrid()
         {
             sgrInvoice.MakeGrid2();
@@ -48,29 +63,44 @@ namespace KlonsM.FormsEI
         }
 
 
+        /// <summary>
+        /// Empty.
+        /// </summary>
         private void Form1_Load(object sender, System.EventArgs e)
         {
 
         }
+        /// <summary>
+        /// Empty.
+        /// </summary>
         private void Form1_Shown(object sender, EventArgs e)
         {
 
         }
 
+        /// <summary>
+        /// Saves user settings and parameters on close.
+        /// </summary>
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
             MyData.SaveSettings();
             MyData.Params.Save();
         }
 
-        string EncryptedEmailPassword = null;
+        string EncryptedEmailPassword = null;  // SMTP password encrypted with the user's short password (PasswordCrypt); kept in Params
 
+        /// <summary>
+        /// Shows whether an SMTP password is stored.
+        /// </summary>
         void UpdateSenderEmailPasswordStatus()
         {
             lbEmailPasswordStatuss.Text = EncryptedEmailPassword.IsNOE() ?
                 "parole nav norādīta" : "parole ir saglabāta";
         }
 
+        /// <summary>
+        /// Fills the settings tab from Params: e-invoice folder, sender e-mail, SMTP server and port (587 by default), stored password.
+        /// </summary>
         public void LoadSettingsTab()
         {
             tbSettingsFileFolder.Text = MyData.Params.EInvoiceFolder;
@@ -84,6 +114,9 @@ namespace KlonsM.FormsEI
             UpdateSenderEmailPasswordStatus();
         }
 
+        /// <summary>
+        /// Whether the settings tab differs from Params (an invalid port is reset to 587).
+        /// </summary>
         bool IsSettingsTabChanged()
         {
             if (tbSettingsFileFolder.Text != MyData.Params.EInvoiceFolder) return true;
@@ -99,6 +132,9 @@ namespace KlonsM.FormsEI
             return false;
         }
 
+        /// <summary>
+        /// Writes the settings tab to Params and saves, if anything changed.
+        /// </summary>
         public void ApplySettingsTab()
         {
             if (!IsSettingsTabChanged()) return;
@@ -114,24 +150,36 @@ namespace KlonsM.FormsEI
             MyData.SaveSettings();
         }
 
-        BindingList<EInvoiceManagerConfig_EMailTemplate> EMailTemplates = new();
+        BindingList<EInvoiceManagerConfig_EMailTemplate> EMailTemplates = new();  // wraps LoadedEInvoiceManagerConfig.Templates until the first SaveSenderTab replaces that list with a copy
         EInvoiceManagerConfig LoadedEInvoiceManagerConfig = null;
 
+        /// <summary>
+        /// True when the e-mail templates differ from what was last loaded or saved (SavedTemplates, a copy of the texts:
+        /// EMailTemplates edits the loaded objects in place, so they can't be compared with themselves).
+        /// </summary>
         bool IsSenderChanged()
         {
-            if ((LoadedEInvoiceManagerConfig?.Templates?.Count ?? 0) == 0) return false;
-            if (LoadedEInvoiceManagerConfig.Templates.Count != EMailTemplates.Count) return false;
+            if (SavedTemplates == null) return false;
+            if (SavedTemplates.Count != EMailTemplates.Count) return true;
             for (int i = 0; i < EMailTemplates.Count; i++)
             {
                 var t1 = EMailTemplates[i];
-                var t2 = LoadedEInvoiceManagerConfig.Templates[i];
-                if (t1.Name != t2.Name) return false;
-                if (t1.Subject != t2.Subject) return false;
-                if (t1.Body != t2.Body) return false;
+                var t2 = SavedTemplates[i];
+                if (t1.Name != t2.Name || t1.Subject != t2.Subject || t1.Body != t2.Body) return true;
             }
-            return true;
+            return false;
         }
 
+        List<(string Name, string Subject, string Body)> SavedTemplates = null;
+
+        void TakeTemplatesSnapshot()
+        {
+            SavedTemplates = EMailTemplates.Select(x => (x.Name, x.Subject, x.Body)).ToList();
+        }
+
+        /// <summary>
+        /// Loads the e-mail templates (subject, body, name) from the config XML file; creates a "?" template if there is none.
+        /// </summary>
         public void LoadSenderTab()
         {
             var selected_nvoices = InvoiceList_Filtered.Where(x => x.Checked).ToList();
@@ -156,24 +204,38 @@ namespace KlonsM.FormsEI
             }
             EMailTemplates = new BindingList<EInvoiceManagerConfig_EMailTemplate>(LoadedEInvoiceManagerConfig.Templates);
             bsSenderEmailTemplates.DataSource = EMailTemplates;
+            TakeTemplatesSnapshot();
         }
 
+        /// <summary>
+        /// Saves the e-mail templates to the config XML file.
+        /// </summary>
         public void SaveSenderTab()
         {
             LoadedEInvoiceManagerConfig.Templates = EMailTemplates.ToList();
             Utils.SaveDataToXML(LoadedEInvoiceManagerConfig, MyData.EInvoiceManagerConfigFileName);
+            TakeTemplatesSnapshot();
         }
 
+        /// <summary>
+        /// Settings tab shown: load it.
+        /// </summary>
         private void tpSettings_Enter(object sender, EventArgs e)
         {
             LoadSettingsTab();
         }
 
+        /// <summary>
+        /// Settings tab left: apply it.
+        /// </summary>
         private void tpSettings_Leave(object sender, EventArgs e)
         {
             ApplySettingsTab();
         }
 
+        /// <summary>
+        /// Picks the e-invoice folder (written to Params at once).
+        /// </summary>
         private void tbSettingsFileFolder_ButtonClicked(object sender, EventArgs e)
         {
             var fbd = new FolderBrowserDialog()
@@ -187,13 +249,17 @@ namespace KlonsM.FormsEI
             MyData.Params.EInvoiceFolder = fbd.SelectedPath;
         }
 
+        /// <summary>
+        /// Checks that the e-invoice folder is set and exists and creates its "Ienākošie" (incoming) and "Izejošie"
+        /// (outgoing) subfolders if missing. Returns "Ok" or a message.
+        /// </summary>
         string CheckFileFolder()
         {
             var folder = MyData.Params.EInvoiceFolder;
             if (folder.IsNOE())
                 return "Nav norādīta mape e-rēķinu failiem.";
             if (!Directory.Exists(folder))
-                return $"Nav atrasta mape e-rēķinu failiem:/r/n{folder}.";
+                return $"Nav atrasta mape e-rēķinu failiem:\n{folder}.";
             var folder_inaākošie = Path.Combine(folder, "Ienākošie");
             var folder_izejošie = Path.Combine(folder, "Izejošie");
             if (!Directory.Exists(folder_inaākošie))
@@ -204,7 +270,7 @@ namespace KlonsM.FormsEI
                 }
                 catch (Exception)
                 {
-                    return $"Neizdevās izveidot mapi./r/n{folder_inaākošie}.";
+                    return $"Neizdevās izveidot mapi.\n{folder_inaākošie}.";
                 }
             }
             if (!Directory.Exists(folder_izejošie))
@@ -215,12 +281,15 @@ namespace KlonsM.FormsEI
                 }
                 catch (Exception)
                 {
-                    return $"Neizdevās izveidot mapi./r/n{folder_izejošie}.";
+                    return $"Neizdevās izveidot mapi.\n{folder_izejošie}.";
                 }
             }
             return "Ok";
         }
 
+        /// <summary>
+        /// Refreshes the subfolder combo box from the e-invoice folder.
+        /// </summary>
         void UpdateFolderList()
         {
             var ret = CheckFileFolder();
@@ -262,11 +331,17 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// List tab shown: refresh the subfolders.
+        /// </summary>
         private void tpInvoiceList_Enter(object sender, EventArgs e)
         {
             UpdateFolderList();
         }
 
+        /// <summary>
+        /// Shows the files of the chosen subfolder.
+        /// </summary>
         private void cbInvoiceFolder_SelectedIndexChanged(object sender, EventArgs e)
         {
             int k = cbInvoiceFolder.SelectedIndex;
@@ -279,6 +354,9 @@ namespace KlonsM.FormsEI
             ShowFolder(folder);
         }
 
+        /// <summary>
+        /// Reads and validates every XML file of a folder into the list, with the partner's e-mail looked up.
+        /// </summary>
         void ShowFolder(string folder)
         {
             tbErrors.Clear();
@@ -297,8 +375,14 @@ namespace KlonsM.FormsEI
             bsInvoiceList.DataSource = list;
         }
 
+        /// <summary>
+        /// Kind of UBL document, by the XML root element (not the warehouse EDocType).
+        /// </summary>
         public enum EDocType { None, Invoice, CreditNote }
 
+        /// <summary>
+        /// Invoice or credit note, by the root element's name.
+        /// </summary>
         public static EDocType GetDocType(string text)
         {
             using var reader = XmlReader.Create(text);
@@ -317,6 +401,9 @@ namespace KlonsM.FormsEI
             return EDocType.None;
         }
 
+        /// <summary>
+        /// Parses a UBL invoice file; null on error.
+        /// </summary>
         InvoiceType LoadInvoice(string filename)
         {
             try
@@ -331,6 +418,9 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Parses a UBL credit note file; null on error.
+        /// </summary>
         CreditNoteType LoadCreditNote(string filename)
         {
             try
@@ -345,6 +435,9 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Validates a file against the EN 16931 and Peppol rules (EInvoiceLib); "Ok" or the messages, one per line.
+        /// </summary>
         string ValidateInvoice(string filename)
         {
             var data_dir = Utils.GetMyFolder();
@@ -364,6 +457,11 @@ namespace KlonsM.FormsEI
             return ret;
         }
 
+        /// <summary>
+        /// Reads one file into an InvoiceView: the same-named non-XML file (usually the PDF) is the "full invoice";
+        /// validation errors are listed and the content is then not read; otherwise the invoice or credit note is parsed and its
+        /// lines adjusted for display.
+        /// </summary>
         bool ReadInvoice(string filename, out InvoiceView invoiceview)
         {
             var fnmwitountext = Path.GetFileNameWithoutExtension(filename);
@@ -424,6 +522,10 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Display adjustments of the lines: item ID and barcode in one column, unit code (UN/ECE) replaced by our unit
+        /// code (when found), VAT category letter by a Latvian word.
+        /// </summary>
         public void AdjustLine(InvoiceView invoice)
         {
             if (invoice == null || invoice.InvoiceLines.Count == 0) return;
@@ -439,10 +541,11 @@ namespace KlonsM.FormsEI
                 };
 
                 var code2 = line.Unit;
-                if (code2.IsNOE()) continue;
-                var dr_units = table_units.FirstOrDefault(x => x.CODE2 == code2);
-                if (dr_units == null) return;
-                line.Unit = dr_units.CODE;
+                if (!code2.IsNOE())
+                {
+                    var dr_units = table_units.FirstOrDefault(x => x.CODE2 == code2);
+                    if (dr_units != null) line.Unit = dr_units.CODE;
+                }
 
                 var vattp = line.VatType;
                 if (vattp.IsNOE()) continue;
@@ -455,6 +558,11 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Finds the partner's e-mail: whichever of supplier and customer is not our company (by registration number) is
+        /// looked up in M_STORES by registration number. How SupplierID/CustomerID are read from the file (InvoiceView in
+        /// DataObjectsEI) was not checked here.
+        /// </summary>
         public bool UpdateEmail(InvoiceView invoice)
         {
             var myregnr = MyData.Params.CompRegNr;
@@ -473,18 +581,27 @@ namespace KlonsM.FormsEI
             return true;
         }
 
+        /// <summary>
+        /// Appends a file's errors to the errors tab.
+        /// </summary>
         void AddFileError(string filename, string foldername, string error)
         {
             var msg = $"Fails: {foldername}\\{filename}\r\n{error}\r\n\r\n";
             tbErrors.AppendText(msg);
         }
 
+        /// <summary>
+        /// Appends a message to the errors tab.
+        /// </summary>
         void AddError(string error)
         {
             tbErrors.AppendText(error + "\r\n\r\n");
         }
 
 
+        /// <summary>
+        /// Debug helper: writes empty XML elements to the debug output. Not called.
+        /// </summary>
         void CheckEmptyElements(XmlNode node)
         {
             if (node.ChildNodes.Count == 0 && string.IsNullOrWhiteSpace(node.InnerText))
@@ -493,6 +610,9 @@ namespace KlonsM.FormsEI
                 CheckEmptyElements(childNode);
         }
 
+        /// <summary>
+        /// Debug helper for a file. Not called.
+        /// </summary>
         private void CheckEmptyElements(string filename)
         {
             XmlDocument doc = new XmlDocument();
@@ -500,11 +620,17 @@ namespace KlonsM.FormsEI
             CheckEmptyElements(doc.DocumentElement);
         }
 
+        /// <summary>
+        /// Opens a folder in Explorer.
+        /// </summary>
         void OpenFolderInExplorer(string folder)
         {
             try { Process.Start("explorer.exe", folder); } catch (Exception) { }
         }
 
+        /// <summary>
+        /// Unticks all listed files.
+        /// </summary>
         void SelectInvoicesNone()
         {
             if (InvoiceList_Filtered == null || InvoiceList_Filtered.Count == 0) return;
@@ -514,6 +640,9 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Ticks all listed files.
+        /// </summary>
         void SelectInvoicesAll()
         {
             if (InvoiceList_Filtered == null || InvoiceList_Filtered.Count == 0) return;
@@ -523,6 +652,9 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Re-reads and re-validates the given files; shows the errors tab if any failed. Returns true when all are valid.
+        /// </summary>
         bool ValidateInvices(List<InvoiceView> invoices)
         {
             tbErrors.Clear();
@@ -549,6 +681,10 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Moves the ticked files (and their full-invoice files) to another subfolder; if the full invoice can't be moved,
+        /// the XML is moved back. Errors are skipped silently; the count of moved files is shown.
+        /// </summary>
         void MoveSelectedToFolder(string base_foldername, string src_foldername,
             string dest_foldername, List<InvoiceView> invoicelist)
         {
@@ -597,6 +733,9 @@ namespace KlonsM.FormsEI
             MyMainForm.ShowInfo(msg, owner: this);
         }
 
+        /// <summary>
+        /// Asks for the target subfolder and moves the ticked files there.
+        /// </summary>
         void MoveSelectedInvices()
         {
             dgvInvoiceList.EndEdit();
@@ -625,6 +764,9 @@ namespace KlonsM.FormsEI
             MoveSelectedToFolder(base_foldername, src_foldername, dest_foldername, selected_invoices);
         }
 
+        /// <summary>
+        /// Opens the current subfolder in Explorer.
+        /// </summary>
         void OpenInExplorerSelectedFolder()
         {
             int k = cbInvoiceFolder.SelectedIndex;
@@ -637,6 +779,9 @@ namespace KlonsM.FormsEI
             OpenFolderInExplorer(folder);
         }
 
+        /// <summary>
+        /// Validates the ticked files.
+        /// </summary>
         bool ValidateSelected()
         {
             dgvInvoiceList.EndEdit();
@@ -656,6 +801,9 @@ namespace KlonsM.FormsEI
             return haserrors;
         }
 
+        /// <summary>
+        /// Validates all listed files.
+        /// </summary>
         bool ValidateAll()
         {
             tbErrors.Clear();
@@ -669,6 +817,9 @@ namespace KlonsM.FormsEI
             return haserrors;
         }
 
+        /// <summary>
+        /// Validates the current file.
+        /// </summary>
         bool ValidateCurrent()
         {
             dgvInvoiceList.EndEdit();
@@ -683,6 +834,9 @@ namespace KlonsM.FormsEI
             return haserrors;
         }
 
+        /// <summary>
+        /// Opens the current file's full invoice (the same-named non-XML file) with its default program.
+        /// </summary>
         void ShowRealInvoice()
         {
             dgvInvoiceList.EndEdit();
@@ -713,6 +867,9 @@ namespace KlonsM.FormsEI
             catch { }
         }
 
+        /// <summary>
+        /// Filters the list by text in the date, names, IDs or number; empty text shows all.
+        /// </summary>
         public void FilterInvoiceList(string filter)
         {
             if (filter.IsNOE())
@@ -753,6 +910,9 @@ namespace KlonsM.FormsEI
             bsInvoiceList.DataSource = new_list;
         }
 
+        /// <summary>
+        /// Stores a new SMTP password, encrypted with a short password the user types when sending.
+        /// </summary>
         void ChangeEmailPassword()
         {
             var frm = new Form_SetEmailPassword();
@@ -764,6 +924,9 @@ namespace KlonsM.FormsEI
             UpdateSenderEmailPasswordStatus();
         }
 
+        /// <summary>
+        /// Decrypts the stored SMTP password with the short password typed on the send tab; null with a warning on failure.
+        /// </summary>
         string GetSenderEmailPassword()
         {
             var weak_psw = tbSenderEmailPassword.Text;
@@ -790,6 +953,10 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Sends the ticked files by e-mail (Form_SendingEmails) with the chosen template, after checking the sender
+        /// settings, the password, that all are valid, have a recipient e-mail and a full-invoice file.
+        /// </summary>
         void SendEmails()
         {
             dgvInvoiceList.EndEdit();
@@ -842,6 +1009,9 @@ namespace KlonsM.FormsEI
                 emaiserver, emaiserverport, template, out var sentemails);
         }
 
+        /// <summary>
+        /// Shows the current file's lines.
+        /// </summary>
         private void bsInvoiceList_CurrentChanged(object sender, EventArgs e)
         {
             var invoice = bsInvoiceList.Current as InvoiceView;
@@ -853,6 +1023,9 @@ namespace KlonsM.FormsEI
             bsInvoiceLines.DataSource = invoice.InvoiceLines;
         }
 
+        /// <summary>
+        /// Switches to the invoice detail tab.
+        /// </summary>
         private void tsbShowInvoice_Click(object sender, EventArgs e)
         {
             var invoice = bsInvoiceList.Current as InvoiceView;
@@ -863,41 +1036,65 @@ namespace KlonsM.FormsEI
             tcTabs.SelectedTab = tpInvoice;
         }
 
+        /// <summary>
+        /// Toolbar: untick all.
+        /// </summary>
         private void tsbSelectNoneInvoice_Click(object sender, EventArgs e)
         {
             SelectInvoicesNone();
         }
 
+        /// <summary>
+        /// Toolbar: tick all.
+        /// </summary>
         private void tsbSelectAllInvoices_Click(object sender, EventArgs e)
         {
             SelectInvoicesAll();
         }
 
+        /// <summary>
+        /// Toolbar: validate ticked.
+        /// </summary>
         private void tsbValidateSelected_Click(object sender, EventArgs e)
         {
             ValidateSelected();
         }
 
+        /// <summary>
+        /// Toolbar: validate all.
+        /// </summary>
         private void tsbValidateAll_Click(object sender, EventArgs e)
         {
             ValidateAll();
         }
 
+        /// <summary>
+        /// Toolbar: validate current.
+        /// </summary>
         private void tsbValidateCurrent_Click(object sender, EventArgs e)
         {
             ValidateCurrent();
         }
 
+        /// <summary>
+        /// Toolbar: move ticked.
+        /// </summary>
         private void tsbMoveSelectedInvices_Click(object sender, EventArgs e)
         {
             MoveSelectedInvices();
         }
 
+        /// <summary>
+        /// Button: open the folder in Explorer.
+        /// </summary>
         private void btShowFolder_Click(object sender, EventArgs e)
         {
             OpenInExplorerSelectedFolder();
         }
 
+        /// <summary>
+        /// Enter filters, Esc clears the filter.
+        /// </summary>
         private void tbFilterInvoices_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Return)
@@ -911,16 +1108,25 @@ namespace KlonsM.FormsEI
             }
         }
 
+        /// <summary>
+        /// Toolbar: open the full invoice.
+        /// </summary>
         private void tsbShowRealInvoice_Click(object sender, EventArgs e)
         {
             ShowRealInvoice();
         }
 
+        /// <summary>
+        /// Menu: set the SMTP password.
+        /// </summary>
         private void cmSetEmailPassword_Click(object sender, EventArgs e)
         {
             ChangeEmailPassword();
         }
 
+        /// <summary>
+        /// Send tab shown: count of ticked files, sender, templates.
+        /// </summary>
         private void tpSendPerEmail_Enter(object sender, EventArgs e)
         {
             var selected_nvoices = InvoiceList_Filtered.Where(x => x.Checked).ToList();
@@ -930,12 +1136,18 @@ namespace KlonsM.FormsEI
                 LoadSenderTab();
         }
 
+        /// <summary>
+        /// Send tab left: saves the templates (see IsSenderChanged).
+        /// </summary>
         private void tpSendPerEmail_Leave(object sender, EventArgs e)
         {
             if (!IsSenderChanged()) return;
             SaveSenderTab();
         }
 
+        /// <summary>
+        /// Adds a named e-mail template.
+        /// </summary>
         private void tsbNewEmailTemplate_Click(object sender, EventArgs e)
         {
             cbSenderEmailTemplates.Focus();
@@ -954,6 +1166,9 @@ namespace KlonsM.FormsEI
             bsSenderEmailTemplates.Position = EMailTemplates.Count - 1;
         }
 
+        /// <summary>
+        /// Deletes the current template (the last one is kept).
+        /// </summary>
         private void tsbDeleteEmailTemplate_Click(object sender, EventArgs e)
         {
             if (EMailTemplates.Count < 2) return;
@@ -961,6 +1176,9 @@ namespace KlonsM.FormsEI
             EMailTemplates.RemoveAt(bsSenderEmailTemplates.Position);
         }
 
+        /// <summary>
+        /// Renames the current template.
+        /// </summary>
         private void tsbSenderEditTemplateName_Click(object sender, EventArgs e)
         {
             cbSenderEmailTemplates.Focus();
@@ -979,11 +1197,17 @@ namespace KlonsM.FormsEI
             cbSenderEmailTemplates.DisplayMember = "Name";
         }
 
+        /// <summary>
+        /// Menu: send.
+        /// </summary>
         private void cmSendEmail_Click(object sender, EventArgs e)
         {
             SendEmails();
         }
 
+        /// <summary>
+        /// Suggests the SMTP server and port for gmail.com and inbox.lv addresses.
+        /// </summary>
         private void tbSettingsEmail_Leave(object sender, EventArgs e)
         {
             var email = tbSettingsEmail.Text;
@@ -1003,6 +1227,9 @@ namespace KlonsM.FormsEI
         }
 
 
+        /// <summary>
+        /// Inserts text at the cursor in the body.
+        /// </summary>
         void EmailBodyInsertText(string text)
         {
             var pos = tbSenderEmailBody.SelectionStart;
@@ -1010,6 +1237,9 @@ namespace KlonsM.FormsEI
             tbSenderEmailBody.Text = txt;
             tbSenderEmailBody.SelectionStart = pos + text.Length;
         }
+        /// <summary>
+        /// Inserts text at the cursor in the subject.
+        /// </summary>
         void EmailSubjectInsertText(string text)
         {
             var pos = tbSenderEmailSubject.SelectionStart;
@@ -1017,6 +1247,9 @@ namespace KlonsM.FormsEI
             tbSenderEmailSubject.Text = txt;
             tbSenderEmailSubject.SelectionStart = pos + text.Length;
         }
+        /// <summary>
+        /// Inserts a placeholder in the subject or the body, wherever the cursor is.
+        /// </summary>
         void EmailTemplateInsertText(string text)
         {
             if (ActiveControl == tbSenderEmailSubject)
@@ -1025,20 +1258,29 @@ namespace KlonsM.FormsEI
                 EmailBodyInsertText(text);
         }
 
-        public static string TagSenderName = "{SūtītājaNosaukums}";
+        public static string TagSenderName = "{SūtītājaNosaukums}";  // placeholders replaced per invoice when sending (Form_SendingEmails)
         public static string TagReceiverName = "{SaņēmējaNosaukums}";
         public static string TagInvoiceID = "{RēķinaNumurs}";
 
+        /// <summary>
+        /// Inserts the sender-name placeholder.
+        /// </summary>
         private void tsbTemplateCodeSenderName_Click(object sender, EventArgs e)
         {
             EmailTemplateInsertText(TagSenderName);
         }
 
+        /// <summary>
+        /// Inserts the receiver-name placeholder.
+        /// </summary>
         private void tsbTemplateCodeReceiverName_Click(object sender, EventArgs e)
         {
             EmailTemplateInsertText(TagReceiverName);
         }
 
+        /// <summary>
+        /// Inserts the invoice-number placeholder.
+        /// </summary>
         private void tsbTemplateCodeInvoiceId_Click(object sender, EventArgs e)
         {
             EmailTemplateInsertText(TagInvoiceID);

@@ -14,9 +14,16 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Imports sick-leave certificates from the EDS XML: matches certificates to employees by personal code and
+    /// name, compares them with existing sick-leave events and proposes new/changed events (FormA_Persons_DN_lapas).
+    /// </summary>
     public class EdsDNLapasImporter
     {
         KlonsData MyData => KlonsData.St;
+        /// <summary>
+        /// The last file read (XML model in eds_dn_lapas.cs).
+        /// </summary>
         public NM_dn_dnl EdsDNLapas = null;
 
         private static T DeserializeA<T>(string serializedResults)
@@ -26,6 +33,9 @@ namespace KlonsA.Classes
                 return (T)serializer.Deserialize(stringReader);
         }
 
+        /// <summary>
+        /// Reads the EDS XML; null if it doesn't parse.
+        /// </summary>
         public static NM_dn_dnl Deserialize(string xmltext)
         {
             try
@@ -38,6 +48,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// As in EGrmUntMinImporter: by personal code, or by name among persons without a code; null unless exactly one.
+        /// </summary>
         public KlonsADataSet.PERSONSRow FindPerson(string name, string personscode)
         {
             name = name.ToLower();
@@ -51,18 +64,27 @@ namespace KlonsA.Classes
             return drs[0];
         }
 
+        /// <summary>
+        /// First letter upper case, the rest lower case (for names given in capitals).
+        /// </summary>
         public string Ucase(string val)
         {
             var s1 = val.ToLower();
             return s1[0].ToString().ToUpper() + s1.Substring(1);
         }
 
+        /// <summary>
+        /// "First Last" of the certificate's person.
+        /// </summary>
         public string GetName(SRSCertificateDataType dnlapa)
         {
             return Ucase(dnlapa.PersonData.FirstName) + " " +
                 Ucase(dnlapa.PersonData.LastName);
         }
 
+        /// <summary>
+        /// Personal code in the stored form (leading zero restored, dash after 6 digits).
+        /// </summary>
         public string GetPK(SRSCertificateDataType dnlapa)
         {
             var pk = dnlapa.PersonData.PersonID.Trim();
@@ -71,6 +93,10 @@ namespace KlonsA.Classes
             return pk;
         }
 
+        /// <summary>
+        /// Person for each certificate; unmatched certificates stay in the dictionary with null and their names go to
+        /// <paramref name="missingnames"/>.
+        /// </summary>
         public void MatchPersonLists(NM_dn_dnl dnlapas,
             out Dictionary<SRSCertificateDataType, KlonsADataSet.PERSONSRow> dict,
             out List<string> missingnames)
@@ -95,6 +121,10 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Stored sick-leave events (A/B) overlapping dt1..dt2, also one ending the day before dt1 (so it can be
+        /// continued).
+        /// </summary>
         private List<DNLapaDati> GetDNLFromDB(KlonsADataSet.PERSONSRow drpr, DateTime dt1, DateTime dt2)
         {
             var ret = new List<DNLapaDati>();
@@ -127,6 +157,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// As GetDNLFromEdsA, with one empty period if there are none.
+        /// </summary>
         private List<DNLapaDati> GetDNLFromEds(SRSCertificateDataType[] lapas, 
             DateTime dt1, DateTime dt2, DateTime dt3)
         {
@@ -141,6 +174,10 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// The person's certificates from dt1 on; an open certificate (no end date) ends at <paramref name="dt3"/>
+        /// (yesterday).
+        /// </summary>
         private List<DNLapaDati> GetDNLFromEdsA(SRSCertificateDataType[] lapas,
             DateTime dt1, DateTime dt2, DateTime dt3)
         {
@@ -157,7 +194,8 @@ namespace KlonsA.Classes
                         Dt1 = x.PeriodDates.StartDate,
                         Dt2 = x.PeriodDates.EndDateSpecified ? x.PeriodDates.EndDate : dt3,
                         Veids = x.CertificateType,
-                        Status = x.CertificateStatus.StatusText
+                        Status = x.CertificateStatus.StatusText,
+                        Source = x
                     };
                     return rt;
                 })
@@ -168,6 +206,9 @@ namespace KlonsA.Classes
             return data1;
         }
 
+        /// <summary>
+        /// Joins consecutive certificates of the same type (continuation certificates) into one leave.
+        /// </summary>
         private List<DNLapaDati> Merge(List<DNLapaDati> data)
         {
             if (data.Count < 2) return data;
@@ -191,6 +232,10 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Mismatch list: for each period where a stored event and an EDS leave don't agree on the type (or one is
+        /// missing), the pairs involved, without duplicates.
+        /// </summary>
         public List<DNLapaImportData> MergeData(List<DNLapaDati> data_db,
             List<DNLapaDati> data_eds, DateTime dt1, DateTime dt2)
         {
@@ -306,6 +351,11 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Proposed changes per EDS leave: no stored event overlaps → continue a stored event of the same type that ends the
+        /// day before (SetEndDate) or add a new one (AddNew); the last overlapping event is of the same type and ends
+        /// earlier → SetEndDate. Other differences are left to the mismatch list.
+        /// </summary>
         public List<DNLapaImportData> GetChanges(List<DNLapaDati> data_db, 
             List<DNLapaDati> data_eds)
         {
@@ -358,12 +408,22 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Reads a file.
+        /// </summary>
         public static NM_dn_dnl LoadData(string filename)
         {
             string xml = File.ReadAllText(filename);
             return Deserialize(xml);
         }
 
+        /// <summary>
+        /// <para>Sick-leave import (FormA_Persons_DN_lapas): checks the file's period covers dt1..dt2 (an open period ends
+        /// yesterday), uses open and closed certificates only, and per person returns the full list of certificates, the
+        /// proposed changes and the mismatches.</para>
+        /// <para>Unmatched certificates are grouped together under a null person; in the full list each carries the name and
+        /// code of its own certificate.</para>
+        /// </summary>
         public string GetResults(NM_dn_dnl dnlapas, 
             DateTime dt1, DateTime dt2,
             out List<string> missingnames,
@@ -418,7 +478,7 @@ namespace KlonsA.Classes
                     }
                     else
                     {
-                        var f_lapa = arr_lapas.First();
+                        var f_lapa = val.Source ?? arr_lapas.First();
                         var name = GetName(f_lapa);
                         var pk = GetPK(f_lapa);
                         rval.Name = name;
@@ -451,6 +511,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A sick leave: period, type A/B, event ID (stored) or status (EDS).
+    /// </summary>
     public class DNLapaDati
     {
         public DateTime Dt1 { get; set; } = DateTime.MinValue;
@@ -458,6 +521,8 @@ namespace KlonsA.Classes
         public int IDEV { get; set; } = -1;
         public string Veids { get; set; } = null; // A vai B
         public string Status { get; set; } = null;
+        /// <summary>The EDS certificate the row was read from (GetDNLFromEdsA; not copied by Clone).</summary>
+        public SRSCertificateDataType Source { get; set; } = null;
 
         public DNLapaDati Clone()
         {
@@ -474,8 +539,14 @@ namespace KlonsA.Classes
            
     }
 
+    /// <summary>
+    /// Proposed action: none, new event, new end date for an event, warning (not used here).
+    /// </summary>
     public enum EDNLapaImportType { Ok, AddNew, SetEndDate, Warn}
 
+    /// <summary>
+    /// A row of the import lists: person, stored event and EDS leave side by side, proposed action.
+    /// </summary>
     public class DNLapaImportData
     {
         public int IDP { get; set; } = -1;
@@ -495,6 +566,9 @@ namespace KlonsA.Classes
 
         static string[] TypeTexts = { null, "izveidot jaunu", "mainīt beigu datumu", "?" };
 
+        /// <summary>
+        /// Same dates and types on both sides.
+        /// </summary>
         public bool EqualsA(DNLapaImportData data)
         {
             if (DB_Dt1 != data.DB_Dt1) return false;

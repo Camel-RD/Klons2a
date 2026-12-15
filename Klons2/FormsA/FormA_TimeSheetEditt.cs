@@ -36,6 +36,7 @@ namespace KlonsA.Forms
         private bool DoNew = false;
 
 
+        /// <summary>Dialog for a timesheet line: person, position, plan (group or individual), night/overtime rows.</summary>
         public bool Execute(bool donew, int id, out int snr, out int idp, out int idam, out int idpl, out bool plind, out bool night, out bool overtime)
         {
             Id_sar_r = id;

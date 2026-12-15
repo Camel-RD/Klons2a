@@ -14,6 +14,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Pay and time data from before the start of accounting in Klons, needed for average-earnings calculations.</summary>
     public partial class FormA_PastData : MyFormBaseF
     {
         public FormA_PastData()

@@ -11,8 +11,16 @@ using System.Globalization;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Automatic database backups: the .fdb file is zipped into the backup folder as
+    /// <c>yyyyMMdd_HHmmss_N_&lt;dbname&gt;.zip</c>. The backup is a plain file copy, so it is only taken when the
+    /// file can be opened exclusively (no Firebird process or other user has it open) – i.e. before this program
+    /// connects. When a backup is due is decided by Form_StartUp.DoBackUpIfNeeded from the backup plan in
+    /// settings (never / before upgrades / daily / on every connect).
+    /// </summary>
     public class BackupHelper
     {
+        /// <summary>Zips the database file into the backup folder; shows the reason and returns false on failure (missing file/folder, file in use).</summary>
         public static bool BackupDbFile(string filename, string backupfolder)
         {
             if (!File.Exists(filename))
@@ -50,6 +58,7 @@ namespace KlonsF.Classes
 
         const string TimeStampFormat = "yyyyMMdd_HHmmss";
 
+        /// <summary>Backup file name: timestamp, a running number N (first free one) and the original name with the new extension.</summary>
         public static string NextFilenameWithTimeStamp(string filename, string foldername, string newextension = null)
         {
             var p1 = foldername ?? throw new ArgumentNullException("foldername");
@@ -137,6 +146,7 @@ namespace KlonsF.Classes
             return "OK";
         }
 
+        /// <summary>True if the file can be opened for writing with no sharing – nobody else has it open, so a raw copy is consistent.</summary>
         public static bool CanOpenFile(string filePath)
         {
             try
@@ -228,6 +238,7 @@ namespace KlonsF.Classes
             return false;
         }
 
+        /// <summary>Time of the newest backup of this database file, parsed from the backup file names (null if none).</summary>
         public static DateTime? GetLastBackupDate(string filename, string backupfolder)
         {
             filename = filename.ToLower();

@@ -17,6 +17,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Full turnover over all posting dimensions including product/sector and quantities (e.g. sales by product).</summary>
     public partial class FormRep_ApgrFull : MyFormBaseF
     {
         public FormRep_ApgrFull()

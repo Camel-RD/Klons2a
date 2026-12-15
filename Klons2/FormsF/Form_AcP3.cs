@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// IIN journal codes (3rd posting dimension, F_ACP23): codes of the income/expense journal kept by
+    /// natural-person taxpayers (LIE, NIE, LIZ, NIZ, CIZ …; KA/BA/CN for money accounts). Editor and picker.
+    /// </summary>
     public partial class Form_AcP3 : MyFormBaseF
     {
         public Form_AcP3()

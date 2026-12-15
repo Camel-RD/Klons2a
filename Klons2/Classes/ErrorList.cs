@@ -13,6 +13,7 @@ namespace KlonsF.Classes
         public string Message { get; set; } = null;
     }
 
+    /// <summary>List of validation messages (with the person/item/document they refer to) shown together in Form_ErrorList.</summary>
     public class ErrorList : List<ErrorInfo>
     {
         public bool HasErrors { get { return Count > 0; } }

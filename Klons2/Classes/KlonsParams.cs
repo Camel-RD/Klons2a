@@ -12,6 +12,19 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Typed access to the PARAMS table: string key/value pairs with an owner (USR column). Keys seeded for the
+    /// user "SYSTEM" (company details and some defaults, 35 in the template) are shared by all users; any other key
+    /// is added for the user who first sets it, so report periods, filters and UI choices are per user.
+    /// <para>
+    /// The table holds the SYSTEM rows and the current user's rows (<see cref="FillForUser"/>, SP_PARAMS), and
+    /// lookups match by key alone, so a key should exist for only one of the two. Values are written to the in-memory row and persisted by <see cref="Save"/> (on close or DB
+    /// switch). Booleans are stored as "true"/"false", dates via Utils.DateToString, missing keys read as "".
+    /// </para>
+    /// Key families: Comp* company details for reports; O* posting-filter defaults (Form_OpsFilter);
+    /// UPR* automatic posting-correction rules (Form_OpsRules); R* report parameters; M* warehouse UI;
+    /// EI* e-invoice mail settings; Pmt* payment-order numbering; SalAkts* balance-confirmation letters.
+    /// </summary>
     public class KlonsParams
     {
 
@@ -20,12 +33,18 @@ namespace KlonsF.Classes
             return KlonsData.St.DataSetKlonsF.Params;
         }
 
+        /// <summary>
+        /// Loads the rows of SP_PARAMS: those of the user "SYSTEM" (shared) and those of this user.
+        /// </summary>
         public void FillForUser(string username)
         {
             KlonsData.St.DataSetKlonsF.Params.Clear();
             KlonsData.St.KlonsFTableAdapterManager.ParamsTableAdapter.FillByUserName(KlonsData.St.DataSetKlonsF.Params, username);
         }
 
+        /// <summary>
+        /// Writes changed and added parameters back to PARAMS.
+        /// </summary>
         public void Save()
         {
             if (KlonsData.St.KlonsFTableAdapterManager.ParamsTableAdapter == null) return;
@@ -37,23 +56,20 @@ namespace KlonsF.Classes
             get { return KlonsData.St.DataSetKlonsF.Params.PValueColumn.MaxLength; }
         }
 
-        private string PropName
-        {
-            get
-            {
-                StackTrace stackTrace = new StackTrace();
-                StackFrame stackFrame = stackTrace.GetFrame(4);
-                return stackFrame.GetMethod().Name.Substring(4);
-            }
-        }
 
+        /// <summary>
+        /// Which optional posting dimensions are shown in the journal grids ("Kā strādāsim?" settings):
+        /// one '0'/'1' character each for cash-flow account, IIN code, product/sector, VAT code – in that order.
+        /// </summary>
         public string CHCOL
         {
             get
             {
+                // Always 4 characters: a short or damaged value is padded with '1' (shown), a long one cut.
                 string s = GetParamStr("CHCOL");
                 if (string.IsNullOrEmpty(s)) return "1111";
-                return s;
+                if (s.Length < 4) s = s.PadRight(4, '1');
+                return s.Substring(0, 4);
             }
             set { SetParamStr("CHCOL", value); }
         }
@@ -159,6 +175,7 @@ namespace KlonsF.Classes
             get { return GetParamStr("CompRegNrPVN"); }
             set { SetParamStr("CompRegNrPVN", value); }
         }
+        /// <summary>VAT registration number padded to 11 characters for fixed-width report fields.</summary>
         public string CompRegNrPVNa
         {
             get
@@ -169,6 +186,7 @@ namespace KlonsF.Classes
                 return s;
             }
         }
+        /// <summary>VAT number without the 2-letter country prefix ("LV40003…" → "40003…"), as EDS forms expect.</summary>
         public string CompRegNrPVNx
         {
             get
@@ -194,6 +212,9 @@ namespace KlonsF.Classes
             set { SetParamStr("BankAcc", value); }
         }
 
+        // ---- O*: last used posting-filter values (Form_OpsFilter, also applied when Form_Docs loads) ----
+        // OSD/OED period, OCL partner, OAC11..OAC25 the ten posting dimensions, ODOCGR document group,
+        // OOR: true = conditions are OR-ed ("vai"), false = AND-ed ("un").
         public string OSD
         {
             get { return GetParamStr("OSD"); }
@@ -272,6 +293,20 @@ namespace KlonsF.Classes
         }
 
 
+        // ---- UPR*: automatic posting-correction rules (Reģistri → Grāmatojumu korekcijas, Form_OpsRules) ----
+        // Applied in Form_Docs while a posting is typed. Each bool switches a rule on; the matching *V string is
+        // the code the rule fills in.
+        //  UPRNP        cash-flow account = balance account when the balance account is a money account
+        //  UPRIIN       IIN code taken from the chart (KA/BA/CN) for money accounts
+        //  UPRIINIEN(V) default IIN income code (LIE/NIE) for income postings
+        //  UPRIINIZD(V) default IIN expense code (LIZ/NIZ/PIZ) for expense postings
+        //  UPRPVNDEB(V) debit VAT code (usually 305) when the debit account is the VAT account 5731
+        //  UPRPVNKRED(V) credit VAT code (usually 204) when the credit account is 5731
+        //  UPRPVNIEN(V) VAT code (usually 104) on the side whose balance account is income (6*)
+        //  UPRPVNIZD(V) VAT code (usually 401) on the side whose balance account is an expense (7*)
+        //  UPRPVN5(V)   auxiliary 5xx VAT code on a side whose cash-flow account is 5731 but balance account is not
+        //               (debtor/creditor payments split into net and VAT parts for cash-flow reporting)
+        //  UPRPVNREQPVN 5731 must not carry an income VAT code;  UPRPVNREQIEN income accounts must carry one
         public bool UPRNP
         {
             get { return GetParamBool("UPRNP").GetValueOrDefault(false); }
@@ -374,6 +409,8 @@ namespace KlonsF.Classes
             get { return GetParamBool("MSGONDEL").GetValueOrDefault(true); }
             set { SetParamBool("MSGONDEL", value); }
         }
+        // ---- R*: report parameters remembered per user (period RSD/RED/RYR, account RAC…, RAP1..6 settings,
+        // signatory names Rpv*, cash book, unpaid invoices, PZPARV …). Stored as entered (strings).
         public string RSD
         {
             get { return Utils.ReformatDateString(GetParamStr("RSD")); }
@@ -524,6 +561,10 @@ namespace KlonsF.Classes
             get { return GetParamStr("PZPARV"); }
             set { SetParamStr("PZPARV", value); }
         }
+        /// <summary>
+        /// Database schema version (PARAMS row 'version'). Written by the SQLVnnn upgrade scripts with
+        /// USR='SYSTEM'; readable here because SP_PARAMS returns the SYSTEM rows together with the user's own.
+        /// </summary>
         public string Version
         {
             get { return GetParamStr("version"); }
@@ -531,6 +572,7 @@ namespace KlonsF.Classes
         }
 
         // KlonsA
+        // ---- Salary module: how much history to load and UI options ----
         public int LoadMonths
         {
             get { return GetParamInt("LoadMts").GetValueOrDefault(15); }
@@ -636,6 +678,7 @@ namespace KlonsF.Classes
 
 
         // KlonsM
+        // ---- Warehouse module: document-list filter state, main store, price precision ----
         public DateTime? MFILTERDOCSDT1
         {
             get { return GetParamDate("MFILTERDOCSDT1"); }
@@ -718,6 +761,7 @@ namespace KlonsF.Classes
             set { SetParamStr("EIEMAIL", value); }
         }
 
+        /// <summary>SMTP password for sending e-invoices, stored encrypted (see PasswordCrypt, Argon2 + AES-GCM).</summary>
         public string EInvoiceSenderEmailPassword
         {
             get { return GetParamStr("EIEMAILPSW"); }
@@ -736,6 +780,7 @@ namespace KlonsF.Classes
             set { SetParamInt("EIEMAILSERVERPORT", value); }
         }
 
+        // Running numbers for payment-order files (F_PMT_MSG) and transfers; formatted with Pmt*Fmt.
         public int PmtLastMsgId
         {
             get { return GetParamInt("PmtLastMsgId") ?? 0; }
@@ -788,6 +833,10 @@ namespace KlonsF.Classes
         private bool roundupset = false;
         private bool roundup = false;
 
+        /// <summary>
+        /// Legacy rounding switch, cached after first read. RoundA now always rounds half away from zero, so
+        /// this flag no longer changes calculations.
+        /// </summary>
         public bool RoundUp
         {
             get
@@ -805,6 +854,9 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Value of the first loaded row with the key (case-insensitive); "" when missing.
+        /// </summary>
         public string GetParamStr(string paramkey)
         {
             string username = KlonsData.St.CurrentUserName;
@@ -822,6 +874,10 @@ namespace KlonsF.Classes
             return "";
         }
 
+        /// <summary>
+        /// Sets a parameter for the current user; key match is case-insensitive. Values are truncated to the
+        /// PVALUE column length. A new key adds a row owned by the current user, so a user must be logged in.
+        /// </summary>
         public void SetParamStr(string paramkey, string paramvalue)
         {
             string username = KlonsData.St.CurrentUserName;
@@ -892,6 +948,9 @@ namespace KlonsF.Classes
             SetParamStr(paramkey, val);
         }
 
+        /// <summary>
+        /// "true" is true, any other non-empty text false, missing null.
+        /// </summary>
         public bool? GetParamBool(string paramkey)
         {
             string val = GetParamStr(paramkey);

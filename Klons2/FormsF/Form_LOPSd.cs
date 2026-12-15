@@ -11,6 +11,10 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Change log of document headers (F_LOPSD), same one-hour rule as Form_LOPS. A row with DTLD set records a
+    /// deletion. Read-only; "document log" opens Form_LogDoc.
+    /// </summary>
     public partial class Form_LOPSd : MyFormBaseF
     {
         public Form_LOPSd()
@@ -36,8 +40,6 @@ namespace KlonsF.Forms
             if (bsLOPSd.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsLOPSd.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsLOPSd.Count - 1 && forward) return -1;
             var rv = bsLOPSd[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);

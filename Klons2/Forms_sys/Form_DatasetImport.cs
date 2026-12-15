@@ -14,6 +14,11 @@ using KlonsLIB.Data;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Imports a whole module's data (finance, salary or fixed assets) from a database of the previous program
+    /// generation (Klons1, opened with embedded Firebird 2.5) into the current, empty module tables. Only
+    /// offered when FbEmbed25 and Klons1.DataSets.dll are present (see Form_Main constructor).
+    /// </summary>
     public partial class Form_DatasetImport : MyFormBaseF
     {
         public Form_DatasetImport()

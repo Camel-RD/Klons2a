@@ -12,6 +12,11 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// IIN statement for VID ("paziņojums par fiziskajai personai izmaksātajām summām", FormARep_IINK, XML
+    /// DokPFPISK): salary per person and period from the sheets (income type 1001), plus payments to natural persons
+    /// outside payroll (A_FP_PAYLISTS, own income codes).
+    /// </summary>
     public class Report_IINk
     {
         public static KlonsData MyData => KlonsData.St;
@@ -20,6 +25,7 @@ namespace KlonsA.Classes
 
         public enum EReportType { ForYear, ForMonth}
 
+        /// <summary>Salary lines (empty duplicates removed) followed by the other payments, each sorted by name.</summary>
         public void MakeReport(EReportType reporttype, DateTime dt1, DateTime dt2, DateTime dtx, bool simple)
         {
             Rows = new List<IINReportRow>();
@@ -33,6 +39,7 @@ namespace KlonsA.Classes
             Rows.AddRange(rows2);
         }
 
+        /// <summary>Drops lines without amounts where the same person and period also has a line with amounts.</summary>
         public List<IINReportRow> RemoveEmptyRows(List<IINReportRow> rows)
         {
             var ret = new List<IINReportRow>(rows);
@@ -46,6 +53,10 @@ namespace KlonsA.Classes
         }
            
 
+        /// <summary>
+        /// Salary lines. IINSimple: from the sheets (SP_A_REP_IINK_02 month, _03 year); otherwise by payment date
+        /// (_32/_33 with <paramref name="dtx"/>). INCOME is TOTAL_BEFORE_TAXES, which includes all untaxed income.
+        /// </summary>
         public List<IINReportRow> MakeReport1(EReportType reporttype, DateTime dt1, DateTime dt2, DateTime dtx, bool simple)
         {
             var rows1 = new List<IINReportRow>();
@@ -110,22 +121,19 @@ namespace KlonsA.Classes
 
                 rr.income_nottaxed = dr.PLUS_NOTTAXED;
 
-                rr.income = dr.INCOME -
-                    rr.income_nottaxed +
-                    rr.plus_pf_nottaxed +
-                    rr.plus_li_nottaxed +
-                    rr.plus_hi_nottaxed;
+                // income ("ieņēmumi", exported as Ienemumi): all income, untaxed included (owner); INCOME is the sheet's
+                // TOTAL_BEFORE_TAXES (or the paid taxed + untaxed parts in the payment-date variants).
+                rr.income = dr.INCOME;
 
+                // "ienākumi IIN aprēķ.": income less all untaxed income (the PF/LI/HI parts are inside income_nottaxed),
+                // DNS and the reliefs used.
                 rr.before_iin = rr.income -
                     rr.income_nottaxed -
                     rr.untaxed_minimum -
                     rr.dnsn_amount -
                     rr.iin_exempt_dependants -
                     rr.iin_exempt_x -
-                    rr.iin_exempt_expenses -
-                    rr.plus_pf_nottaxed -
-                    rr.plus_li_nottaxed -
-                    rr.plus_hi_nottaxed;
+                    rr.iin_exempt_expenses;
 
                 rr.iin_amount = dr.IIN_AMOUNT;
 
@@ -141,6 +149,7 @@ namespace KlonsA.Classes
             return pk.Replace("-", "");
         }
 
+        /// <summary>Payments to natural persons outside payroll (SP_A_REP_IINK_21 month, _22 year).</summary>
         public List<IINReportRow> MakeReport2(EReportType reporttype, DateTime dt1, DateTime dt2)
         {
             var rows2 = new List<IINReportRow>();
@@ -199,6 +208,8 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>One line of the IIN statement. *0 fields: reliefs as available, the others as used;
+    /// iin_exempt_x_code is the VID relief code (090..095) for iin_exempt_xtp.</summary>
     public class IINReportRow : INotifyPropertyChanged
     {
         public bool Use { get; set; } = true;

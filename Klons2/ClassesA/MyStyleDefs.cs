@@ -8,6 +8,8 @@ using System.Drawing;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Colours of the timesheet grids (weekend and holiday headers, vacation, sick and free days),
+    /// editable in the designer; MakeStyles builds the cell styles from them.</summary>
     public class MyStyleDefs : Component
     {
         public Color HeaderWeekEndFore { get; set; } = Color.White;

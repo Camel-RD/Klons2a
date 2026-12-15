@@ -105,9 +105,9 @@ namespace KlonsM.FormsM
         }
 
 
+        // No column of this form uses the button editor; nothing to do.
         void IMyDgvTextboxEditingControlEvents2.OnButtonClicked(MyDgvTextboxEditingControl2 control)
         {
-            throw new NotImplementedException();
         }
 
         private void bindingNavigatorSaveItem_Click(object sender, EventArgs e)

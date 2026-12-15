@@ -8,6 +8,11 @@ using System.Xml.Serialization;
 
 namespace KlonsF.ClassesF
 {
+    /// <summary>
+    /// XML model of the VID EDS "transakciju pārskats" (tax account transaction statement) export.
+    /// FormRep_EdsTp deserializes the file and summarizes tax liabilities, calculations and payments per
+    /// tax type and budget classification code. Property names follow the Latvian XML element names.
+    /// </summary>
     [XmlRoot(ElementName = "TP")]
     public partial class EdsTp
     {
@@ -17,6 +22,7 @@ namespace KlonsF.ClassesF
         public TPTransakcija[] Transakcijas { get; set; }
     }
 
+    /// <summary>Statement header: taxpayer name and code, period and generation time.</summary>
     public partial class TPPamatdati
     {
         public string isais_nosauk { get; set; }
@@ -28,6 +34,10 @@ namespace KlonsF.ClassesF
         public DateTime izpildes_laiks { get; set; }
     }
 
+    /// <summary>
+    /// One tax account movement: date, liability type (SaistibasVeids), tax type, budget classification code,
+    /// amount type and amount, linked document / payment order numbers and the tax period it belongs to.
+    /// </summary>
     public partial class TPTransakcija
     {
         public DateTime Datums { get; set; }

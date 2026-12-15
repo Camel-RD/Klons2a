@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Grid view of partner documents (invoices/payments), opened from FormRep_Persons.</summary>
     public partial class FormRep_PersonsDocs : MyFormBaseF
     {
         public FormRep_PersonsDocs()

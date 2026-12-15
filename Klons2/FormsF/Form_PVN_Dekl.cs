@@ -12,6 +12,7 @@ using KlonsF.FormsReportParams;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Grid view of the computed VAT return lines (filled by FormRep_PVNDekl via SetData).</summary>
     public partial class Form_PVN_Dekl : MyFormBaseF
     {
         public Form_PVN_Dekl()

@@ -17,6 +17,12 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Account turnover sheet (bilances apgrozījuma pārskats): opening balance, debit/credit turnover and
+    /// closing balance per balance account (AC11/AC21) including F_BAL0 opening balances. "Char count" rolls
+    /// accounts up to the first N characters (SP_F_REP_APGR_21) instead of full codes (SP_F_REP_APGR_11).
+    /// Printed (Report_Apgr_Bil) or shown as a grid (Form_Apgr1).
+    /// </summary>
     public partial class FormRep_Apgr1 : MyFormBaseF
     {
         public FormRep_Apgr1()

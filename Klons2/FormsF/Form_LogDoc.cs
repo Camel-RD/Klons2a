@@ -20,6 +20,17 @@ using LOPSTableAdapter = KlonsF.DataSets.klonsDataSetTableAdapters.LOPSTableAdap
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Change history of one document, reconstructed from the audit logs.
+    /// <para>
+    /// SP_F_DIFF_01/02 return every logged old version of the header (F_LOPSD) and of each posting (F_LOPS),
+    /// plus the current rows (tpl = 2). A logged version was valid from its original change time (ODT) until it
+    /// was replaced (DTL) or deleted (DTLD); the current version is valid from ZDT onwards. <see cref="GetData2"/>
+    /// turns these intervals into a sequence of document snapshots (header + the postings valid at that moment),
+    /// merging changes that are less than one hour apart – the same grace period the server uses for logging.
+    /// <see cref="GetData"/> shows the raw log rows instead (simple view).
+    /// </para>
+    /// </summary>
     public partial class Form_LogDoc : MyFormBaseF
     {
         public Form_LogDoc()

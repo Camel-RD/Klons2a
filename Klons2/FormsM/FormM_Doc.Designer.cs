@@ -121,7 +121,8 @@ namespace KlonsM.FormsM
             dgcRowsDiscount = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcRowsPrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcRowsTPrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcRowsIdPVNRate = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcRowsIdPVNRate = new KlonsLIB.Components.MyDgvTextboxColumn2();
+            bsPVNRate = new KlonsLIB.Data.MyBindingSource(components);
             dgcRowsBuyPrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcRowTBuyPrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcRowsAcc6 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -172,6 +173,7 @@ namespace KlonsM.FormsM
             ((System.ComponentModel.ISupportInitialize)bsRows).BeginInit();
             ((System.ComponentModel.ISupportInitialize)myAdapterManager1).BeginInit();
             ((System.ComponentModel.ISupportInitialize)bsUnits).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)bsPVNRate).BeginInit();
             ((System.ComponentModel.ISupportInitialize)bNav).BeginInit();
             bNav.SuspendLayout();
             SuspendLayout();
@@ -995,11 +997,15 @@ namespace KlonsM.FormsM
             // dgcRowsIdPVNRate
             // 
             dgcRowsIdPVNRate.DataPropertyName = "IDPVNRATE";
-            dgcRowsIdPVNRate.HeaderText = "PVN likne";
+            dgcRowsIdPVNRate.DataSource = bsPVNRate;
+            dgcRowsIdPVNRate.DisplayMember = "CODE";
+            dgcRowsIdPVNRate.HeaderText = "PVN likme";
             dgcRowsIdPVNRate.MinimumWidth = 8;
             dgcRowsIdPVNRate.Name = "dgcRowsIdPVNRate";
-            dgcRowsIdPVNRate.ReadOnly = true;
+            dgcRowsIdPVNRate.Resizable = System.Windows.Forms.DataGridViewTriState.True;
+            dgcRowsIdPVNRate.Required = true;
             dgcRowsIdPVNRate.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcRowsIdPVNRate.ValueMember = "ID";
             dgcRowsIdPVNRate.Width = 90;
             // 
             // dgcRowsBuyPrice
@@ -1101,6 +1107,12 @@ namespace KlonsM.FormsM
             bsUnits.DataMember = "M_UNITS";
             bsUnits.MyDataSource = "KlonsMData";
             bsUnits.Sort = "CODE";
+            // 
+            // bsPVNRate
+            // 
+            bsPVNRate.DataMember = "M_PVNRATES";
+            bsPVNRate.MyDataSource = "KlonsMData";
+            bsPVNRate.Sort = "CODE";
             // 
             // myConfigA1
             // 
@@ -1297,6 +1309,7 @@ namespace KlonsM.FormsM
             ((System.ComponentModel.ISupportInitialize)bsRows).EndInit();
             ((System.ComponentModel.ISupportInitialize)myAdapterManager1).EndInit();
             ((System.ComponentModel.ISupportInitialize)bsUnits).EndInit();
+            ((System.ComponentModel.ISupportInitialize)bsPVNRate).EndInit();
             ((System.ComponentModel.ISupportInitialize)bNav).EndInit();
             bNav.ResumeLayout(false);
             bNav.PerformLayout();
@@ -1316,6 +1329,7 @@ namespace KlonsM.FormsM
         private KlonsLIB.Data.MyBindingSource bsItems;
         private KlonsLIB.Data.MyAdapterManager myAdapterManager1;
         private KlonsLIB.Data.MyBindingSource bsUnits;
+        private KlonsLIB.Data.MyBindingSource bsPVNRate;
         private MyConfigA myConfigA1;
         private KlonsLIB.MySourceGrid.MyGrid sgrDocA;
         private DataObjectsFM.DocData docData1;
@@ -1407,7 +1421,7 @@ namespace KlonsM.FormsM
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsDiscount;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsPrice;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsTPrice;
-        private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsIdPVNRate;
+        private KlonsLIB.Components.MyDgvTextboxColumn2 dgcRowsIdPVNRate;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsBuyPrice;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowTBuyPrice;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRowsAcc6;

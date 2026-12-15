@@ -12,6 +12,7 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Events with a report code (SCODE) in a period, for the VID report on hired/dismissed employees.</summary>
     public class Report_Events
     {
         public static KlonsData MyData => KlonsData.St;

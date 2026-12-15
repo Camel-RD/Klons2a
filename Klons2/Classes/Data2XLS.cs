@@ -15,6 +15,11 @@ using NPOI.HSSF.UserModel;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Finance data export to Excel (System → Eksports, Form_Export): the documents and postings loaded in the journal,
+    /// with either the code-list rows they use (GetRows) or the full code lists (GetRowsFull). Form_Import reads the
+    /// same workbook back.
+    /// </summary>
     public class RowsData
     {
         private KlonsData MyData => KlonsData.St;
@@ -35,6 +40,10 @@ namespace KlonsF.Classes
         {
         }
 
+        /// <summary>
+        /// Loaded (not deleted) documents and postings by date, plus only the accounts, dimension codes, VAT codes, partners,
+        /// document types and currency rates they reference.
+        /// </summary>
         public void GetRows()
         {
             var ds = MyData.DataSetKlonsF;
@@ -88,7 +97,8 @@ namespace KlonsF.Classes
                 .ToList();
 
             PersonsRows = epers1
-                .Union(epers1)
+                .Union(epers2)
+                .Where(d => d != null)
                 .OrderBy(d => d.ClId)
                 .ToList();
 
@@ -102,6 +112,9 @@ namespace KlonsF.Classes
                 .ToList();
         }
 
+        /// <summary>
+        /// The loaded documents and postings with the complete code lists.
+        /// </summary>
         public void GetRowsFull()
         {
             var ds = MyData.DataSetKlonsF;
@@ -188,6 +201,10 @@ namespace KlonsF.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Writes the eight sheets in WorkBookConfig order: postings, accounts, IIN codes, dimension codes, VAT codes,
+        /// partners, document types, currency rates.
+        /// </summary>
         public void ExportToXLS(WorkBookConfig wbc)
         {
             IEnumerable<DataRow>[] rowsets = { OPSRows, AcP1Rows, AcP3Rows
@@ -204,11 +221,17 @@ namespace KlonsF.Classes
 
     }
 
+    /// <summary>
+    /// What the import does with a sheet: nothing, add new rows only, or also overwrite changed existing rows.
+    /// </summary>
     public enum ESheetTask
     {
         Ignore, AddNew, DoAll
     }
 
+    /// <summary>
+    /// Count line of the export/import dialogs: rows per sheet, and on import new / unchanged / changed / bad.
+    /// </summary>
     public class InfoRow
     {
         public InfoRow(string caption, int count)
@@ -244,6 +267,9 @@ namespace KlonsF.Classes
         void SetFieldValue(string fieldname, DataRow dr, object value);
     }
 
+    /// <summary>
+    /// One column of a sheet: caption, DataTable column, type, maximum text length and nullability (from the column).
+    /// </summary>
     public class FieldConfig
     {
         public int Index = 0;
@@ -339,6 +365,11 @@ namespace KlonsF.Classes
     }
 
 
+    /// <summary>
+    /// Excel sheet ↔ DataTable mapping for export/import (NPOI): column captions and widths, value conversion,
+    /// and on import the per-row classification (new / existing unchanged / existing changed / bad) that drives
+    /// what gets added or updated. Subclasses define the sheets for postings and each code list.
+    /// </summary>
     public class SheetConfig
     {
         public WorkBookConfig WBC { get; protected set; } = null;
@@ -383,6 +414,9 @@ namespace KlonsF.Classes
         {
         }
 
+        /// <summary>
+        /// Writes a value; numbers (decimals included) are stored as Excel doubles.
+        /// </summary>
         public void SetCellValue(ICell cell, FieldConfig fc, object value)
         {
             if (value == DBNull.Value)
@@ -421,6 +455,9 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Reads and checks a cell against the column: type, nullability, text length. "OK" or a message.
+        /// </summary>
         public string GetCellValue(ICell cell, FieldConfig fc, out object value)
         {
             value = null;
@@ -517,6 +554,9 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Export: caption row, then one row per DataRow; the caption row is frozen.
+        /// </summary>
         public void MakeSheet(IEnumerable<DataRow> rows)
         {
             ISheet sh1 = WBC.WB.CreateSheet(SheetName);
@@ -650,6 +690,10 @@ namespace KlonsF.Classes
             return sh1.PhysicalNumberOfRows - 1;
         }
 
+        /// <summary>
+        /// Import check: the caption row must match exactly, every cell must read; rows are counted as new, unchanged,
+        /// changed or bad (GetRowKind). Nothing is changed.
+        /// </summary>
         public List<CellError> TestSheet()
         {
             RowCount = 0;
@@ -749,6 +793,9 @@ namespace KlonsF.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Import: applies every row through UseRow. Returns "OK" also when cancelled; the caller checks WBC.Cancel.
+        /// </summary>
         public string ReadSheet()
         {
             ISheet sh1 = WBC.WB.GetSheet(SheetName);
@@ -809,6 +856,11 @@ namespace KlonsF.Classes
         }
     }
 
+    /// <summary>
+    /// "Ieraksti" sheet: one Excel row per posting, repeating its document's fields. On import every row is
+    /// new; consecutive rows with the same document id form one new document, so rows of a document must stay
+    /// together (as exported).
+    /// </summary>
     public class OPSSheetConfig : SheetConfig, IFieldHelper
     {
         public OPSSheetConfig(WorkBookConfig wbc) : base(wbc)
@@ -886,6 +938,11 @@ namespace KlonsF.Classes
             haveLastDocId = false;
         }
 
+        /// <summary>
+        /// A new document starts whenever the file's document id changes; its header comes from the ZNR..DT2 columns and the
+        /// posting from AC11..DESCR. Rows get temporary IDs; Form_Import.SetNewIDs assigns IDs and new yearly numbers (ZNR)
+        /// before saving, so the file's numbers are not kept.
+        /// </summary>
         public override void UseRow(object[] valuerow)
         {
             int docid = (int)valuerow[0];
@@ -931,6 +988,9 @@ namespace KlonsF.Classes
             ApplyFrom(KlonsData.St.DataSetKlonsF.AcP21);
         }
 
+        /// <summary>
+        /// New when the account is not in the chart, unchanged when every field matches, otherwise changed.
+        /// </summary>
         public override ERowKind GetRowKind(object[] valuerow)
         {
             var table = KlonsData.St.DataSetKlonsF.AcP21;
@@ -941,6 +1001,10 @@ namespace KlonsF.Classes
             return ERowKind.Changing;
         }
 
+        /// <summary>
+        /// Adds a new account; overwrites an existing one only when the sheet task is "visus" (DoAll). The other code-list
+        /// sheets follow the same pattern, keyed by their code (currency rates by code and date).
+        /// </summary>
         public override void UseRow(object[] valuerow)
         {
             var table = KlonsData.St.DataSetKlonsF.AcP21;
@@ -961,6 +1025,10 @@ namespace KlonsF.Classes
 
     }
 
+    /// <summary>
+    /// IIN codes (Acp23): exported, but import ignores the sheet (no row kind, no UseRow); the target database must already
+    /// have every code the postings use.
+    /// </summary>
     public class AC3SheetConfig : SheetConfig
     {
         public AC3SheetConfig(WorkBookConfig wbc) : base(wbc)
@@ -1227,6 +1295,7 @@ namespace KlonsF.Classes
 
     }
 
+    /// <summary>The whole import/export workbook: its sheets, row counts, progress reporting and cancel flag.</summary>
     public class WorkBookConfig
     {
         public IWorkbook WB { get; protected set; }
@@ -1381,6 +1450,10 @@ namespace KlonsF.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Imports the code lists first and the postings last, so the postings' references exist. Stops at the first bad
+        /// cell; on cancel it returns "OK", and the caller (Form_Import.DoImport) checks Cancel and saves nothing.
+        /// </summary>
         public string ImportXLS()
         {
             RowsDone = 0;

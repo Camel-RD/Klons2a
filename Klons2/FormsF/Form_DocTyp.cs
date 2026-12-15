@@ -17,6 +17,15 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Document types (F_DOCTYP), document groups (F_DOCTYPA) and the type↔group links (F_DOCTYPB).
+    /// <para>
+    /// A type code may encode a sub-type (PPRdi, PPRdm …) whose base form is in "kods 2" (ID1). Groups are used
+    /// by the posting filter and by reports: e.g. group IZRPZ (issued waybills) for the strict-accounting
+    /// forms report, FPAZ4 for payments to individuals. Linked-document search expects waybill codes to start
+    /// with PPR or KTPR. Editor and picker.
+    /// </para>
+    /// </summary>
     public partial class Form_DocTyp : MyFormBaseF
     {
         public Form_DocTyp()

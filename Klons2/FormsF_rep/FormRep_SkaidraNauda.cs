@@ -17,6 +17,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Declaration of cash transactions: cash payments/receipts per partner above a threshold, with separate thresholds for legal (JP, SP_F_REP_SKAIDRA_01) and natural persons (FP, SP_F_REP_SKAIDRA_02).</summary>
     public partial class FormRep_SkaidraNauda : MyFormBaseF
     {
         public FormRep_SkaidraNauda()

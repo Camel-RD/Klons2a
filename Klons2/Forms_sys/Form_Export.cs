@@ -14,6 +14,10 @@ using NPOI.HSSF.UserModel;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Exports the documents currently selected in the journal, with their postings and (optionally only the
+    /// used) code lists, to an Excel workbook (Data2XLS) – one sheet per table, in the layout Form_Import reads.
+    /// </summary>
     public partial class Form_Export : MyFormBaseF
     {
         public Form_Export()

@@ -11,6 +11,10 @@ using System.Text;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Average earnings (vidējā izpeļņa) used for vacation pay and sick pay: pay and worked days/hours of the
+    /// previous months divided by the time worked, per day or per hour.
+    /// </summary>
     public class AvPayCalcInfo
     {
         public static KlonsData MyData => KlonsData.St;
@@ -18,7 +22,10 @@ namespace KlonsA.Classes
         public bool PreparingReport = false;
         public List<AvPayCalcRow> ReportRows = null;
         public AvPayCalcRow TotalRow = null;
+        /// <summary>No earnings found in the window or the fallback: the minimum-wage rates were used.</summary>
         public bool UsingMinRate = false;
+        // Results: RateHour = pay / hours worked, RateDay = pay / days worked, RateCalendarDay = pay / planned work
+        // days (despite the name; used for Aggregated positions).
         public decimal RateHour = 0.0M;
         public decimal RateDay = 0.0M;
         public decimal RateCalendarDay = 0.0M;
@@ -34,6 +41,7 @@ namespace KlonsA.Classes
                 SetUp();
         }
 
+        /// <summary>Report: six month rows and a total row.</summary>
         public void SetUp()
         {
             ReportRows = new List<AvPayCalcRow>();
@@ -50,6 +58,8 @@ namespace KlonsA.Classes
             ReportRows.Add(TotalRow);
         }
 
+        /// <summary>Calculates the person's rates and stores the hour and day rates on the row (_AVPAYCALC_HOUR/DAY,
+        /// rounded to 4 decimals).</summary>
         public ErrorList CalcAvPay(SalarySheetRowSetInfo srs, SalaryInfo si)
         {
             var err_list = CalcList(srs.SalarySheet, srs.IDP, srs.TotalPersonPay);
@@ -58,6 +68,7 @@ namespace KlonsA.Classes
             return err_list;
         }
 
+        /// <summary>For the average-earnings view of a saved row.</summary>
         public ErrorList CalcList(KlonsADataSet.SALARY_SHEETS_RRow dr)
         {
             var dr_sar = dr.SALARY_SHEETSRowByFK_SALARY_SHEETS_R_IDS;
@@ -68,6 +79,7 @@ namespace KlonsA.Classes
             return CalcList(srs.SalarySheet, srs.IDP, srs.TotalPersonPay);
         }
 
+        /// <summary>For a row being calculated; fills in the person's name for the report.</summary>
         public ErrorList CalcList(SalarySheetRowInfo sr)
         {
             if (sr.SalarySheetRowSet == null)
@@ -79,6 +91,16 @@ namespace KlonsA.Classes
             return CalcList(sr.SalarySheet, sr.Row.IDP, sr.SalarySheetRowSet.TotalPersonPay);
         }
 
+        /// <summary>
+        /// <para>Average earnings of a person (Labour Law art. 75). History comes from SP_A_AVPAYCALC_01: the person's row
+        /// of each month-end totals sheet (the single position row or the KOPĀ row, linked by IDST), plus A_PASTDATA for
+        /// months before the program was used.</para>
+        /// <para>Window: the 5 months before this one plus this month's own figures (<paramref name="si"/>). If it has no
+        /// days, no hours or no gross pay, months 7..12 back are used instead; if they have none either, the rates come
+        /// from the minimum wage (hour rate, × 8 for a day, monthly wage / 30.42 for a calendar day). Pay is
+        /// _FORAVPAYCALC_BRUTO, days and hours are worked days/hours. This month is in the window on purpose: an
+        /// employee who started this month must also get this month's vacation/holiday pay (owner, ISSUES.md #A-70).</para>
+        /// </summary>
         public ErrorList CalcList(SalarySheetInfo sh, int idp, SalaryInfo si)
         {
             var err_list = new ErrorList();
@@ -110,6 +132,7 @@ namespace KlonsA.Classes
             table.Clear();
             ad.FillBy_SP_AVPAYCALC_01(table, idp, yr3, mt3, yr1a, mt1a);
 
+            // Month indexes: k1 this month, k2 five months back, k3 eleven back.
             int k1 = yr1 * 12 + mt1 - 1;
             int k2 = yr2 * 12 + mt2 - 1;
             int k3 = yr3 * 12 + mt3 - 1;
@@ -140,6 +163,8 @@ namespace KlonsA.Classes
 
             sbruto += si._FORAVPAYCALC_BRUTO;
             //jo aprēķina laikā kopējā bruto alga nav zināma
+            // sbruto2 is only checked for 0 below. From March 2022 this month counts with the average-earnings base; before,
+            // with the stored total gross.
             if (sh.YR > 2022 || sh.YR == 2022 && sh.MT > 2)
                 sbruto2 += si._FORAVPAYCALC_BRUTO;
             else
@@ -148,6 +173,8 @@ namespace KlonsA.Classes
             splandays += si._PLAN_WORK_DAYS;
             shours += si._FORAVPAYCALC_HOURS;
 
+            // No work in the window: months 7..12 back (without this month); OneOfMany rows have no IDST, so the filter
+            // changes nothing.
             if (sdays == 0 || shours == 0.0f || sbruto2 == 0.0M)
             {
                 backto12 = true;
@@ -259,6 +286,7 @@ namespace KlonsA.Classes
             return err_list;
         }
 
+        /// <summary>Report: adds this month's payout to its row and the total. Not called.</summary>
         public void AddCurMonthPay(int yr, int mt, decimal pay)
         {
             foreach(var rr in ReportRows)
@@ -269,9 +297,13 @@ namespace KlonsA.Classes
             TotalRow.Pay += pay;
         }
 
+        /// <summary>Report: puts the just calculated gross and payout on this month's row and adds the payout to the
+        /// total. The row's payout was 0 (the calculation runs on a fresh SalaryInfo); with the fallback months 7..12
+        /// this month has no row and nothing is added.</summary>
         public void SetCurMonthPay(int yr, int mt, decimal bruto, decimal pay)
         {
             decimal ds2 = 0.0M;
+            bool matched = false;
             foreach (var rr in ReportRows)
             {
                 if (rr.Year == yr && rr.Month == mt)
@@ -279,17 +311,20 @@ namespace KlonsA.Classes
                     ds2 = bruto - rr.Salary2;
                     rr.Salary2 = bruto;
                     rr.Pay = pay;
+                    matched = true;
                 }
             }
-            TotalRow.Pay += pay;
+            if (matched) TotalRow.Pay += pay;
             TotalRow.Salary2 += ds2;
         }
 
+        /// <summary>Gives the rates to a position's calculation.</summary>
         public void SetAvPayTo(SalaryCalcInfo sc)
         {
             sc.SetAvPayFrom(this, RateHour, RateDay, RateCalendarDay);
         }
 
+        /// <summary>Gives the rates to a person's calculation.</summary>
         public void SetAvPayTo(SalaryCalcTInfo sc)
         {
             sc.SetAvPayFrom(this, RateHour, RateDay, RateCalendarDay);
@@ -297,6 +332,8 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>One month (or the total) of the average-earnings report: Salary is the average-earnings base, Salary2
+    /// the total gross, Pay the payout.</summary>
     public class AvPayCalcRow
     {
         public int SNR { get; set; } = 0;

@@ -1,0 +1,822 @@
+-- 052: income-code flag F_ACPVN.PZ6 (ISSUES.md #F-21); optimistic-concurrency check for postings and documents (#F-4).
+-- An UPDATE/DELETE that matches no row (another user changed or deleted it since it was loaded) now raises
+-- EX_CONCURRENCY before anything is logged, so the client gets an error instead of losing the edit silently.
+
+CREATE OR ALTER EXCEPTION EX_CONCURRENCY 'Ierakstu pa to laiku ir mainījis vai dzēsis cits lietotājs. Nolasiet datus no jauna.';
+
+-- F_ACPVN.PZ6 marks net-amount codes: 1 = sales (income), 2 = purchases (expenses), 0 = neither (VAT amounts,
+-- budget payments …). Either can be on either side of a posting (ISSUES.md #F-21).
+-- Used by the posting checks in Form_Docs: an income account (6*) needs a sales code (1), the VAT account 5731 neither kind.
+ALTER TABLE F_ACPVN ADD PZ6 INTEGER DEFAULT 0 NOT NULL;
+
+UPDATE F_ACPVN SET PZ6 = 1
+WHERE ID IN ('101','102','104','105','106','107','108','110','111','112','113','114','115','116','117','118','119','121','1121','K041','K042','K043','K044','K045','K046','K051','K052','K053','K054','K055','B01','B03','D01','D03','M01','G01');
+
+UPDATE F_ACPVN SET PZ6 = 2
+WHERE ID IN ('131','132','133','134','135','136','137','138','341','400','401','411','421','431','432','B02','B04','D02','D04','M02','G02','K061','K062','K063','K064','K065','K071','K072','K073','K08','K09');
+
+SET TERM !! ;
+
+-- ISSUES.md #F-3: opening-balance rows took IDs from the posting generator, so GEN_F_BAL0_ID may lag behind.
+EXECUTE BLOCK AS
+DECLARE VARIABLE M INTEGER;
+BEGIN
+    SELECT COALESCE(MAX(ID), 0) FROM F_BAL0 INTO :M;
+    IF (GEN_ID(GEN_F_BAL0_ID, 0) < M) THEN
+        EXECUTE STATEMENT 'ALTER SEQUENCE GEN_F_BAL0_ID RESTART WITH ' || (M + 1);
+END!!
+
+ALTER PROCEDURE SP_F_OPS_UPDATE (
+    PDOCID INTEGER,
+    PDESCR VARCHAR(50),
+    PAC11 VARCHAR(8),
+    PAC12 VARCHAR(8),
+    PAC13 VARCHAR(5),
+    PAC14 VARCHAR(8),
+    PAC15 VARCHAR(5),
+    PAC21 VARCHAR(8),
+    PAC22 VARCHAR(8),
+    PAC23 VARCHAR(5),
+    PAC24 VARCHAR(8),
+    PAC25 VARCHAR(5),
+    PSUMMC NUMERIC(15,4),
+    PCUR VARCHAR(3),
+    PSUMM NUMERIC(15,4),
+    PQV FLOAT,
+    PNL SMALLINT,
+    ORIGINAL_ID INTEGER,
+    ORIGINAL_DOCID INTEGER,
+    ISNULL_DESCR INTEGER,
+    ORIGINAL_DESCR VARCHAR(50),
+    ORIGINAL_AC11 VARCHAR(8),
+    ISNULL_AC12 INTEGER,
+    ORIGINAL_AC12 VARCHAR(8),
+    ISNULL_AC13 INTEGER,
+    ORIGINAL_AC13 VARCHAR(5),
+    ISNULL_AC14 INTEGER,
+    ORIGINAL_AC14 VARCHAR(8),
+    ISNULL_AC15 INTEGER,
+    ORIGINAL_AC15 VARCHAR(5),
+    ORIGINAL_AC21 VARCHAR(8),
+    ISNULL_AC22 INTEGER,
+    ORIGINAL_AC22 VARCHAR(8),
+    ISNULL_AC23 INTEGER,
+    ORIGINAL_AC23 VARCHAR(5),
+    ISNULL_AC24 INTEGER,
+    ORIGINAL_AC24 VARCHAR(8),
+    ISNULL_AC25 INTEGER,
+    ORIGINAL_AC25 VARCHAR(5),
+    ORIGINAL_SUMMC NUMERIC(15,4),
+    ORIGINAL_CUR VARCHAR(3),
+    ORIGINAL_SUMM NUMERIC(15,4),
+    ISNULL_QV INTEGER,
+    ORIGINAL_QV FLOAT,
+    ISNULL_NL INTEGER,
+    ORIGINAL_NL SMALLINT,
+    ISNULL_ZDT INTEGER,
+    ORIGINAL_ZDT TIMESTAMP,
+    PID INTEGER)
+RETURNS (
+    ID TYPE OF COLUMN F_OPS.ID,
+    DOCID TYPE OF COLUMN F_OPS.DOCID,
+    DESCR TYPE OF COLUMN F_OPS.DESCR,
+    AC11 TYPE OF COLUMN F_OPS.AC11,
+    AC12 TYPE OF COLUMN F_OPS.AC12,
+    AC13 TYPE OF COLUMN F_OPS.AC13,
+    AC14 TYPE OF COLUMN F_OPS.AC14,
+    AC15 TYPE OF COLUMN F_OPS.AC15,
+    AC21 TYPE OF COLUMN F_OPS.AC21,
+    AC22 TYPE OF COLUMN F_OPS.AC22,
+    AC23 TYPE OF COLUMN F_OPS.AC23,
+    AC24 TYPE OF COLUMN F_OPS.AC24,
+    AC25 TYPE OF COLUMN F_OPS.AC25,
+    SUMMC TYPE OF COLUMN F_OPS.SUMMC,
+    CUR TYPE OF COLUMN F_OPS.CUR,
+    SUMM TYPE OF COLUMN F_OPS.SUMM,
+    QV TYPE OF COLUMN F_OPS.QV,
+    NL TYPE OF COLUMN F_OPS.NL,
+    ZDT TYPE OF COLUMN F_OPS.ZDT)
+AS
+declare variable VUSER varchar(50);
+    declare variable O_ZDT timestamp;
+begin
+
+    UPDATE F_OPS
+    SET 
+        DocId = :pDocId,
+        Descr = :pDescr,
+        AC11 = :pAC11,
+        AC12 = :pAC12,
+        AC13 = :pAC13,
+        AC14 = :pAC14,
+        AC15 = :pAC15,
+        AC21 = :pAC21,
+        AC22 = :pAC22,
+        AC23 = :pAC23,
+        AC24 = :pAC24,
+        AC25 = :pAC25,
+        SummC = :pSummC,
+        Cur = :pCur,
+        Summ = :pSumm,
+        QV = :pQV,
+        NL = :pNL,
+        ZDt = localtimestamp(0)
+    WHERE (
+        (id = :Original_id) AND
+        (DocId = :Original_DocId) AND
+        ((:IsNull_Descr = 1 AND Descr IS NULL) OR (Descr = :Original_Descr)) AND
+        (AC11 = :Original_AC11) AND
+        ((:IsNull_AC12 = 1 AND AC12 IS NULL) OR (AC12 = :Original_AC12)) AND
+        ((:IsNull_AC13 = 1 AND AC13 IS NULL) OR (AC13 = :Original_AC13)) AND
+        ((:IsNull_AC14 = 1 AND AC14 IS NULL) OR (AC14 = :Original_AC14)) AND
+        ((:IsNull_AC15 = 1 AND AC15 IS NULL) OR (AC15 = :Original_AC15)) AND
+        (AC21 = :Original_AC21) AND
+        ((:IsNull_AC22 = 1 AND AC22 IS NULL) OR (AC22 = :Original_AC22)) AND
+        ((:IsNull_AC23 = 1 AND AC23 IS NULL) OR (AC23 = :Original_AC23)) AND
+        ((:IsNull_AC24 = 1 AND AC24 IS NULL) OR (AC24 = :Original_AC24)) AND
+        ((:IsNull_AC25 = 1 AND AC25 IS NULL) OR (AC25 = :Original_AC25)) AND
+        (SummC = :Original_SummC) AND
+        (Cur = :Original_Cur) AND
+        (Summ = :Original_Summ) AND
+        ((:IsNull_QV = 1 AND QV IS NULL) OR (QV = :Original_QV))
+    );
+
+    IF (ROW_COUNT = 0) THEN
+        EXCEPTION EX_CONCURRENCY;
+
+    O_ZDt = ORIGINAL_ZDT;
+    IF (ISNULL_ZDT = 1) THEN
+    BEGIN
+        O_ZDt = null;
+    END
+
+    VUSER = rdb$get_context('USER_SESSION', 'UserName');
+    if(VUSER is null) then VUSER = User;
+
+     execute procedure sp_f_ops_update_log(
+        :Original_id,
+        :vuser,
+        :Original_DocId, 
+        :Original_AC11, 
+        :Original_AC12, 
+        :Original_AC13, 
+        :Original_AC14, 
+        :Original_AC15, 
+        :Original_AC21, 
+        :Original_AC22, 
+        :Original_AC23, 
+        :Original_AC24, 
+        :Original_AC25, 
+        :Original_SummC, 
+        :Original_Cur, 
+        :Original_Summ, 
+        :Original_QV,
+        :O_ZDt);
+
+
+    SELECT 
+        id, DocId, Descr, 
+        AC11, AC12, AC13, AC14, AC15, 
+        AC21, AC22, AC23, AC24, AC25, 
+        SummC, Cur, Summ, QV, NL, ZDt
+    FROM F_OPS 
+    WHERE (id = :pid)
+    INTO
+        :id, :DocId, :Descr,
+        :AC11, :AC12, :AC13, :AC14, :AC15, 
+        :AC21, :AC22, :AC23, :AC24, :AC25, 
+        :SummC, :Cur, :Summ, :QV, :NL, :ZDt;
+
+end!!
+
+
+ALTER PROCEDURE SP_F_OPS_DELETE (
+    ORIGINAL_ID INTEGER,
+    ORIGINAL_DOCID INTEGER,
+    ISNULL_DESCR INTEGER,
+    ORIGINAL_DESCR VARCHAR(50),
+    ORIGINAL_AC11 VARCHAR(8),
+    ISNULL_AC12 INTEGER,
+    ORIGINAL_AC12 VARCHAR(8),
+    ISNULL_AC13 INTEGER,
+    ORIGINAL_AC13 VARCHAR(5),
+    ISNULL_AC14 INTEGER,
+    ORIGINAL_AC14 VARCHAR(8),
+    ISNULL_AC15 INTEGER,
+    ORIGINAL_AC15 VARCHAR(5),
+    ORIGINAL_AC21 VARCHAR(8),
+    ISNULL_AC22 INTEGER,
+    ORIGINAL_AC22 VARCHAR(8),
+    ISNULL_AC23 INTEGER,
+    ORIGINAL_AC23 VARCHAR(5),
+    ISNULL_AC24 INTEGER,
+    ORIGINAL_AC24 VARCHAR(8),
+    ISNULL_AC25 INTEGER,
+    ORIGINAL_AC25 VARCHAR(5),
+    ORIGINAL_SUMMC NUMERIC(15,4),
+    ORIGINAL_CUR VARCHAR(3),
+    ORIGINAL_SUMM NUMERIC(15,4),
+    ISNULL_QV INTEGER,
+    ORIGINAL_QV FLOAT,
+    ISNULL_ZDT INTEGER,
+    ORIGINAL_ZDT TIMESTAMP)
+AS
+declare variable VUSER varchar(50);
+    declare variable O_ZDT timestamp;
+begin
+
+    DELETE FROM F_OPS
+    WHERE (
+        (id = :Original_id) AND
+        (DocId = :Original_DocId) AND
+        ((:IsNull_Descr = 1 AND Descr IS NULL) OR (Descr = :Original_Descr)) AND
+        (AC11 = :Original_AC11) AND
+        ((:IsNull_AC12 = 1 AND AC12 IS NULL) OR (AC12 = :Original_AC12)) AND
+        ((:IsNull_AC13 = 1 AND AC13 IS NULL) OR (AC13 = :Original_AC13)) AND
+        ((:IsNull_AC14 = 1 AND AC14 IS NULL) OR (AC14 = :Original_AC14)) AND
+        ((:IsNull_AC15 = 1 AND AC15 IS NULL) OR (AC15 = :Original_AC15)) AND
+        (AC21 = :Original_AC21) AND
+        ((:IsNull_AC22 = 1 AND AC22 IS NULL) OR (AC22 = :Original_AC22)) AND
+        ((:IsNull_AC23 = 1 AND AC23 IS NULL) OR (AC23 = :Original_AC23)) AND
+        ((:IsNull_AC24 = 1 AND AC24 IS NULL) OR (AC24 = :Original_AC24)) AND
+        ((:IsNull_AC25 = 1 AND AC25 IS NULL) OR (AC25 = :Original_AC25)) AND
+        (SummC = :Original_SummC) AND
+        (Cur = :Original_Cur) AND
+        (Summ = :Original_Summ) AND
+        ((:IsNull_QV = 1 AND QV IS NULL) OR (QV = :Original_QV))
+    );
+
+    IF (ROW_COUNT = 0) THEN
+        EXCEPTION EX_CONCURRENCY;
+
+    O_ZDt = :Original_ZDt;
+    IF (:IsNull_ZDt = 1) THEN
+    BEGIN
+        O_ZDt = null;
+    END
+
+    VUSER = rdb$get_context('USER_SESSION', 'UserName');
+    if(VUSER is null) then VUSER = User;
+
+     execute procedure sp_f_ops_delete_log(
+        :Original_id,
+        :vuser,
+        :Original_DocId, 
+        :Original_AC11, 
+        :Original_AC12, 
+        :Original_AC13, 
+        :Original_AC14, 
+        :Original_AC15, 
+        :Original_AC21, 
+        :Original_AC22, 
+        :Original_AC23, 
+        :Original_AC24, 
+        :Original_AC25, 
+        :Original_SummC, 
+        :Original_Cur, 
+        :Original_Summ, 
+        :Original_QV,
+        :O_ZDt);
+
+end!!
+
+
+ALTER PROCEDURE SP_F_OPSD_UPDATE (
+    PDETE DATE,
+    PNRX VARCHAR(5),
+    PDOCTYP VARCHAR(10),
+    PDOCST VARCHAR(6),
+    PDOCNR VARCHAR(15),
+    PCLID VARCHAR(15),
+    PCLID2 VARCHAR(15),
+    PDESCR VARCHAR(80),
+    PSUMM NUMERIC(15,4),
+    PPVN NUMERIC(15,4),
+    POPT INTEGER,
+    PZNR INTEGER,
+    PZU VARCHAR(20),
+    PZDT TIMESTAMP,
+    PDT2 DATE,
+    PNL SMALLINT,
+    ORIGINAL_ID INTEGER,
+    ORIGINAL_DATE DATE,
+    ISNULL_NRX INTEGER,
+    ORIGINAL_NRX VARCHAR(5),
+    ISNULL_DOCTYP INTEGER,
+    ORIGINAL_DOCTYP VARCHAR(10),
+    ISNULL_DOCST INTEGER,
+    ORIGINAL_DOCST VARCHAR(6),
+    ISNULL_DOCNR INTEGER,
+    ORIGINAL_DOCNR VARCHAR(15),
+    ISNULL_CLID INTEGER,
+    ORIGINAL_CLID VARCHAR(15),
+    ISNULL_CLID2 INTEGER,
+    ORIGINAL_CLID2 VARCHAR(15),
+    ISNULL_DESCR INTEGER,
+    ORIGINAL_DESCR VARCHAR(80),
+    ORIGINAL_SUMM NUMERIC(15,4),
+    ORIGINAL_PVN NUMERIC(15,4),
+    ISNULL_OPT INTEGER,
+    ORIGINAL_OPT INTEGER,
+    ORIGINAL_ZNR INTEGER,
+    ISNULL_ZU INTEGER,
+    ORIGINAL_ZU VARCHAR(20),
+    ISNULL_ZDT INTEGER,
+    ORIGINAL_ZDT TIMESTAMP,
+    ISNULL_DT2 INTEGER,
+    ORIGINAL_DT2 DATE,
+    ISNULL_NL INTEGER,
+    ORIGINAL_NL SMALLINT,
+    ISNULL_YR INTEGER,
+    ORIGINAL_YR INTEGER,
+    PID INTEGER)
+RETURNS (
+    ID TYPE OF COLUMN F_OPSD.ID,
+    DETE TYPE OF COLUMN F_OPSD.DETE,
+    NRX TYPE OF COLUMN F_OPSD.NRX,
+    DOCTYP TYPE OF COLUMN F_OPSD.DOCTYP,
+    DOCST TYPE OF COLUMN F_OPSD.DOCST,
+    DOCNR TYPE OF COLUMN F_OPSD.DOCNR,
+    CLID TYPE OF COLUMN F_OPSD.CLID,
+    CLID2 TYPE OF COLUMN F_OPSD.CLID2,
+    DESCR TYPE OF COLUMN F_OPSD.DESCR,
+    SUMM TYPE OF COLUMN F_OPSD.SUMM,
+    PVN TYPE OF COLUMN F_OPSD.PVN,
+    OPT TYPE OF COLUMN F_OPSD.OPT,
+    ZNR TYPE OF COLUMN F_OPSD.ZNR,
+    ZU TYPE OF COLUMN F_OPSD.ZU,
+    ZDT TYPE OF COLUMN F_OPSD.ZDT,
+    DT2 TYPE OF COLUMN F_OPSD.DT2,
+    YR TYPE OF COLUMN F_OPSD.YR,
+    NL TYPE OF COLUMN F_OPSD.NL)
+AS
+declare variable XYR integer;
+declare variable NEXTNR integer;
+declare variable VUSER varchar(50);
+declare variable O_ZDT timestamp;
+begin
+    /*
+    xyr = EXTRACT(YEAR FROM :pDete);
+    NEXTNR = :Original_ZNR;
+
+    IF (:Original_yr <> xyr) THEN
+    BEGIN
+        EXECUTE PROCEDURE  sp_opsd_getNextNrForYearA(:xyr) returning_values :nextnr;
+        IF (NEXTNR = -1) THEN
+        BEGIN
+            exception my_exception_badyearvalue;
+            EXIT;
+        END
+    END
+    */
+    --VUSER = USER;
+    VUSER = PZU;
+
+    UPDATE F_OPSd
+    SET 
+        DETE = :pDete,
+        NrX = :pNrX,
+        DocTyp = :pDocTyp,
+        DocSt = :pDocSt,
+        DocNr = :pDocNr,
+        ClId = :pClId,
+        ClId2 = :pClId2,
+        Descr = :pDescr,
+        Summ = :pSumm,
+        PVN = :pPVN,
+        Opt = :pOpt,
+        ZNR = :pznr,
+        ZU = :VUSER,
+        ZDt = localtimestamp(0),
+        DT2 = :pDT2,
+        NL = :pNL
+    WHERE 
+    (
+        (id = :Original_id) AND 
+        (DETE = :Original_Date) AND
+        ((:IsNull_NrX = 1 AND NrX IS NULL) OR (NrX = :Original_NrX)) AND 
+        ((:IsNull_DocTyp = 1 AND DocTyp IS NULL) OR (DocTyp = :Original_DocTyp)) AND 
+        ((:IsNull_DocSt = 1 AND DocSt IS NULL) OR (DocSt = :Original_DocSt)) AND 
+        ((:IsNull_DocNr = 1 AND DocNr IS NULL) OR (DocNr = :Original_DocNr)) AND 
+        ((:IsNull_ClId = 1 AND ClId IS NULL) OR (ClId = :Original_ClId)) AND 
+        ((:IsNull_ClId2 = 1 AND ClId2 IS NULL) OR (ClId2 = :Original_ClId2)) AND 
+        ((:IsNull_Descr = 1 AND Descr IS NULL) OR (Descr = :Original_Descr)) AND 
+        (Summ = :Original_Summ) AND 
+        (PVN = :Original_PVN) AND 
+        (ZNR = :Original_ZNR) AND 
+        ((:IsNull_DT2 = 1 AND DT2 IS NULL) OR (DT2 = :Original_DT2))
+    );
+
+    IF (ROW_COUNT = 0) THEN
+        EXCEPTION EX_CONCURRENCY;
+
+    O_ZDt = :Original_ZDt;
+    IF (:IsNull_ZDt = 1) THEN
+    BEGIN
+        O_ZDt = null;
+    END
+
+    EXECUTE PROCEDURE sp_f_opsd_update_log(
+            :Original_id,
+            :VUSER,
+            :Original_Date, 
+            :Original_NrX, 
+            :Original_DocTyp, 
+            :Original_DocSt, 
+            :Original_DocNr, 
+            :Original_ClId, 
+            :Original_ClId2, 
+            :Original_Descr, 
+            :Original_Summ, 
+            :Original_PVN, 
+            :Original_ZNR,
+            :O_ZDt);
+
+
+end!!
+
+
+ALTER PROCEDURE SP_F_OPSD_DELETE (
+    ORIGINAL_ID INTEGER,
+    ORIGINAL_DATE DATE,
+    ISNULL_NRX INTEGER,
+    ORIGINAL_NRX VARCHAR(5),
+    ISNULL_DOCTYP INTEGER,
+    ORIGINAL_DOCTYP VARCHAR(10),
+    ISNULL_DOCST INTEGER,
+    ORIGINAL_DOCST VARCHAR(6),
+    ISNULL_DOCNR INTEGER,
+    ORIGINAL_DOCNR VARCHAR(15),
+    ISNULL_CLID INTEGER,
+    ORIGINAL_CLID VARCHAR(15),
+    ISNULL_CLID2 INTEGER,
+    ORIGINAL_CLID2 VARCHAR(15),
+    ISNULL_DESCR INTEGER,
+    ORIGINAL_DESCR VARCHAR(80),
+    ORIGINAL_SUMM NUMERIC(15,4),
+    ORIGINAL_PVN NUMERIC(15,4),
+    ORIGINAL_ZNR INTEGER,
+    ISNULL_ZU INTEGER,
+    ORIGINAL_ZU VARCHAR(20),
+    ISNULL_ZDT INTEGER,
+    ORIGINAL_ZDT TIMESTAMP,
+    ISNULL_DT2 INTEGER,
+    ORIGINAL_DT2 DATE)
+AS
+declare variable VUSER varchar(50);
+    declare variable O_ZDT timestamp;
+begin
+    DELETE FROM F_OPSd
+    WHERE 
+    (
+        (id = :Original_id) AND 
+        (DETE = :Original_Date) AND
+        ((:IsNull_NrX = 1 AND NrX IS NULL) OR (NrX = :Original_NrX)) AND 
+        ((:IsNull_DocTyp = 1 AND DocTyp IS NULL) OR (DocTyp = :Original_DocTyp)) AND 
+        ((:IsNull_DocSt = 1 AND DocSt IS NULL) OR (DocSt = :Original_DocSt)) AND 
+        ((:IsNull_DocNr = 1 AND DocNr IS NULL) OR (DocNr = :Original_DocNr)) AND 
+        ((:IsNull_ClId = 1 AND ClId IS NULL) OR (ClId = :Original_ClId)) AND 
+        ((:IsNull_ClId2 = 1 AND ClId2 IS NULL) OR (ClId2 = :Original_ClId2)) AND 
+        ((:IsNull_Descr = 1 AND Descr IS NULL) OR (Descr = :Original_Descr)) AND 
+        (Summ = :Original_Summ) AND 
+        (PVN = :Original_PVN) AND 
+        (ZNR = :Original_ZNR) AND 
+        ((:IsNull_DT2 = 1 AND DT2 IS NULL) OR (DT2 = :Original_DT2))
+    );
+
+    IF (ROW_COUNT = 0) THEN
+        EXCEPTION EX_CONCURRENCY;
+
+    O_ZDt = :Original_ZDt;
+    IF (:IsNull_ZDt = 1) THEN
+    BEGIN
+        O_ZDt = null;
+    END
+
+    VUSER = rdb$get_context('USER_SESSION', 'UserName');
+    if(VUSER is null) then VUSER = User;
+
+    EXECUTE PROCEDURE sp_f_opsd_delete_log(
+            :Original_id,
+            :VUSER,
+            :Original_Date, 
+            :Original_NrX, 
+            :Original_DocTyp, 
+            :Original_DocSt, 
+            :Original_DocNr, 
+            :Original_ClId, 
+            :Original_ClId2, 
+            :Original_Descr, 
+            :Original_Summ, 
+            :Original_PVN, 
+            :Original_ZNR,
+            :O_ZDt);
+
+
+end!!
+
+
+
+-- ISSUES.md #DB-1: replace temporary negative IDs too, as the other modules' triggers do.
+ALTER TRIGGER TRIG_F_OPSD_BI
+AS BEGIN
+    IF (NEW."ID" IS NULL OR NEW."ID" < 0) THEN NEW."ID" = GEN_ID("GEN_F_OPSD_ID", 1);
+END!!
+
+ALTER TRIGGER TRIG_F_OPS_BI
+AS BEGIN
+    IF (NEW."ID" IS NULL OR NEW."ID" < 0) THEN NEW."ID" = GEN_ID("GEN_F_OPS_ID", 1);
+END!!
+
+-- ISSUES.md #F-30: annex PVN1-I also lists returns of 5 % supplies (42.1) and of reverse-charge supplies (41.1).
+ALTER PROCEDURE SP_F_REP_PVN_21 (
+    PSD DATE,
+    PED DATE,
+    RG1 MONEY,
+    RG2 MONEY)
+RETURNS (
+    DID TYPE OF COLUMN F_TTEMP_PVN1.DID,
+    CLID TYPE OF COLUMN F_TTEMP_PVN1.CLID,
+    DOCTYP1 TYPE OF COLUMN F_TTEMP_PVN1.DOCTYP1,
+    DOCTYP2 TYPE OF COLUMN F_TTEMP_PVN1.DOCTYP2,
+    DOCTYPC TYPE OF COLUMN F_TTEMP_PVN1.DOCTYPC,
+    RAC5 TYPE OF COLUMN F_TTEMP_PVN1.RAC5,
+    SUMM TYPE OF COLUMN F_TTEMP_PVN1.SUMM,
+    PVN TYPE OF COLUMN F_TTEMP_PVN1.PVN,
+    SUMMC TYPE OF COLUMN F_TTEMP_PVN1.SUMMC,
+    CUR TYPE OF COLUMN F_TTEMP_PVN1.CUR)
+AS
+begin
+-- PVN piel 1.1 - izdevumiem
+    FOR SELECT
+        did,
+        clid,
+        null AS doctyp1,
+        doctyp2,
+        doctypc,
+        rac5,
+        summ,
+        pvn,
+        0.0 AS summc,
+        null AS cur
+    FROM
+    (
+        SELECT 
+            T2.did,
+            T2.ClId,
+            T2.DocTyp2,
+            T2.DocTypC,
+            T2.RAC5,
+            CASE
+                WHEN t2.PVND <> 0.00
+                THEN t2.SummD
+                ELSE -t2.SummC
+                END AS Summ,
+            CASE
+                WHEN t2.PVND <> 0.00
+                THEN t2.PVND
+                ELSE -t2.PVNC
+                END AS PVN
+        FROM
+        (
+            SELECT 
+                T1.did,
+                MAX(T1.ClId) AS ClId,
+                T1.DocTyp2 AS DocTyp2,
+                T1.DocTypC AS DocTypC,
+                MAX(T1.RAC5) AS RAC5,
+                SUM(T1.SummD) AS SummD,
+                SUM(T1.PVND) AS PVND,
+                SUM(T1.SummC) AS SummC,
+                SUM(T1.PVNC) AS PVNC
+            FROM
+            (
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    F_AcPVN.pz1 AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC15 AS RAC5,
+                    0.00 AS SummD,
+                    F_OPS.Summ AS PVND,
+                    0.00 AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    INNER JOIN F_AcPVN ON F_OPS.AC15 = F_AcPVN.id
+                WHERE
+                    (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                    F_AcPVN.pz3 IN ('4','5')
+
+
+                UNION ALL
+
+
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    F_AcPVN.pz1 AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC15 AS RAC5,
+                    F_OPS.Summ AS SummD,
+                    0.00 AS PVND,
+                    0.00 AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    LEFT JOIN F_AcPVN ON F_OPS.AC15 = F_AcPVN.id
+                WHERE
+                    (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                     F_AcPVN.pz3 IN ('8')
+
+
+                UNION ALL
+
+
+                SELECT
+                    T1A.did AS did,
+                    MAX(T1A.ClId) AS ClId,
+                    MAX(T1A.DocTyp2) AS DocTyp2,
+                    MAX(T1A.DocTypC) AS DocTypC,
+                    MAX(T1A.RAC5) AS RAC5,
+                    SUM(T1B.Summ) AS SummD,
+                    0.00 AS PVND,
+                    0.00 AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    (SELECT
+                        F_OPSd.id AS did, 
+                        MAX(F_OPSd.ClId) AS ClId,
+                        MAX(F_AcPVN.pz1) AS DocTyp2,
+                        MAX(F_AcPVN.pz4) AS DocTypC,
+                        MAX(F_OPS.AC15) AS RAC5
+                    FROM
+                        F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                        INNER JOIN F_AcPVN ON F_OPS.AC15 = F_AcPVN.id
+                    WHERE
+                        (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                        F_AcPVN.pz3 IN ('4')
+                    GROUP BY F_OPSd.id
+                    ) AS T1A
+                    INNER JOIN F_OPS AS T1B ON T1A.did = T1B.DocId
+                WHERE
+                    T1B.AC15 IS NULL
+                GROUP BY T1A.did
+
+            
+                UNION ALL
+
+
+                -- ATGRIEZTĀ PRECE
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    F_AcPVN.pz1 AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC25 AS RAC5,
+                    0.00 AS SummD,
+                    0.00 AS PVND,
+                    0.00 AS SummC,
+                    F_OPS.Summ AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    INNER JOIN F_AcPVN ON F_OPS.AC25 = F_AcPVN.id
+                WHERE
+                    (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                    F_AcPVN.pz3 IN ('4','5')
+
+                UNION ALL
+
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    F_AcPVN.pz1 AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC25 AS RAC5,
+                    0.00 AS SummD,
+                    0.00 AS PVND,
+                    F_OPS.Summ AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    LEFT JOIN F_AcPVN ON F_OPS.AC25 = F_AcPVN.id
+                WHERE
+                    (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                     F_AcPVN.pz3 IN ('8')
+
+
+                UNION ALL
+
+
+                SELECT
+                    T1A.did AS did,
+                    MAX(T1A.ClId) AS ClId,
+                    MAX(T1A.DocTyp2) AS DocTyp2,
+                    MAX(T1A.DocTypC) AS DocTypC,
+                    MAX(T1A.RAC5) AS RAC5,
+                    0.00 AS SummD,
+                    0.00 AS PVND,
+                    SUM(T1B.Summ) AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    (SELECT
+                        F_OPSd.id AS did, 
+                        MAX(F_OPSd.ClId) AS ClId,
+                        MAX(F_AcPVN.pz1) AS DocTyp2,
+                        MAX(F_AcPVN.pz4) AS DocTypC,
+                        MAX(F_OPS.AC25) AS RAC5
+                    FROM
+                        F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                        INNER JOIN F_AcPVN ON F_OPS.AC25 = F_AcPVN.id
+                    WHERE
+                        (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                        F_AcPVN.pz3 IN ('4')
+                    GROUP BY F_OPSd.id
+                    ) AS T1A
+                    INNER JOIN F_OPS AS T1B ON T1A.did = T1B.DocId
+                WHERE
+                    T1B.AC25 IS NULL
+                GROUP BY T1A.did
+
+
+                UNION ALL
+                --ATGRIEZTA PIEGADATA PRECE
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    'A' AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC15 AS RAC5,
+                    0.00 AS SummD,
+                    F_OPS.Summ AS PVND,
+                    0.00 AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    INNER JOIN F_AcPVN ON F_OPS.AC15 = F_AcPVN.id
+                WHERE
+                    (F_OPSd.Dete BETWEEN :psd AND :ped) AND
+                    F_AcPVN.pz3 IS NOT NULL AND 
+                    F_AcPVN.pz3 IN ('2') AND
+                    F_AcPVN.pz1 IS NOT NULL AND
+                    F_AcPVN.pz1 IN ('41', '41.1', '42', '42.1')
+    
+                UNION ALL
+    
+                SELECT 
+                    F_OPSd.id AS did, 
+                    F_OPSd.ClId AS ClId,
+                    'A' AS DocTyp2,
+                    F_AcPVN.pz4 AS DocTypC,
+                    F_OPS.AC15 AS RAC5,
+                    F_OPS.Summ AS SummD,
+                    0.00 AS PVND,
+                    0.00 AS SummC,
+                    0.00 AS PVNC
+                FROM
+                    F_OPSd INNER JOIN F_OPS ON F_OPSd.id = F_OPS.DocId
+                    LEFT JOIN F_AcPVN ON F_OPS.AC15 = F_AcPVN.id
+                WHERE
+                    F_OPSd.Dete BETWEEN :psd AND :ped AND
+                    F_AcPVN.pz3 IS NOT NULL AND 
+                    F_AcPVN.pz3 IN ('1') AND
+                    F_AcPVN.pz1 IS NOT NULL AND
+                    F_AcPVN.pz1 IN ('41', '41.1', '42', '42.1')
+
+
+            ) AS T1
+            GROUP BY T1.did, T1.DocTyp2, T1.DocTypC
+        ) AS T2
+    ) AS T3
+        
+    WHERE 
+        T3.Summ <> 0.00 AND
+        T3.DocTyp2 IS NOT NULL
+
+    into
+        :did, :clid, :doctyp1, :doctyp2, :doctypc,
+        :rac5, :summ, :pvn, :summc, :cur
+    do
+    begin
+        suspend;
+    end
+
+end!!
+
+SET TERM ; !!
+
+-- ISSUES.md #F-31: code 110 is a heading ("Ar 0% apliekamie darijumi"); out of the VAT journal like the other headings.
+UPDATE F_ACPVN SET PZ2 = 0 WHERE ID = '110' AND PZ2 = 10;
+
+-- ISSUES.md #DB-3: text defaults without the stray apostrophe.
+ALTER TABLE M_BANKACCOUNTS ALTER ACCOUNT SET DEFAULT '?';
+ALTER TABLE M_ITEMS ALTER BARCODE SET DEFAULT '?';
+ALTER TABLE M_ITEMS ALTER NAME SET DEFAULT '?';
+ALTER TABLE M_ITEMS_CAT ALTER NAME SET DEFAULT '?';
+ALTER TABLE M_PVNRATES ALTER CODE SET DEFAULT '?';
+ALTER TABLE M_PVNTEXTS ALTER CODE SET DEFAULT '?';
+ALTER TABLE M_PVNTEXTS ALTER "VERSION" SET DEFAULT '2022';
+
+UPDATE Params
+SET PVALUE = '052'
+WHERE PNAME = 'version';

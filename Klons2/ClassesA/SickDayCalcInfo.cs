@@ -9,21 +9,54 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Sick pay paid by the employer (sick sheet A): day 1 unpaid, days 2–3 at 75 % and days 4–10 at 80 % of the
+    /// average day rate (Aggregated: the calendar-day rate), for the planned work days of the leave as counted from
+    /// the timesheets. The leaves come from the sick-leave events; a leave is paid in the month it ends (intended, so
+    /// the sick sheet is final when paid). Weekday
+    /// holidays don't count at all (owner, calculation version 3): they are paid as holidays.
+    /// </summary>
     public class SickDayCalcInfo
     {
+        /// <summary>
+        /// Report mode: one row per sick leave plus totals.
+        /// </summary>
         public bool PreparingReport = false;
+        /// <summary>
+        /// Several positions: the person-level calculation the positions' shares are taken from.
+        /// </summary>
         public SickDayCalcInfo TotalSDCI = null;
+        /// <summary>
+        /// Report rows.
+        /// </summary>
         public List<SickDayCalcRow> Rows = null;
+        /// <summary>
+        /// Days by tier and the sick pay of this calculation.
+        /// </summary>
         public SickDayCalcRow TotalRow = null;
 
+        /// <summary>
+        /// Average-pay rates (first supplier wins, as elsewhere).
+        /// </summary>
         public AvPayCalcInfo AvPayCalc = null;
         public bool IsAvPayCalcDone = false;
         public decimal AvPayRateHour = 0.0M;
         public decimal AvPayRateDay = 0.0M;
         public decimal AvPayRateCalendarDay = 0.0M;
 
-        public SickDayCalcInfo(bool filllist)
+        /// <summary>
+        /// Calculation version (_CALC_VER of the row): from 3 weekday holidays don't count as sick days and a leave from the
+        /// previous month continues from that part's work days; before 3, holidays counted and it continued from its
+        /// calendar days.
+        /// </summary>
+        public int CalcVer = 0;
+
+        /// <summary>
+        /// New calculator.
+        /// </summary>
+        public SickDayCalcInfo(bool filllist, int calcver)
         {
+            CalcVer = calcver;
             TotalRow = new SickDayCalcRow();
             TotalRow.IsTotal = true;
             PreparingReport = filllist;
@@ -33,6 +66,11 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// <para>Sick pay for a person (called by SalaryCalcTInfo). One position: as CalcSickDaysB. Several: the days and pay
+        /// are calculated once for the person (CalcSickDaysA), then each position gets a share by its hours per tier, and the
+        /// person's pay is the sum of the shares (days from the person level).</para>
+        /// </summary>
         public ErrorList CalcSickDaysT(SalaryCalcTInfo scti)
         {
             var sr = scti.SRS.TotalRow;
@@ -55,13 +93,13 @@ namespace KlonsA.Classes
                 return err;
             }
 
-            TotalSDCI = new SickDayCalcInfo(PreparingReport);
+            TotalSDCI = new SickDayCalcInfo(PreparingReport, CalcVer);
             TotalSDCI.SetAvPayFrom(this);
             err = TotalSDCI.CalcSickDaysA(sr.SalarySheetRowSet);
             if (err.HasErrors) return err;
             SetAvPayFrom(TotalSDCI);
 
-            if (TotalSDCI.TotalRow.DaysCount == 0) new ErrorList();
+            if (TotalSDCI.TotalRow.DaysCount == 0) new ErrorList();  // no-op (missing return); harmless, the positions then count no days either
 
 
             SickDayCalcInfo[] sdcs = null;
@@ -76,7 +114,7 @@ namespace KlonsA.Classes
             {
                 var lr = srs.LinkedRows[i];
                 var sci = scti.LinkedSCI[i];
-                var sdc = new SickDayCalcInfo(PreparingReport);
+                var sdc = new SickDayCalcInfo(PreparingReport, CalcVer);
                 positions[i] = lr.GetPositionTitle();
                 sdcs[i] = sdc;
                 sdc.SetAvPayFrom(this);
@@ -102,6 +140,9 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// Sick pay for a single-position person (SalaryCalcInfo).
+        /// </summary>
         public ErrorList CalcSickDays(SalaryCalcInfo sci)
         {
             ErrorList err;
@@ -120,6 +161,9 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// Older entry for a row (person-level calculation plus shares). Not called anywhere.
+        /// </summary>
         public ErrorList CalcSickDays(SalarySheetRowInfo sr)
         {
             var err = sr.CheckLinkedRows(sr.Row.IDP);
@@ -131,7 +175,7 @@ namespace KlonsA.Classes
                 return err;
             }
 
-            TotalSDCI = new SickDayCalcInfo(PreparingReport);
+            TotalSDCI = new SickDayCalcInfo(PreparingReport, CalcVer);
             err = TotalSDCI.CalcSickDaysA(sr.SalarySheetRowSet);
             if (err.HasErrors) return err;
 
@@ -152,7 +196,7 @@ namespace KlonsA.Classes
                 for (int i = 0; i < srs.LinkedRows.Length; i++)
                 {
                     var lr = srs.LinkedRows[i];
-                    var sdc = new SickDayCalcInfo(PreparingReport);
+                    var sdc = new SickDayCalcInfo(PreparingReport, CalcVer);
                     positions[i] = lr.GetPositionTitle();
                     sdcs[i] = sdc;
                     sdc.SetAvPayFrom(this);
@@ -173,6 +217,9 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// The position's first rate period is Aggregated (then the calendar-day average rate is used).
+        /// </summary>
         public bool IsAggregatedTimeRate(SalarySheetRowInfo sr)
         {
             var posr = sr.PositionsR.LinkedPeriods[0].Item1 as KlonsADataSet.POSITIONS_RRow;
@@ -180,6 +227,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Person-level version of CalcSickDaysB over all positions (a day counts once); see there.
+        /// </summary>
         public ErrorList CalcSickDaysA(SalarySheetRowSetInfo srs)
         {
             var dt1 = srs.SalarySheet.DT1;
@@ -222,20 +272,20 @@ namespace KlonsA.Classes
                     if (prevdlrowset != null)
                     {
                         var dtp2 = dtp1.LastDayOfMonth();
-                        prevdlrowset.CountSickDays(sdi, dtp1, dtp2, 0);
-
-                        d1 = (dtp2 - dtp1).Days + 1;
+                        d1 = prevdlrowset.CountSickDays(sdi, dtp1, dtp2, 0, CalcVer);  // work days of the previous month's part
+                        if (CalcVer < KlonsData.VersionRef(3))
+                            d1 = (dtp2 - dtp1).Days + 1;  // before version 3: calendar days
                         if (d1 <= 10)
                         {
                             var dlrowset = srs.GetDLRowSetList();
-                            dlrowset.CountSickDays(sdi, mdt1, pi.DateLast, d1);
+                            dlrowset.CountSickDays(sdi, mdt1, pi.DateLast, d1, CalcVer);
                         }
                     }
                 }
                 else
                 {
                     var dlrowset = srs.GetDLRowSetList();
-                    dlrowset.CountSickDays(sdi, pi.DateFirst, pi.DateLast, d1);
+                    dlrowset.CountSickDays(sdi, pi.DateFirst, pi.DateLast, d1, CalcVer);
                 }
 
                 if (PreparingReport)
@@ -264,6 +314,21 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// <para>Employer-paid sick pay (sick sheet A) for one row:</para>
+        /// <list type="bullet">
+        /// <item>A leave is paid in the sheet of the month it <b>ends</b> (intended: by then the sick sheet is final and
+        /// won't change); leaves that started before the previous month are skipped.</item>
+        /// <item>Days are counted from the timesheets (TimeSheetRowSetList.CountSickDays): planned work days of the leave,
+        /// numbered from its start; day 1 unpaid, days 2–3 at 75 %, days 4–10 at 80 % of the average day rate (Aggregated:
+        /// the calendar-day rate). The tiers are meant to run over work days (owner).</item>
+        /// <item>A leave that started in the previous month: that month's part is counted from its timesheet, then the count
+        /// continues in this month from the number of work days of that part (before version 3: its calendar days).
+        /// Without a previous-month timesheet nothing is counted.</item>
+        /// <item>With <paramref name="totalsdci"/> (several positions) the pay per tier is the person's pay × this position's
+        /// hours / the person's hours; a tier with no hours at person level gives 0.</item>
+        /// </list>
+        /// </summary>
         public ErrorList CalcSickDaysB(SalarySheetRowInfo sr, SickDayCalcInfo totalsdci)
         {
             var dt1 = sr.SalarySheet.DT1;
@@ -307,18 +372,18 @@ namespace KlonsA.Classes
                     if (prevdlrowset != null)
                     {
                         var dtp2 = dtp1.LastDayOfMonth();
-                        prevdlrowset.CountSickDays(sdi, dtp1, dtp2, 0);
-
-                        d1 = (dtp2 - dtp1).Days + 1;
+                        d1 = prevdlrowset.CountSickDays(sdi, dtp1, dtp2, 0, CalcVer);  // work days of the previous month's part
+                        if (CalcVer < KlonsData.VersionRef(3))
+                            d1 = (dtp2 - dtp1).Days + 1;  // before version 3: calendar days
                         if (d1 <= 10)
                         {
-                            sr.DLRows.CountSickDays(sdi, mdt1, pi.DateLast, d1);
+                            sr.DLRows.CountSickDays(sdi, mdt1, pi.DateLast, d1, CalcVer);
                         }
                     }
                 }
                 else
                 {
-                    sr.DLRows.CountSickDays(sdi, pi.DateFirst, pi.DateLast, d1);
+                    sr.DLRows.CountSickDays(sdi, pi.DateFirst, pi.DateLast, d1, CalcVer);
                 }
 
                 if (PreparingReport)
@@ -347,8 +412,11 @@ namespace KlonsA.Classes
             }
             else
             {
-                TotalRow.SickDayPay75 = (decimal)TotalRow.HoursCount75 / (decimal)totalsdci.TotalRow.HoursCount75;
-                TotalRow.SickDayPay80 = (decimal)TotalRow.HoursCount80 / (decimal)totalsdci.TotalRow.HoursCount80;
+                // A short leave has no 80 % days (2–3 work days) or no paid days at all (1 day): that tier's share is 0.
+                TotalRow.SickDayPay75 = totalsdci.TotalRow.HoursCount75 == 0 ? 0.0M :
+                    (decimal)TotalRow.HoursCount75 / (decimal)totalsdci.TotalRow.HoursCount75;
+                TotalRow.SickDayPay80 = totalsdci.TotalRow.HoursCount80 == 0 ? 0.0M :
+                    (decimal)TotalRow.HoursCount80 / (decimal)totalsdci.TotalRow.HoursCount80;
                 TotalRow.SickDayPay75 = KlonsData.RoundA(TotalRow.SickDayPay75 * totalsdci.TotalRow.SickDayPay75, 2);
                 TotalRow.SickDayPay80 = KlonsData.RoundA(TotalRow.SickDayPay80 * totalsdci.TotalRow.SickDayPay80, 2);
             }
@@ -357,6 +425,9 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// Takes average-pay rates from another calculator (first supplier wins). Doesn't copy the calendar-day rate.
+        /// </summary>
         public void SetAvPayFrom(SickDayCalcInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -366,6 +437,9 @@ namespace KlonsA.Classes
             AvPayRateDay = sc.AvPayRateDay;
         }
 
+        /// <summary>
+        /// Takes average-pay rates from a position calculation. Doesn't copy the calendar-day rate.
+        /// </summary>
         public void SetAvPayFrom(SalaryCalcInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -375,12 +449,18 @@ namespace KlonsA.Classes
             AvPayRateDay = sc.AvPayRateDay;
         }
 
+        /// <summary>
+        /// Pushes the rates to a position calculation if known.
+        /// </summary>
         public void SetAvPayTo(SalaryCalcInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>
+        /// Takes average-pay rates from the person calculation (first supplier wins).
+        /// </summary>
         public void SetAvPayFrom(SalaryCalcTInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -391,12 +471,18 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = sc.AvPayRateCalendarDay;
         }
 
+        /// <summary>
+        /// Pushes the rates to the person calculation if known.
+        /// </summary>
         public void SetAvPayTo(SalaryCalcTInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>
+        /// Average-pay rates: the known ones, or a new AvPayCalcInfo over the row.
+        /// </summary>
         public ErrorList GatAvPay(SalarySheetRowInfo sr)
         {
             if (IsAvPayCalcDone) return new ErrorList();
@@ -410,6 +496,10 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// Person totals for several positions: hours and pay summed from the positions' shares (so the pay equals the
+        /// sum of the rounded shares), day counts from the person-level calculation.
+        /// </summary>
         public void SumTotalPay(SickDayCalcInfo[] sdcs, SickDayCalcInfo totalsdc)
         {
             TotalRow = new SickDayCalcRow();
@@ -424,6 +514,9 @@ namespace KlonsA.Classes
             TotalRow.DaysCount80 = totalsdc.TotalRow.DaysCount80;
         }
 
+        /// <summary>
+        /// Report: date captions for each leave, "Kopā" for the total.
+        /// </summary>
         public void PrepareListA()
         {
             if (Rows == null || TotalRow == null) return;
@@ -435,6 +528,9 @@ namespace KlonsA.Classes
             TotalRow.Caption = "Kopā";
         }
 
+        /// <summary>
+        /// Report for one position of several: the person's rows, then a heading for the position.
+        /// </summary>
         public void PrepareListA(string position)
         {
             var emptyrow = new SickDayCalcRow() { IsTitle = true };
@@ -446,6 +542,9 @@ namespace KlonsA.Classes
             Rows.Add(r1);
         }
 
+        /// <summary>
+        /// Report for several positions: the person's rows, then each position's rows.
+        /// </summary>
         public void PrepareListT(SickDayCalcInfo[] sdcs, string[] positions)
         {
             var emptyrow = new SickDayCalcRow() { IsTitle = true };
@@ -465,6 +564,9 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// One sick leave (or the totals): days by tier (0 = unpaid day 1, 75 %, 80 %), planned hours, rate and pay.
+    /// </summary>
     public class SickDayCalcRow
     {
         public bool IsTotal { get; set; } = false;
@@ -484,6 +586,9 @@ namespace KlonsA.Classes
         public decimal SickDayPay75 { get; set; } = 0.0M;
         public decimal SickDayPay80 { get; set; } = 0.0M;
 
+        /// <summary>
+        /// Resets counts and amounts.
+        /// </summary>
         public void Clear()
         {
             DaysCount = 0;
@@ -499,6 +604,9 @@ namespace KlonsA.Classes
             SickDayPay80 = 0.0M;
         }
 
+        /// <summary>
+        /// Adds hours and pay (not days).
+        /// </summary>
         public void AddA(SickDayCalcRow sdc)
         {
             HoursCount += sdc.HoursCount;
@@ -509,6 +617,9 @@ namespace KlonsA.Classes
             SickDayPay80 += sdc.SickDayPay80;
         }
 
+        /// <summary>
+        /// Adds days and hours (not pay).
+        /// </summary>
         public void AddB(SickDayCalcRow sdc)
         {
             DaysCount += sdc.DaysCount;

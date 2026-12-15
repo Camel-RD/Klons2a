@@ -16,6 +16,12 @@ using System.Xml.Serialization;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// EDS tax-account statement ("transakciju pārskats") analysis: reads the XML exported from the VID EDS
+    /// (model in ClassesF/EDS_TP) and summarizes per tax and month the declared liabilities, late-payment
+    /// interest, other charges, payments, refunds and offsets. Double-clicking a total lists the transactions
+    /// behind it (FormRep_EdsTp2).
+    /// </summary>
     public partial class FormRep_EdsTp : MyFormBaseF
     {
         public FormRep_EdsTp()

@@ -13,8 +13,14 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Work-time sheet for a month: for each person-position (one TIMESHEET_LISTS_R row) a block of grid rows, plan,
+    /// plan night, fact, night and overtime, with hours/day codes for every day, filled from the plan and the person's events and checked against them
+    /// (DataTasks.CheckDarbaLaiksEvents).
+    /// </summary>
     public partial class FormA_TimeSheet : MyFormBaseF
     {
+        /// <summary>Builds the form: grid styles and default day headers.</summary>
         public FormA_TimeSheet()
         {
             InitializeComponent();
@@ -27,8 +33,14 @@ namespace KlonsA.Forms
             //RefreshHeaderFont();
         }
 
+        /// <summary>
+        /// Calendar of the shown month (weekdays, holidays) for the column headers and reports.
+        /// </summary>
         public CalendarMonthInfo CalendarMonth = null;
 
+        /// <summary>
+        /// Hooks TIMESHEET column changes and shows the current timesheet.
+        /// </summary>
         private void Form_TimeSheet_Load(object sender, EventArgs e)
         {
             SetupToolStrips();
@@ -39,6 +51,9 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>
+        /// Applies the form font to the grid and its day styles.
+        /// </summary>
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
@@ -54,12 +69,16 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>Unhooks the TIMESHEET handler.</summary>
         private void Form_TimeSheet_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsA.TIMESHEET.ColumnChanged -= TIMESHEET_ColumnChanged;
         }
 
         private int disableColumnChangedEvent = 0;
+        /// <summary>
+        /// Re-entry guard around TIMESHEET_ColumnChangedA (its own changes don't trigger it again).
+        /// </summary>
         private void TIMESHEET_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (disableColumnChangedEvent < 0) disableColumnChangedEvent = 0;
@@ -70,6 +89,12 @@ namespace KlonsA.Forms
             disableColumnChangedEvent--;
         }
 
+        /// <summary>
+        /// A day's hours changed: recompute the row total K1. K1 changed: a total typed into a fact row is spread over its
+        /// days (SpreadHours). The handler sees K1 changes of every TIMESHEET row (FormA_Plan, DataTasks set K1 = the day
+        /// sum), so it spreads only when the changed row is the grid's current fact row and K1 differs from the day sum,
+        /// i.e. a new total was typed.
+        /// </summary>
         private void TIMESHEET_ColumnChangedA(object sender, DataColumnChangeEventArgs e)
         {
             var dr = e.Row as KlonsADataSet.TIMESHEETRow;
@@ -83,12 +108,17 @@ namespace KlonsA.Forms
 
             if (e.Column == MyData.DataSetKlonsA.TIMESHEET.K1Column)
             {
-                SpreadHours(dr.K1);
+                var jr = bsLapa2.Current as TimeSheetJoinViewRow;
+                if (jr?.RowSet?.Fact?.XRow == dr && dr.K1 != dr.SumV())
+                    SpreadHours(dr.K1);
                 RefreshK1(dr);
                 return;
             }
         }
 
+        /// <summary>
+        /// K1 = sum of the row's day hours.
+        /// </summary>
         private void RefreshK1(KlonsADataSet.TIMESHEETRow dr)
         {
             var sum = dr.SumV();
@@ -99,11 +129,15 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Puts the timesheet picker into the toolbar.</summary>
         private void SetupToolStrips()
         {
             InsertInToolStrip(toolStrip1, cbLapuSar, 1);
         }
 
+        /// <summary>
+        /// Moves to the timesheet with this ID.
+        /// </summary>
         public void SelectSheet(int id)
         {
             for (int i = 0; i < bsLapuSar.Count; i++)
@@ -117,17 +151,23 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Navigator delete: asks first. Not hooked up (the form has no bnavLapa).
+        /// </summary>
         private void bnavLapa_ItemDeleting(object sender, CancelEventArgs e)
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow || !AskCanDelete())
                 e.Cancel = true;
         }
 
+        /// <summary>Grid delete: asks first. Not hooked up, and row deletion is off in the grid; the toolbar deletes a whole
+        /// person-position.</summary>
         private void dgvLapa_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             if (e.Row.IsNewRow || !AskCanDelete()) e.Cancel = true;
         }
 
+        /// <summary>Red save icon while there are unsaved changes.</summary>
         private void SetSaveButton(bool red)
         {
             if (red)
@@ -136,6 +176,9 @@ namespace KlonsA.Forms
                 tsbSave.Image = global::KlonsF.Properties.Resources.Save1;
         }
 
+        /// <summary>
+        /// Ends edits, assigns real IDs (DataTasks.SetNewIDs) and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvLapa.EndEditX()) return false;
@@ -156,27 +199,34 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Updates the save icon.</summary>
         private void CheckSave()
         {
             SetSaveButton(myAdapterManager1.HasChanges());
         }
 
+        /// <summary>Saves when the grid reports changes.</summary>
         private void dgvLapa_MyCheckForChanges(object sender, EventArgs e)
         {
             SaveData();
         }
 
+        /// <summary>Saves.</summary>
         private void tsbSave_Click(object sender, EventArgs e)
         {
             SaveData();
         }
 
+        /// <summary>Updates the save icon.</summary>
         private void bsLapa_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Re-applies the header styles of holiday and weekend columns. Not called (the constructor's call is commented out).
+        /// </summary>
         public void RefreshHeaderFont()
         {
             var cs1 = new DataGridViewCellStyle(dgvLapa.ColumnHeadersDefaultCellStyle);
@@ -203,6 +253,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Day column headers "weekday\nday"; days beyond the month hidden; holiday and weekend headers coloured.
+        /// </summary>
         public void MakeColumnHeaders(CalendarMonthInfo calmt)
         {
             int nr1 = dgcV1.Index, d1;
@@ -247,6 +300,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Timesheet picker text: "YYYY.MM nr. description".
+        /// </summary>
         private void cbLapuSar_Format(object sender, ListControlConvertEventArgs e)
         {
             var drv = e.ListItem as DataRowView;
@@ -261,17 +317,25 @@ namespace KlonsA.Forms
 
         private bool SkipSetCurrentList = false;
 
+        /// <summary>
+        /// While a new timesheet is being created (FormA_TimeSheets) the list isn't rebuilt; DoAfterAddNewList rebuilds it.
+        /// </summary>
         public void DoBeforeAddNewList()
         {
             SkipSetCurrentList = true;
         }
 
+        /// <summary>Ends DoBeforeAddNewList and rebuilds the grid.</summary>
         public void DoAfterAddNewList()
         {
             SkipSetCurrentList = false;
             SetCurrentList();
         }
 
+        /// <summary>
+        /// Builds the grid for the current timesheet (DLJoinView.MakeList, then the event check, which may change day codes,
+        /// show errors and saves) and the calendar headers.
+        /// </summary>
         public void SetCurrentList()
         {
             if(SkipSetCurrentList) return;
@@ -297,6 +361,7 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>Another timesheet: rebuilds the grid.</summary>
         private void bsLapuSar_CurrentChanged(object sender, EventArgs e)
         {
             if (IsLoading) return;
@@ -304,6 +369,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Same value in this column as in the row above.
+        /// </summary>
         bool IsTheSameCellValue(int column, int row)
         {
             if (row < 1 || row >= dgvLapa.Rows.Count) return false;
@@ -314,6 +382,9 @@ namespace KlonsA.Forms
             return false;
         }
 
+        /// <summary>
+        /// Same values in both columns as in the row above.
+        /// </summary>
         bool IsTheSameCellValue(int column, int column2, int row)
         {
             if (row < 1 || row >= dgvLapa.Rows.Count) return false;
@@ -329,6 +400,9 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// Row's index within the block of rows with the same values in both columns (0 = first).
+        /// </summary>
         int GetPositionInGroup(int column, int column2, int row)
         {
             if(row < 0 || row >= dgvLapa.Rows.Count) return -1;
@@ -349,6 +423,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Name and number columns: no line between rows of the same person-position.
+        /// </summary>
         private void dataGridView_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
             if (e.RowIndex < 0) return;
@@ -361,12 +438,19 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Fills the grid (DLJoinView) and runs the event check.
+        /// </summary>
         public void MakeList(KlonsADataSet.TIMESHEET_LISTSRow dr_sar)
         {
             dlJoinView1.MakeList(dr_sar);
             CheckEvents();
         }
 
+        /// <summary>
+        /// Edit dialog for the current person-position (DLJoinView.EditCurrent); if person, position or plan changed,
+        /// hours and day codes are filled again from plan and events, else only checked.
+        /// </summary>
         private void EditCurrent()
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow) return;
@@ -415,6 +499,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Any plan day rows for the timesheet's month?
+        /// </summary>
         private bool HasAnyTimePlan(KlonsADataSet.TIMESHEET_LISTSRow row)
         {
             var rr = MyData.DataSetKlonsA.TIMESHEET.WhereX(d =>
@@ -425,6 +512,9 @@ namespace KlonsA.Forms
             return rr.FirstOrDefault() != null;
         }
 
+        /// <summary>
+        /// Plan day rows of plan <paramref name="plid"/> for the month?
+        /// </summary>
         private bool HasTimePlan(KlonsADataSet.TIMESHEET_LISTSRow row, int plid)
         {
             var rr = MyData.DataSetKlonsA.TIMESHEET.WhereX(d =>
@@ -436,6 +526,10 @@ namespace KlonsA.Forms
             return rr.FirstOrDefault() != null;
         }
 
+        /// <summary>
+        /// Adds a person-position (needs a plan for the month; DLJoinView.AddNew), then fills hours and day codes from plan
+        /// and events.
+        /// </summary>
         private void AddNew()
         {
             if (bsLapuSar.Current == null) return;
@@ -478,6 +572,9 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>
+        /// Deletes the current person-position's rows (DLJoinView.DeleteRowSet) and saves.
+        /// </summary>
         public void DeleteCurrent()
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow) return;
@@ -488,22 +585,28 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>Edits the current person-position.</summary>
         private void tsbEdit_Click(object sender, EventArgs e)
         {
             EditCurrent();
         }
 
+        /// <summary>Adds a person-position.</summary>
         private void tsbNew_Click(object sender, EventArgs e)
         {
             AddNew();
         }
 
+        /// <summary>Deletes the current person-position after asking.</summary>
         private void tsbDelete_Click(object sender, EventArgs e)
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow || !AskCanDelete()) return;
             DeleteCurrent();
         }
 
+        /// <summary>
+        /// Grid row index of a view row, -1 if not shown.
+        /// </summary>
         public int FindRow(JoinViewRow jr)
         {
             if (jr == null) return -1;
@@ -518,6 +621,9 @@ namespace KlonsA.Forms
             return -1;
         }
 
+        /// <summary>
+        /// Grid row index of a TIMESHEET row, -1 if not shown.
+        /// </summary>
         public int FindRow(DataRow dr)
         {
             if (dr == null) return -1;
@@ -532,6 +638,9 @@ namespace KlonsA.Forms
             return -1;
         }
 
+        /// <summary>
+        /// Repaints a day cell of a view row.
+        /// </summary>
         public void RefreshCell(JoinViewRow jr, int daynr)
         {
             int rownr = FindRow(jr);
@@ -539,6 +648,9 @@ namespace KlonsA.Forms
             dgvLapa.InvalidateCell(dgcV1.Index + daynr - 1, rownr);
         }
 
+        /// <summary>
+        /// Repaints a cell of a TIMESHEET row.
+        /// </summary>
         public void RefreshCell(DataRow dr, int colnr)
         {
             int rownr = FindRow(dr);
@@ -546,6 +658,9 @@ namespace KlonsA.Forms
             dgvLapa.InvalidateCell(colnr, rownr);
         }
 
+        /// <summary>
+        /// Repaints all rows of a person-position (TIMESHEET_LISTS_R ID).
+        /// </summary>
         private void RefreshRowSet(int idx)
         {
             for (int i = 0; i < dgvLapa.Rows.Count; i++)
@@ -564,6 +679,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Day cells: shared plan rows are read-only; individual plan rows editable; fact, night and overtime rows only on
+        /// days whose fact code allows editing (SomeDataDefs.CanEditFact). K1 only on fact rows.
+        /// </summary>
         private void dgvLapa_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (e.RowIndex < 0) return;
@@ -610,6 +729,10 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Checks one person-position against its events (DataTasks.CheckDarbaLaiksEvents); optionally refills hours
+        /// and/or day codes. Shows errors, else saves.
+        /// </summary>
         public bool CheckEvents(int id_sar_r, bool sethours = false, bool setdaycode = false)
         {
             if (bsLapuSar.Current == null) return true;
@@ -625,6 +748,9 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// As above, for the whole timesheet.
+        /// </summary>
         public bool CheckEvents(bool sethours = false, bool setdaycode = false)
         {
             if (bsLapuSar.Current == null) return true;
@@ -643,6 +769,11 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// Number and name only on a person-position's first row (position on the second); kind names; day cells as
+        /// "code hours" coloured by the day's code (vacation, sick, day off, holiday); night/overtime cells use the fact
+        /// row's code, plan night cells the plan row's.
+        /// </summary>
         private void dgvLapa_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex > 0 && e.ColumnIndex == dgcSNRX.Index &&
@@ -751,6 +882,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Day cell text: plain hours for DD / D days (empty if 0); BD/SD plan days and fact codes: the code, with the hours
+        /// if not 0; other plan codes (DDSD, SDDD): always "code hours".
+        /// </summary>
         public string FormatCell(float v, short daycode, EKind1 kind1)
         {
             string ret = v.ToString();
@@ -793,6 +928,11 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Typed day cell "code hours": plan and fact rows set the day code and hours; a code that cannot have hours
+        /// (SomeDataDefs.CanFactHaveHours / CanPlanHaveHours) zeroes the hours and the night/overtime hours of that day; a code
+        /// typed without a number keeps them. Night/overtime cells accept hours only where the day allows them.
+        /// </summary>
         private void dgvLapa_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex >= dgcV1.Index && e.ColumnIndex <= dgcV31.Index)
@@ -943,6 +1083,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Day-code menu on day cells of individual plan rows and fact rows.
+        /// </summary>
         private void dgvLapa_CellContextMenuStripNeeded(object sender, DataGridViewCellContextMenuStripNeededEventArgs e)
         {
             if (e.RowIndex == -1 || e.ColumnIndex == -1 || bsLapa2.Current == null) return;
@@ -972,6 +1115,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Ctrl+F1: asks for a number of hours and spreads them (SpreadHours(float)).
+        /// </summary>
         private void SpreadHours()
         {
             if (bsLapa2.Count == 0 || bsLapa2.Current == null) return;
@@ -985,6 +1131,13 @@ namespace KlonsA.Forms
             SpreadHours(hr);
         }
 
+        /// <summary>
+        /// Fills the current fact row with <paramref name="hr"/> hours: random candidate days (plan DD with plan hours, fact
+        /// code D or B) get their full plan hours until the total is reached (the last one partly) and code D; the other
+        /// candidate days become B with 0 hours, and their night and overtime hours are cleared. Days with other codes (K,
+        /// V, N, S, DS, KS, vacation, sick leave, ...) are left as they are. Owner: an undocumented shortcut for marking
+        /// the days an employee didn't show up as days off without marking them one by one. K1 = the row's hours.
+        /// </summary>
         private void SpreadHours(float hr)
         {
             if (bsLapa2.Count == 0 || bsLapa2.Current == null) return;
@@ -1001,7 +1154,7 @@ namespace KlonsA.Forms
                 {
                     var dayfactid = jr.RowSet.Fact.XRow.DxFact[i];
                     var dayplanid = jr.RowSet.Plan.XRow.DxPlan[i];
-                    if (!SomeDataDefs.CanEditFact(dayfactid)) continue;
+                    if (dayfactid != EDayFactId.D && dayfactid != EDayFactId.B) continue;
                     if (dayplanid != EDayPlanId.DD) continue;
                     hr1[i] = -jr.RowSet.Plan.XRow.Vx[i];
                     if (hr1[i] == 0.0f) continue;
@@ -1046,12 +1199,23 @@ namespace KlonsA.Forms
                     jr.RowSet.Fact.XRow.DxFact[i] = EDayFactId.D;
                     jr.RowSet.Fact.XRow.Vx[i] = hr1[i];
                 }
-                else if(hr1[i] <= 0.0f)
+                else
                 {
+                    var dc = jr.RowSet.Fact.XRow.DxFact[i];
+                    if (dc != EDayFactId.D && dc != EDayFactId.B) continue;  // other codes stay as they are
                     jr.RowSet.Fact.XRow.Vx[i] = 0.0f;
-                    if (SomeDataDefs.IsDayForWork(jr.RowSet.Fact.XRow.DxFact[i]))
-                        jr.RowSet.Fact.XRow.DxFact[i] = EDayFactId.B;
+                    jr.RowSet.Fact.XRow.DxFact[i] = EDayFactId.B;
+                    if (jr.RowSet.FactNight != null && jr.RowSet.FactNight.XRow.Vx[i] != 0.0f)
+                        jr.RowSet.FactNight.XRow.Vx[i] = 0.0f;
+                    if (jr.RowSet.FactOvertime != null && jr.RowSet.FactOvertime.XRow.Vx[i] != 0.0f)
+                        jr.RowSet.FactOvertime.XRow.Vx[i] = 0.0f;
                 }
+            }
+            foreach (var jrx in new[] { jr.RowSet.FactNight, jr.RowSet.FactOvertime })
+            {
+                if (jrx == null) continue;
+                var sx = jrx.XRow.SumV();
+                if (jrx.XRow.K1 != sx) jrx.XRow.K1 = sx;
             }
 
             var sh = jr.RowSet.Fact.XRow.SumV();
@@ -1067,6 +1231,10 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Sets a fact day's code (if the current one may be changed); a code that cannot have hours zeroes that day's hours and its
+        /// night/overtime hours.
+        /// </summary>
         public void ChangeFactDayCode(int daynr, EDayFactId newdaycode)
         {
             if (bsLapa2.Count == 0 || bsLapa2.Current == null) return;
@@ -1107,6 +1275,9 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumn(colnr);
         }
 
+        /// <summary>
+        /// Sets an individual plan day's code; a code that cannot have hours zeroes the plan hours and plan night hours.
+        /// </summary>
         public void ChangePlanDayCode(int daynr, EDayPlanId newdaycode)
         {
             if (bsLapa2.Count == 0 || bsLapa2.Current == null) return;
@@ -1140,12 +1311,15 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumn(colnr);
         }
 
+        /// <summary>
+        /// Fact day-code menu: sets the clicked item's fact code on the current day.
+        /// </summary>
         private void cmsMenuMarkDayFact_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
         {
             if (bsLapa2.Current == null || dgvLapa.CurrentCell == null || dgvLapa.CurrentRow.IsNewRow) return;
-            var menuitems = new[] { miFactD, miFactB, miFactK, miFactSVVI, miFactVI };
+            var menuitems = new[] { miFactD, miFactB, miFactK, miFactSVVI, miFactVI, miFactN, miFactDS, miFactKS };
             var daycodes = new[] {EDayFactId.D, EDayFactId.B, EDayFactId.K,
-                EDayFactId.S, EDayFactId.V, EDayFactId.DS, EDayFactId.KS};
+                EDayFactId.S, EDayFactId.V, EDayFactId.N, EDayFactId.DS, EDayFactId.KS};
 
             int i, k = -1;
             for (i = 0; i < menuitems.Length; i++)
@@ -1162,13 +1336,16 @@ namespace KlonsA.Forms
             ChangeFactDayCode(daynr, newdaycode);
         }
 
+        /// <summary>
+        /// Plan day-code menu: sets the clicked item's plan code on the current day.
+        /// </summary>
         private void cmsMenuMarkDayPlan_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
         {
             if (bsLapa2.Current == null || dgvLapa.CurrentCell == null || dgvLapa.CurrentRow.IsNewRow) return;
 
             var menuitems = new[] { miPlanDD, miPlanBD, miPlanSD, miPlanSDDD, miPlanDDSD };
             var daycodes = new[] {EDayPlanId.DD, EDayPlanId.BD,
-                EDayPlanId.SD, EDayPlanId.DDSD, EDayPlanId.SDDD };
+                EDayPlanId.SD, EDayPlanId.SDDD, EDayPlanId.DDSD };
 
             int i, k = -1;
             for (i = 0; i < menuitems.Length; i++)
@@ -1187,6 +1364,9 @@ namespace KlonsA.Forms
             ChangePlanDayCode(daynr, daycodes[k]);
         }
 
+        /// <summary>
+        /// Editing a plan or fact day cell starts with the hours only (code stripped).
+        /// </summary>
         private void dgvLapa_EditingControlShowing(object sender, DataGridViewEditingControlShowingEventArgs e)
         {
             int curcol = dgvLapa.CurrentCell.ColumnIndex;
@@ -1216,6 +1396,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Widens a day column if the new text doesn't fit.
+        /// </summary>
         private void dgvLapa_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex >= dgcV1.Index && e.ColumnIndex <= dgcV31.Index)
@@ -1227,12 +1410,21 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Whole timesheet: day codes again from the plan and the events (CheckDarbaLaiksEvents with setdaycode). Every
+        /// changeable fact code (D, DP, DS, B, K, KS, N, V, S) is reset to the plan's code and hours first, so days marked
+        /// by hand (K, V, N) are lost unless an event sets them. Intended (owner): an extensive reset, run before marking
+        /// other days by hand and followed by a manual check.
+        /// </summary>
         private void tsmiSheetCheckEvents_Click(object sender, EventArgs e)
         {
             CheckEvents(sethours: false, setdaycode: true);
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>
+        /// Whole timesheet: fact hours from the plan.
+        /// </summary>
         private void tsmiSheetFillFact_Click(object sender, EventArgs e)
         {
             CheckEvents(sethours: true, setdaycode: false);
@@ -1240,6 +1432,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Current person-position: as the whole-timesheet version (intended reset; hand-marked K, V, N are lost).
+        /// </summary>
         private void tsmiPersonCheckEvents_Click(object sender, EventArgs e)
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow) return;
@@ -1251,6 +1446,9 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>
+        /// Current person-position: fact hours from the plan.
+        /// </summary>
         private void tsmiPersonFillFact_Click(object sender, EventArgs e)
         {
             if (dgvLapa.CurrentRow == null || dgvLapa.CurrentRow.IsNewRow) return;
@@ -1262,6 +1460,9 @@ namespace KlonsA.Forms
             dgvLapa.AutoResizeColumns();
         }
 
+        /// <summary>
+        /// Timesheet report from the grid's data (plain or with colours).
+        /// </summary>
         private void MakeReportTimeSheet1(ReportTimeSheet1.ERoportType roporttype)
         {
             if (bsLapuSar.Count == 0 || bsLapuSar.Current == null) return;
@@ -1277,16 +1478,21 @@ namespace KlonsA.Forms
             tr.MakeReport(dlJoinView1, CalendarMonth, dr.DESCR, roporttype, myStyleDefsForReport);
         }
 
+        /// <summary>Timesheet report, plain.</summary>
         private void darbaLaikaLapaToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MakeReportTimeSheet1(ReportTimeSheet1.ERoportType.Simple);
         }
 
+        /// <summary>Timesheet report with colours.</summary>
         private void DarbaLaikaLapaArKrāsāmToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MakeReportTimeSheet1(ReportTimeSheet1.ERoportType.WithColors);
         }
 
+        /// <summary>
+        /// Timesheet totals report (ReportTimeSheet2).
+        /// </summary>
         private void darbaLaikaKopsummasToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsLapuSar.Count == 0 || bsLapuSar.Current == null) return;
@@ -1301,6 +1507,7 @@ namespace KlonsA.Forms
             tr.MakeReport(dr.ID, dr.DESCR);
         }
 
+        /// <summary>Ctrl+F1: spread hours over the current row.</summary>
         private void dgvLapa_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Control && e.KeyCode == Keys.F1)

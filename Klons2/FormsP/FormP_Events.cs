@@ -17,6 +17,7 @@ using KlonsLIB.Data;
 
 namespace KlonsP.Forms
 {
+    /// <summary>List of asset events across all assets, filterable.</summary>
     public partial class FormP_Events : MyFormBaseF
     {
         public FormP_Events()

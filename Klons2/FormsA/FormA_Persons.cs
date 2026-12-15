@@ -15,6 +15,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Employees list (personal data, bank, defaults).</summary>
     public partial class FormA_Persons : MyFormBaseF
     {
         public FormA_Persons()
@@ -58,6 +59,8 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.POSITIONS.POSITIONSRowChanged -= AmatiOnAmatiRowChanged;
         }
 
+        /// <summary>DataTable rule while the form is open: a new person gets a first personal-data version dated today
+        /// and a first position "?" (which gets its own version through AmatiOnAmatiRowChanged).</summary>
         private void PersonsOnPersonsRowChanged(object sender, KlonsADataSet.PERSONSRowChangeEvent e)
         {
             if (e.Action == DataRowAction.Add)
@@ -80,6 +83,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>A new position gets a first terms version dated today with its title and department.</summary>
         private void AmatiOnAmatiRowChanged(object sender, KlonsADataSet.POSITIONSRowChangeEvent e)
         {
             if (e.Action == DataRowAction.Add)
@@ -95,6 +99,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>As a picker dialog: saves and returns the chosen person or position.</summary>
         private void SelectCurrent()
         {
             if (dgvPersons.CurrentRow == null || dgvPersons.CurrentRow.IsNewRow) return;
@@ -279,6 +284,7 @@ namespace KlonsA.Forms
             ShowOnlyActive = cbActive.SelectedIndex == 0;
         }
 
+        /// <summary>Name search (LIKE, text not escaped: a quote in it breaks the filter) and "only active" (USED = 1).</summary>
         private void CheckFilter()
         {
             string s1 = tbSearch.Text;
@@ -313,6 +319,8 @@ namespace KlonsA.Forms
             SaveDataA(true);
         }
 
+        /// <summary>A person or position can be deleted only when no other table refers to it (and the employee card form is
+        /// closed); the last position can't be deleted.</summary>
         public bool CanDelete()
         {
             if (!SaveData())
@@ -400,6 +408,7 @@ namespace KlonsA.Forms
             return SaveDataA();
         }
 
+        /// <summary>Saves; on error optionally rejects all pending changes (used after a delete).</summary>
         public bool SaveDataA(bool droponerror = false)
         {
             if (!this.Validate()) return false;
@@ -526,6 +535,7 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>At least one position must stay active (USED).</summary>
         private void dgvAmati_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
             if (e.RowIndex == dgvAmati.NewRowIndex) return;

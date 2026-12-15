@@ -21,6 +21,15 @@ using OPSdTableAdapter = KlonsF.DataSets.klonsDataSetTableAdapters.OPSdTableAdap
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Posting filter (Reģistri → Ieraksti): lists postings joined with their documents (vw_OPS, filled by
+    /// SP_F_VWOPS_FILTER_*) for any combination of period, partner, document text, document group and the ten
+    /// posting dimensions; '*' works as a wildcard. It doubles as the selector for the document journal:
+    /// "Atlasīt dokumentus" loads every document that has at least one matching posting – with all of its
+    /// postings – into the shared OPSd/OPS tables that Form_Docs displays. This is how the accountant works with
+    /// one "sub-journal" at a time (bank, cash, one employee's advance report …).
+    /// <para>The filter values are stored in PARAMS (O* keys) and reused by Form_Docs when it opens.</para>
+    /// </summary>
     public partial class Form_OpsFilter : MyFormBaseF
     {
         public Form_OpsFilter()
@@ -35,6 +44,9 @@ namespace KlonsF.Forms
             CheckColumns();
         }
 
+        /// <summary>
+        /// Shows the dimension columns 2-5 that are switched on in PARAMS CHCOL (one character per dimension).
+        /// </summary>
         private void CheckColumns()
         {
             string CHCOL = MyData.Params.CHCOL;
@@ -81,6 +93,8 @@ namespace KlonsF.Forms
             dgcPVNRegNr.Visible = MyData.Settings.OpsShowPersonsPVNRegNum;
         }
 
+        // The free-text condition (tbText) is not stored, so Form_Docs re-opening with the saved filter may load
+        // more documents than the filter last showed.
         public override void SaveParams()
         {
             MyData.Params.OSD = tbDate1.Text;
@@ -117,6 +131,9 @@ namespace KlonsF.Forms
             MyData.Settings.ColumnWidths_Dops2 = dgvOPS.GetColumnWidths2(10.0f, 1);
         }
 
+        /// <summary>
+        /// Filter value for the procedures: empty → null (no condition), * → SQL %.
+        /// </summary>
         private string ZN(string value)
         {
             string s = string.IsNullOrEmpty(value) ? null : value;
@@ -124,6 +141,11 @@ namespace KlonsF.Forms
                 s = s.Replace('*', '%');
             return s;
         }
+        /// <summary>
+        /// Fills the posting list and shows the sum of amounts (EUR) and quantities. "un" = AND, "vai" = OR between
+        /// the debit-side and credit-side conditions; if one side has no conditions AND is used, because an OR with
+        /// an empty side would match every posting.
+        /// </summary>
         private void FillData()
         {
             DateTime? dt1,dt2;
@@ -175,7 +197,11 @@ namespace KlonsF.Forms
                 if (bs_vwOPS.GetTable().Rows.Count > 0)
                 {
                     sum = (decimal) this.bs_vwOPS.GetTable().Compute("SUM(Summ)", "");
-                    amount = (decimal)(float) this.bs_vwOPS.GetTable().Compute("SUM(QV)", "");
+                    // QV is FLOAT (ISSUES.md #DB-4): each value is converted to decimal (7 significant digits, so the
+                    // entered value) and summed in decimal; DataTable.Compute would sum in float. Empty QV is skipped.
+                    amount = this.bs_vwOPS.GetTable().Rows.Cast<DataRow>()
+                        .Where(dr => dr.RowState != DataRowState.Deleted && !dr.IsNull("QV"))
+                        .Sum(dr => (decimal)(float)dr["QV"]);
                 }
                 tbSum.Text = sum.ToString("N2");
                 tbAmount.Text = amount.ToString();
@@ -186,9 +212,16 @@ namespace KlonsF.Forms
             }
         }
 
-        private void FillDocs()
+        /// <summary>
+        /// Replaces the document journal's data with the documents selected by the current filter. Form_Docs'
+        /// table event rules are suspended meanwhile so the bulk load does not trigger posting corrections.
+        /// The journal shares the OPSd/OPS tables, so unsaved edits there are saved first (or, with no journal open,
+        /// discarded only after asking). Returns false if nothing was loaded.
+        /// </summary>
+        private bool FillDocs()
         {
             var fdocs = MyMainForm.FindFormDocs();
+            if (!SaveOrDiscardJournalChanges(fdocs)) return false;
             if (fdocs != null) fdocs.EnableDetailUpdate(false);
             try
             {
@@ -198,6 +231,32 @@ namespace KlonsF.Forms
             {
                 if (fdocs != null) fdocs.EnableDetailUpdate(true);
             }
+            return true;
+        }
+
+        /// <summary>
+        /// With the journal open: its SaveData always runs (it also commits a cell still being edited, which the
+        /// tables don't show yet, and refreshes the journal's save marker through CheckSave). With no journal open
+        /// (e.g. it closed after a failed save): true if the shared OPSd/OPS tables hold no unsaved edits, or the user
+        /// agreed to discard them.
+        /// </summary>
+        private bool SaveOrDiscardJournalChanges(Form_Docs fdocs)
+        {
+            var ds = MyData.DataSetKlonsF;
+            if (fdocs != null)
+            {
+                if (fdocs.SaveData()) return true;
+                MyMainForm.ShowWarning("Dokumentu žurnālā ir nesaglabātas izmaiņas, kuras neizdevās saglabāt.\n" +
+                    "Dokumentu atlase netika veikta.");
+                return false;
+            }
+            if (!DataSetHelper.HasChanges(new DataTable[] { ds.OPSd, ds.OPS })) return true;
+            var rt = MyMessageBox.Show("Dokumentu žurnālā ir nesaglabātas izmaiņas.\n\nVai tās atmest un atlasīt dokumentus?",
+                "", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2, MyMainForm);
+            if (rt != DialogResult.Yes) return false;
+            ds.OPS.RejectChanges();
+            ds.OPSd.RejectChanges();
+            return true;
         }
 
         private void FillDocsA()
@@ -260,6 +319,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>Prints the list of documents matching the filter; the filter is printed as the report subtitle.</summary>
         private void DoReportDoks1()
         {
             DateTime? dt1, dt2;
@@ -326,6 +386,7 @@ namespace KlonsF.Forms
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Prints the matching postings ("ierakstu izraksts" – posting statement).</summary>
         private void DoReportDoks2()
         {
             DateTime? dt1, dt2;
@@ -367,6 +428,7 @@ namespace KlonsF.Forms
 
             ReportViewerData rd = new ReportViewerData();
             rd.FileName = "Report_Ieraksti_1";
+            // Prints the list as last filtered; the subtitle shows the filter fields as they are now.
             rd.Sources["DataSet1"] = MyData.DataSetKlonsF.vw_OPS;
             rd.AddReportParameters(
                 new string[]
@@ -450,6 +512,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>F5 / double-click on a filter field opens the matching code list as a picker.</summary>
         private bool DoOnF5(TextBox sender)
         {
             Action<string> act =
@@ -621,6 +684,10 @@ namespace KlonsF.Forms
             DoReportDoks2();
         }
 
+        /// <summary>
+        /// "Atrast dokumentos": jumps to the document of the current posting in Form_Docs, first reloading the
+        /// journal with this filter if that document is not loaded (unsaved journal edits are saved first, see FillDocs).
+        /// </summary>
         private void SearchDoc()
         {
             if (dgvOPS.CurrentRow == null) return;
@@ -630,7 +697,7 @@ namespace KlonsF.Forms
                 int id = (int)rv["docid"];
                 if (MyData.DataSetKlonsF.OPSd.FindByid(id) == null)
                 {
-                    FillDocs();
+                    if (!FillDocs()) return;
                 }
                 var f = MyMainForm.ShowFormDocs();
                 if (f == null) return;

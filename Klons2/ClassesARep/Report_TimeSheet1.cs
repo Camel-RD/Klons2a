@@ -12,6 +12,8 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Printed timesheet (ReportA_DarbaLaiks_1, _1k with colours) from the grid's rows: a cell per day with
+    /// the day code and hours, coloured like the grid.</summary>
     public class ReportTimeSheet1
     {
         public static KlonsData MyData => KlonsData.St;
@@ -73,6 +75,7 @@ namespace KlonsA.Classes
             MyData.MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Rows in grid order; the person's name on the first row of a group, the position on the second.</summary>
         public void MakeReportA(DLJoinView jview, CalendarMonthInfo calmt)
         {
             ReportRows = new List<TimeReportRow1>();
@@ -130,6 +133,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Cell text: hours, preceded by the day code unless it is a normal work day.</summary>
         public string FormatCell(float v, short daycode, EKind1 kind1)
         {
             string ret = v.ToString();
@@ -199,6 +203,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Headers as a row (weekday and day number). Not called.</summary>
         public void MakeColumnHeaders(CalendarMonthInfo calmt, TimeReportRow1 row)
         {
             string[] daystr = SomeDataDefs.GetDaysStr(calmt.WeekDays);

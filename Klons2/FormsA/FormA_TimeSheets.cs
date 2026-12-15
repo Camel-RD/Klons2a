@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>List of work-time sheets in the loaded period; creates them for a month from templates.</summary>
     public partial class FormA_TimeSheets : MyFormBaseF
     {
         public FormA_TimeSheets()
@@ -190,6 +191,8 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>New timesheets for a month: empty, from all templates, or from one (FormA_TimeSheetsNew); the open
+        /// timesheet form is told before and after.</summary>
         public void MakeList()
         {
             if (!SaveBeforeProceed()) return;

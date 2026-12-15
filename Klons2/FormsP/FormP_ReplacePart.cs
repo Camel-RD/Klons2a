@@ -14,6 +14,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Replacing a part of an asset: computes the value and depreciation of the removed part to be excluded.</summary>
     public partial class FormP_ReplacePart : MyFormBaseF
     {
         public FormP_ReplacePart()
@@ -102,6 +103,12 @@ namespace KlonsP.Forms
             replacePartData1.fMtUsed = ev.MtUsed;
             replacePartData1.fDeprec = DataTasks.Round(replacePartData1.fValue *
                 (decimal)ev.RateD * (decimal)ev.MtUsed / 12.0M, 2);
+            // capped at the part's value (months used keep counting after the planned life) and at the asset's
+            // accumulated depreciation
+            if (replacePartData1.fDeprec > replacePartData1.fValue)
+                replacePartData1.fDeprec = replacePartData1.fValue;
+            if (replacePartData1.fDeprec > ev.Deprec1)
+                replacePartData1.fDeprec = ev.Deprec1;
             replacePartData1.fValueLeft = replacePartData1.fValue - replacePartData1.fDeprec;
             replacePartData1.fValueC = 0.0M;
             replacePartData1.fDeprecC = -replacePartData1.fDeprec;

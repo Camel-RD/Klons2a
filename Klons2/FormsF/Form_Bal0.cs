@@ -14,6 +14,12 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Opening balances (F_BAL0) at the start of accounting in this database: per account and optionally per
+    /// partner (so debtor/creditor reports start correctly) and product. Debit = assets, credit = liabilities;
+    /// contra-asset accounts such as accumulated depreciation are entered with a minus sign. Foreign-currency
+    /// balances are entered in currency with the rate at the start date. The two totals shown should be equal.
+    /// </summary>
     public partial class Form_Bal0 : MyFormBaseF
     {
         public Form_Bal0()
@@ -35,6 +41,7 @@ namespace KlonsF.Forms
 
         private bool suspend_table_events = false;
 
+        // EUR columns follow the currency columns: SummD/SummC = currency amount × rate.
         private void Bal0_ColumnChenged(object sender, DataColumnChangeEventArgs e)
         {
             if (suspend_table_events) return;
@@ -47,8 +54,8 @@ namespace KlonsF.Forms
                 e.Column == MyData.DataSetKlonsF.Bal0.CurColumn ||
                 e.Column == MyData.DataSetKlonsF.Bal0.CurRateColumn)
             {
-                dr.SummD = Math.Round(dr.SummDC*dr.CurRate, 2);
-                dr.SummC = Math.Round(dr.SummCC*dr.CurRate, 2);
+                dr.SummD = KlonsData.RoundA(dr.SummDC*dr.CurRate, 2);
+                dr.SummC = KlonsData.RoundA(dr.SummCC*dr.CurRate, 2);
             }
        }
 
@@ -171,11 +178,12 @@ namespace KlonsF.Forms
             }
         }
 
+        // Real ID assigned just before the row is inserted into the database.
         private void bsBal0_MyBeforeRowInsert(MyRowUpdateEventArgs e)
         {
             var dr = e.DataRow as klonsDataSet.Bal0Row;
             if (dr == null) return;
-            dr.id = (int)MyData.KlonsFQueriesTableAdapter.SP_OPS_ID();
+            dr.id = (int)MyData.KlonsFQueriesTableAdapter.SP_BAL0_ID();
         }
 
         private void dgvBal0_CellToolTipTextNeeded(object sender, DataGridViewCellToolTipTextNeededEventArgs e)

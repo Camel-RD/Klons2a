@@ -13,6 +13,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Asset accounting categories (P_CAT1), each with default depreciation and tax categories.</summary>
     public partial class FormP_Cat1 : MyFormBaseF
     {
         public FormP_Cat1()

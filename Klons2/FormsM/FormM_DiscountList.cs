@@ -16,6 +16,7 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Discount list: discounts per item or item category and the stores/partner categories they apply to.</summary>
     public partial class FormM_DiscountList : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_DiscountList()
@@ -35,12 +36,18 @@ namespace KlonsM.FormsM
             panel1.Height = tbLists.Bottom + tbLists.Top + 2;
         }
 
+        /// <summary>
+        /// The item and partner grids belong to the selected list; they are disabled while no list is selected.
+        /// </summary>
         private void CheckEnableRows()
         {
             SetControlEnabled(dgvRowsR, bsLists.Count > 0 && bsLists.Current != null);
             SetControlEnabled(dgvRowsP, bsLists.Count > 0 && bsLists.Current != null);
         }
 
+        /// <summary>
+        /// Saves lists, items and partners together: new rows get IDs from the generators first (DataTasks.SetNewIDs).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRowsR.EndEditX()) return false;
@@ -174,6 +181,9 @@ namespace KlonsM.FormsM
             SetCurrentCellValue(dgvRowsP, rt.Value);
         }
 
+        /// <summary>
+        /// The shared navigator (save/delete/new, search) works on whichever grid has focus.
+        /// </summary>
         private void dgvRowsR_Enter(object sender, EventArgs e)
         {
             bNav.BindingSource = bsRowsR;
@@ -188,6 +198,9 @@ namespace KlonsM.FormsM
             tslActiveTable.Text = "Personas";
         }
 
+        /// <summary>
+        /// Search in the item grid: item category code, item code or item name.
+        /// </summary>
         private int SearchRowTextR(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -195,8 +208,6 @@ namespace KlonsM.FormsM
             if (bsRowsR.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsRowsR.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsRowsR.Count - 1 && forward) return -1;
             var rv = bsRowsR[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -210,12 +221,13 @@ namespace KlonsM.FormsM
                 var dr = (bsRowsR[i] as DataRowView).Row as KlonsMDataSet.M_DISC_LISTS_RRow;
                 if (dr == null) continue;
                 val = null;
-                if (colindex == dgcRIdItemsCat.Index)
-                    val = MyData.DataSetKlonsM.M_ITEMS_CAT.FindByID(dr.IDITEMSCAT).CODE;
-                if (colindex == dgcRItemName.Index)
-                    val = MyData.DataSetKlonsM.M_ITEMS.FindByID(dr.IDITEM).NAME;
-                else if (colindex == dgcRIdcItem.Index)
-                    val = MyData.DataSetKlonsM.M_ITEMS.FindByID(dr.IDITEM).BARCODE;
+                // a row holds either an item or an item category
+                if (colindex == dgcRIdItemsCat.Index && !dr.IsIDITEMSCATNull())
+                    val = MyData.DataSetKlonsM.M_ITEMS_CAT.FindByID(dr.IDITEMSCAT)?.CODE;
+                if (colindex == dgcRItemName.Index && !dr.IsIDITEMNull())
+                    val = MyData.DataSetKlonsM.M_ITEMS.FindByID(dr.IDITEM)?.NAME;
+                else if (colindex == dgcRIdcItem.Index && !dr.IsIDITEMNull())
+                    val = MyData.DataSetKlonsM.M_ITEMS.FindByID(dr.IDITEM)?.BARCODE;
                 if (val == null) continue;
                 if (val.ToLower().Contains(text))
                 {
@@ -243,6 +255,9 @@ namespace KlonsM.FormsM
             dgvRowsR.CurrentCell = dgvRowsR[dgvRowsR.CurrentCell.ColumnIndex, newindex];
         }
 
+        /// <summary>
+        /// Search in the partner grid: store code or store category code.
+        /// </summary>
         private int SearchRowTextP(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -250,8 +265,6 @@ namespace KlonsM.FormsM
             if (bsRowsP.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsRowsP.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsRowsP.Count - 1 && forward) return -1;
             var rv = bsRowsP[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -265,10 +278,11 @@ namespace KlonsM.FormsM
                 var dr = (bsRowsP[i] as DataRowView).Row as KlonsMDataSet.M_DISC_LISTS_PRow;
                 if (dr == null) continue;
                 val = null;
-                if (colindex == dgcPIdStore.Index)
-                    val = MyData.DataSetKlonsM.M_STORES.FindByID(dr.IDSTORE).CODE;
-                else if (colindex == dgcPIdStoresCat.Index)
-                    val = MyData.DataSetKlonsM.M_STORES_CAT.FindByID(dr.IDSTORESCAT).CODE;
+                // a row holds either a store or a store category
+                if (colindex == dgcPIdStore.Index && !dr.IsIDSTORENull())
+                    val = MyData.DataSetKlonsM.M_STORES.FindByID(dr.IDSTORE)?.CODE;
+                else if (colindex == dgcPIdStoresCat.Index && !dr.IsIDSTORESCATNull())
+                    val = MyData.DataSetKlonsM.M_STORES_CAT.FindByID(dr.IDSTORESCAT)?.CODE;
                 if (val == null) continue;
                 if (val.ToLower().Contains(text))
                 {

@@ -15,6 +15,18 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Editor of financial-statement layouts (balance sheet and P&amp;L) used by FormRep_Bilance.
+    /// <para>
+    /// F_BALA1 = statement (with asset/liability parts); F_BALA2 = its lines, each of type
+    /// <b>S</b> (sum of account balances listed in F_BALA3), <b>K</b> (total of the S-lines numbered NR1..NR2) or
+    /// <b>V</b> (heading, no amount); F_BALA3 = the accounts of an S-line with a side code Db/Kr. Account codes
+    /// may end with '*' ("262*" = every account starting with 262). The side code fixes the sign: the balance is
+    /// taken as debit−credit for Db and credit−debit for Kr, which is how the P&amp;L result line "6* Kr, 7* Kr,
+    /// 8* Kr" turns expense balances (debit) into negatives.
+    /// </para>
+    /// "Check formulas" lists accounts that no S-line of the statement covers (SP_F_REP_BAL_13).
+    /// </summary>
     public partial class Form_BilancesFormula : MyFormBaseF
     {
         public Form_BilancesFormula()
@@ -227,6 +239,11 @@ namespace KlonsF.Forms
             });
         }
 
+        /// <summary>
+        /// Saves, then shows up to 20 chart accounts not matched by any S-line account pattern of the current
+        /// statement. For the P&amp;L check only income/expense classes 6–8 are considered. Group-header accounts
+        /// (e.g. "12") appear in the list too, since they are never used in formulas.
+        /// </summary>
         private void CheckFormulasA(bool pza = false)
         {
             if (!SaveData()) return;

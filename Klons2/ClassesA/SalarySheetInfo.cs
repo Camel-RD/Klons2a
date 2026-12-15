@@ -11,10 +11,16 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// A salary sheet (A_SALARY_SHEETS) with its month, date range and kind: a normal monthly sheet, an interim
+    /// calculation (starpaprēķins – ends before the month end, e.g. vacation pay or final pay on dismissal; not
+    /// used for VID reports) or a totals sheet. Creates sheets from templates and fills/deletes their rows.
+    /// </summary>
     public class SalarySheetInfo
     {
         public static KlonsData MyData => KlonsData.St;
 
+        // YR/MT, MDT1..MDT2: the sheet's calendar month. DT1..DT2: the sheet's own period (an interim sheet ends earlier).
         public int YR;
         public int MT;
         public DateTime MDT1;
@@ -23,14 +29,18 @@ namespace KlonsA.Classes
         public DateTime DT2;
 
         public CalendarMonthInfo CalendarMonth = null;
+        /// <summary>Rates (A_RATES) in force at the start of the month (GetLikmes).</summary>
         public KlonsADataSet.RATESRow DR_Likmes = null;
 
         public KlonsADataSet.SALARY_SHEET_TEMPLRow DR_algas_lapu_sh = null;
         public KlonsADataSet.SALARY_SHEETSRow DR_algas_lapa = null;
         public List<SalarySheetRowInfo> Rows = new List<SalarySheetRowInfo>();
 
+        /// <summary>The totals sheet (kind Total) for the same period, holding each person's KOPĀ / only row
+        /// (via IDST); created on demand by CheckTotalListForPeriod.</summary>
         public KlonsADataSet.SALARY_SHEETSRow TotalsList = null;
 
+        /// <summary>A sheet for a whole calendar month.</summary>
         public SalarySheetInfo(int yr, int mt)
         {
             YR = yr;
@@ -42,6 +52,7 @@ namespace KlonsA.Classes
             CalendarMonth = new CalendarMonthInfo(YR, MT);
         }
 
+        /// <summary>Copies the month (not the rows or rates); used to make one sheet per template.</summary>
         public SalarySheetInfo(SalarySheetInfo si)
         {
             YR = si.YR;
@@ -53,6 +64,7 @@ namespace KlonsA.Classes
             CalendarMonth = si.CalendarMonth;
         }
 
+        /// <summary>For an existing sheet; takes its period.</summary>
         public SalarySheetInfo(KlonsADataSet.SALARY_SHEETSRow dr_lapa) :this(dr_lapa.YR, dr_lapa.MT)
         {
             DR_algas_lapa = dr_lapa;
@@ -61,6 +73,8 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>Creates the sheet row from the template (always the whole month, so IS_TEMP is 0) and its rows from
+        /// the template rows set up by SetUpFromSHRow; makes sure the period's totals sheet exists.</summary>
         public void MakeSheetFromSh(short snr0)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -98,6 +112,7 @@ namespace KlonsA.Classes
             return SalarySheetInfo.MakeTotalsSheet(DT1, DT2);
         }
 
+        /// <summary>New totals sheet (SNR 0, "KOPĀ") for a period; YR/MT from the end date.</summary>
         public static KlonsADataSet.SALARY_SHEETSRow MakeTotalsSheet(DateTime dt1, DateTime dt2)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -117,6 +132,8 @@ namespace KlonsA.Classes
             return new_dr_sar;
         }
 
+        /// <summary>Prepares a new sheet from a template: rates of the month and one row object per template row (rows
+        /// with errors are skipped and reported).</summary>
         public ErrorList SetUpFromSHRow(KlonsADataSet.SALARY_SHEET_TEMPLRow dr_sh)
         {
             DR_algas_lapu_sh = dr_sh;
@@ -151,6 +168,8 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>Loads an existing sheet and its rows (for a totals sheet, the rows linked by IDST); stops at the first
+        /// row with errors.</summary>
         public ErrorList SetUpFromSarRow(KlonsADataSet.SALARY_SHEETSRow dr_lapa)
         {
             var error_list = new ErrorList();
@@ -173,6 +192,7 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>Sheet period and rates only, without rows; also finds or creates the totals sheet.</summary>
         public string SetUpLightFromSarRow(KlonsADataSet.SALARY_SHEETSRow dr_lapa)
         {
             DR_algas_lapa = dr_lapa;
@@ -185,6 +205,7 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>Finds the totals sheet of this period or creates it.</summary>
         public void CheckTotalListForPeriod()
         {
             if (TotalsList != null) return;
@@ -204,6 +225,7 @@ namespace KlonsA.Classes
             MakeTotalsSheet(dt1, dt2);
         }
 
+        /// <summary>Calculates every row of the sheet, person by person (SalarySheetRowSetInfo.FillRow).</summary>
         public ErrorList FillSheet()
         {
             if (DR_algas_lapa == null)
@@ -225,6 +247,8 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>Deletes a position row and the additions/deductions tied to that position, then recalculates the
+        /// person's remaining rows (which also removes or rebuilds the KOPĀ row).</summary>
         public void DeleteRow(KlonsADataSet.SALARY_SHEETS_RRow dr_lapas_r)
         {
             var table_algas_ps = MyData.DataSetKlonsA.SALARY_PLUSMINUS;
@@ -261,6 +285,8 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Deletes the sheet with its rows; the totals sheet is deleted too when no normal sheet of the same
+        /// period is left.</summary>
         public void DeleteList()
         {
             if (DR_algas_lapa == null)
@@ -289,6 +315,7 @@ namespace KlonsA.Classes
             return drf != null;
         }
 
+        /// <summary>Points the person's additions/deductions at the given row (IDSX = the row they belong to).</summary>
         public void ChangeIDSXForAlgasPSRows(int new_idsx, KlonsADataSet.SALARY_SHEETS_RRow dr_totalrow)
         {
             var drs_ps = dr_totalrow.GetSALARY_PLUSMINUSRows();
@@ -299,6 +326,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Creates a KOPĀ row on the totals sheet. Not called (SalarySheetRowSetInfo.MakeTotalsRow is used).</summary>
         public KlonsADataSet.SALARY_SHEETS_RRow MakeTotalsRow(int idp)
         {
             if (TotalsList == null)
@@ -332,6 +360,7 @@ namespace KlonsA.Classes
             return SalarySheetInfo.FindTotalListForPeriod(DT1, DT2);
         }
 
+        /// <summary>The totals sheet with exactly this period; throws if there are two.</summary>
         public static KlonsADataSet.SALARY_SHEETSRow FindTotalListForPeriod(DateTime dt1, DateTime dt2)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -348,6 +377,7 @@ namespace KlonsA.Classes
             return drs_sar[0];
         }
 
+        /// <summary>Rates in force on the first day of the month (latest A_RATES row with ONDATE on or before it).</summary>
         public string GetLikmes()
         {
             var drs_likmes = MyData.DataSetKlonsA.RATES.OrderBy(d => d.ONDATE).ToArray();

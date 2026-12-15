@@ -32,6 +32,7 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>Shows saved earlier states of a sheet row; returns the chosen history ID to restore, or -1.</summary>
         public static int Show(KlonsADataSet.SALARY_SHEETS_R_HISTDataTable table)
         {
             var form_hist = new FormA_SalarySheetRowHistory();
@@ -51,6 +52,7 @@ namespace KlonsA.Forms
             DialogResult = DialogResult.OK;
         }
 
+        // The rows are SALARY_SHEETS_R_HIST rows, so the cast below gives null and this formatting never applies.
         private void DgvRows_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex > bsRows.Count) return;

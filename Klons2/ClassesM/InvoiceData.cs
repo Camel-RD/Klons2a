@@ -13,13 +13,22 @@ using KlonsLIB;
 
 namespace KlonsM.Classes
 {
+    /// <summary>
+    /// Data for the printed waybill-invoice (FormM_Invoice, reports ReportM_Rekins_*): header (parties, dates, transport),
+    /// rows and VAT totals of one warehouse document, with numbers pre-formatted as strings for the report.
+    /// </summary>
     public class InvoiceData
     {
         public InvoiceMainData MainData = new InvoiceMainData();
-        public List<InvoiceMainData> MainData2 = new List<InvoiceMainData>();
+        public List<InvoiceMainData> MainData2 = new List<InvoiceMainData>();  // the same header as a one-element list (report data sources need lists)
         public List<InvoiceRowData> RowData = new List<InvoiceRowData>();
         public List<InvoiceTotalsRowData> TotalsData = new List<InvoiceTotalsRowData>();
 
+        /// <summary>
+        /// Fills header, rows and VAT totals from a document. Rows are numbered in DataSet order (not by IDSEQ, unlike the
+        /// e-invoice). Totals and the document total come from PVNCalc.GetPVNData (net and VAT per rate, as booked); the total
+        /// is also written out in words (LatText.CikEiro). Returns PVNCalc's errors, e.g. a missing posting scheme.
+        /// </summary>
         public ErrorList ReadFrom(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -64,6 +73,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Formats prices with as many decimals as the rows need (2 to maxdec, the same for all rows of a column) and
+        /// totals with 2, using space as group and comma as decimal separator.
+        /// </summary>
         public void FormatNumStrings(int maxdec, NumberFormatInfo nfi)
         {
             int getdec(decimal d)
@@ -71,7 +84,7 @@ namespace KlonsM.Classes
                 d = Math.Abs(d);
                 d -= Math.Truncate(d);
                 int k = (int)(d * (decimal)Math.Pow(10, maxdec));
-                for (int i = maxdec, t = 10; i >= 3; i--, t *= 10)
+                for (int i = maxdec, t = 10; i >= 3; i--, t *= 10)  // smallest number of decimals (2..maxdec) that shows the price exactly
                     if (k % t != 0) return i;
                 return 2;
             }
@@ -99,6 +112,9 @@ namespace KlonsM.Classes
 
     }
 
+    /// <summary>
+    /// One printed row; S* properties are the formatted strings.
+    /// </summary>
     public class InvoiceRowData
     {
         public int Snr { get; set; }
@@ -108,13 +124,16 @@ namespace KlonsM.Classes
         public decimal Amount { get; set; }
         public decimal Price0 { get; set; }
         public string SPrice0 { get; set; }
-        public decimal Discount { get; set; }
+        public decimal Discount { get; set; }  // percent, negative for a discount (as M_ROWS.DISCOUNT)
         public decimal Price { get; set; }
         public string SPrice { get; set; }
         public decimal TPrice { get; set; }
         public string STPrice { get; set; }
-        public string PVNTag { get; set; }
+        public string PVNTag { get; set; }  // VAT rate code shown next to the row
 
+        /// <summary>
+        /// Copies one row; the alternative item text, if chosen, replaces the item name.
+        /// </summary>
         public void ReadFrom(KlonsMDataSet.M_ROWSRow dr_row)
         {
             Code = dr_row.M_ITEMSRow.BARCODE;
@@ -139,6 +158,9 @@ namespace KlonsM.Classes
         }
     }
 
+    /// <summary>
+    /// One VAT total line (caption from the VAT rate texts, amount; Tp as in PVNCalc.TotalPVNData).
+    /// </summary>
     public class InvoiceTotalsRowData
     {
         public string Caption { get; set; }
@@ -146,6 +168,9 @@ namespace KlonsM.Classes
         public string SAmount { get; set; }
         public int Tp { get; set; }
 
+        /// <summary>
+        /// Formats the amount with 2 decimals.
+        /// </summary>
         public void FormatAmountString(NumberFormatInfo nfi)
         {
             nfi.NumberDecimalDigits = 2;
@@ -153,12 +178,16 @@ namespace KlonsM.Classes
         }
     }
 
+    /// <summary>
+    /// Printed header. A = issuer (goods out), B = receiver (goods in), C = carrier. Our own side is filled from the
+    /// company parameters, a partner from its store card.
+    /// </summary>
     public class InvoiceMainData
     {
         public string DocDate { get; set; }
         public string DocSr { get; set; }
         public string DocNr { get; set; }
-        public string DocNrX { get; set; }
+        public string DocNrX { get; set; }  // series and number together
         public string DocTitle { get; set; } = "PREČU PAVADZĪME-RĒĶINS";
 
         public string AName { get; set; }
@@ -184,23 +213,27 @@ namespace KlonsM.Classes
         public string CDriverName { get; set; }
         public string CTLVNR { get; set; }
 
-        public string TransactionDescr { get; set; }
+        public string TransactionDescr { get; set; }  // M_TRANSACTIONTYPE name ("Preču piegāde", ...)
         public string PaymentType { get; set; }
         public string PaymentDue { get; set; }
 
         public decimal DocTotal { get; set; }
-        public string SummaVardiem { get; set; }
+        public string SummaVardiem { get; set; }  // total in words
         public string Signer { get; set; }
         public string SigningDate { get; set; }
 
-        public bool ShowDiscountColumn { get; set; }
-        public bool ShowPVNIdColumn { get; set; }
+        public bool ShowDiscountColumn { get; set; }  // not set anywhere in the code
+        public bool ShowPVNIdColumn { get; set; }  // not set anywhere in the code
         public bool ShowCarrier { get; set; }
         public bool ShowSignatures { get; set; }
 
-        private DocAccData DocAccData = null;
+        private DocAccData DocAccData = null;  // not used
 
         public enum ESetFrom { StoreIn, StoreOut }
+        /// <summary>
+        /// Fills side A (issuer, from IDSTOREOUT) or B (receiver, from IDSTOREIN) from the partner's store card: name,
+        /// registration and VAT numbers, address, first bank account, and the chosen delivery address.
+        /// </summary>
         public void SetAFrom(KlonsMDataSet.M_DOCSRow dr_doc, ESetFrom datasource)
         {
             if (datasource == ESetFrom.StoreOut)
@@ -248,6 +281,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Fills side A or B with our company data (Params), plus the chosen delivery address.
+        /// </summary>
         public void SetFromCompData(KlonsMDataSet.M_DOCSRow dr_doc, ESetFrom datasource)
         {
             if (datasource == ESetFrom.StoreOut)
@@ -282,6 +318,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Document number and date, transaction type, payment type and due date, carrier, driver and vehicle.
+        /// </summary>
         public void SetCFrom(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             DocDate = Utils.DateToLongString(dr_doc.DT);
@@ -319,6 +358,10 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Fills the header: the Partneris side from its card, the other side with our company data. If neither side is a
+        /// Partneris store (internal documents, and invoices to a "Citi" store, ISSUES.md #M-2) both sides show our company.
+        /// </summary>
         public void ReadFrom(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             bool isinnerdoc = !SomeDataDefs.IsStorePartner(dr_doc.XStoreOutType) &&

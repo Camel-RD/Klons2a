@@ -62,14 +62,6 @@
     <Content Include="Reports\Report_AvNor_2.rdlc" />
     <Content Include="Reports\Report_Koresp_1_a.rdlc" />
     <Content Include="Reports\Report_Darz_4.rdlc" />
-    <EmbeddedResource Include="SQL\SQLV003.txt" />
-    <EmbeddedResource Include="SQL\SQLV012.txt" />
-    <EmbeddedResource Include="SQL\SQLV023.txt" />
-    <EmbeddedResource Include="SQL\SQLV024.txt" />
-    <EmbeddedResource Include="SQL\SQLV027.txt" />
-    <EmbeddedResource Include="SQL\SQLV035.txt" />
-    <EmbeddedResource Include="SQL\SQLV042.txt" />
-    <EmbeddedResource Include="SQL\SQLV044.txt" />
     <Content Include="TODO-M.txt" />
     <Content Include="Reports\Report_PVNZ_1.rdlc" />
     <Content Include="Reports\Report_Apgr_BilFormula.rdlc" />
@@ -199,12 +191,26 @@
     <None Remove="SQL\SQLV046.txt" />
     <None Remove="SQL\SQLV050.txt" />
     <None Remove="SQL\SQLV051.txt" />
+    <None Remove="SQL\SQLV052.txt" />
+    <None Remove="SQL\SQLV053.txt" />
+    <None Remove="SQL\SQLV054.txt" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="SQL\SQLV003.txt" />
+    <EmbeddedResource Include="SQL\SQLV012.txt" />
+    <EmbeddedResource Include="SQL\SQLV023.txt" />
+    <EmbeddedResource Include="SQL\SQLV024.txt" />
+    <EmbeddedResource Include="SQL\SQLV027.txt" />
+    <EmbeddedResource Include="SQL\SQLV035.txt" />
+    <EmbeddedResource Include="SQL\SQLV042.txt" />
+    <EmbeddedResource Include="SQL\SQLV044.txt" />
     <EmbeddedResource Include="SQL\SQLV045.txt" />
     <EmbeddedResource Include="SQL\SQLV046.txt" />
     <EmbeddedResource Include="SQL\SQLV050.txt" />
     <EmbeddedResource Include="SQL\SQLV051.txt" />
+    <EmbeddedResource Include="SQL\SQLV052.txt" />
+    <EmbeddedResource Include="SQL\SQLV053.txt" />
+    <EmbeddedResource Include="SQL\SQLV054.txt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="SourceGrid">

@@ -20,6 +20,10 @@ using System.Collections.Generic;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Engine of Form_DatasetImport: recognises which module a legacy database contains by its table names, checks
+    /// that the target tables are empty, copies all rows table by table, then resets the ID generators.
+    /// </summary>
     public class DatasetImporter
     {
         // "PROFESSIONS", "TERITORIAL_CODES"

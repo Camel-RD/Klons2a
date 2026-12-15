@@ -12,6 +12,7 @@ using KlonsF.FormsReportParams;
 
 namespace KlonsF.FormsF_rep
 {
+    /// <summary>Grid view of correspondence totals, opened from FormRep_Koresp.</summary>
     public partial class FormRep_KorespTotal : MyFormBaseF
     {
         public FormRep_KorespTotal()

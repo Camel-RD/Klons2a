@@ -10,10 +10,15 @@ using KlonsLIB.Data;
 
 namespace KlonsM.Classes
 {
+    /// <summary>
+    /// Warehouse data loading: code lists in full on first use (CheckLoad), documents and rows by filter, and targeted
+    /// reloads after server-side processing (LoadLatestAmountsByDoc, LoadLatestItemsData).
+    /// </summary>
     public static class DataMLoader
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>Empties all warehouse tables. Not called anywhere (the finance, asset and salary loaders have their own).</summary>
         public static void ClearAll()
         {
             var ds = MyData.DataSetKlonsM;
@@ -54,12 +59,20 @@ namespace KlonsM.Classes
                 ds.M_PRICE_LISTS_R
             };
 
-            foreach (var t in tables)
-                t.Clear();
-
-            ds.EnforceConstraints = true;
+            try
+            {
+                foreach (var t in tables)
+                    t.Clear();
+            }
+            finally
+            {
+                ds.EnforceConstraints = true;
+            }
         }
         
+        /// <summary>
+        /// Loads all code lists, stores, items and price/discount lists (not documents); errors are shown, result false.
+        /// </summary>
         public static bool FillAll()
         {
             return DoLoadCheckErrors(() =>
@@ -106,14 +119,23 @@ namespace KlonsM.Classes
                 ds.M_PRICE_LISTS_R
             };
 
-            foreach (var t in tables)
-                MyData.FillTable(t);
-
-            ds.EnforceConstraints = true;
+            try
+            {
+                foreach (var t in tables)
+                    MyData.FillTable(t);
+            }
+            finally
+            {
+                ds.EnforceConstraints = true;
+            }
 
             return true;
         }
 
+        /// <summary>
+        /// Reloads all documents, rows, items and per-store stock. Not called anywhere: posting reloads per document
+        /// (DataTasks.ProcessDocXXX).
+        /// </summary>
         public static bool RefillAfterLinking()
         {
             return DoLoadCheckErrors(() =>
@@ -135,14 +157,22 @@ namespace KlonsM.Classes
                 ds.M_ITEMS_PER_STORE
             };
 
-            foreach (var t in tables)
-                MyData.FillTable2(t, false);
-
-            ds.EnforceConstraints = true;
+            try
+            {
+                foreach (var t in tables)
+                    MyData.FillTable2(t, false);
+            }
+            finally
+            {
+                ds.EnforceConstraints = true;
+            }
 
             return true;
         }
 
+        /// <summary>
+        /// Runs a load, shows a failure with the constraint details (the loads switch EnforceConstraints back on in finally).
+        /// </summary>
         private static bool DoLoadCheckErrors(Action act)
         {
             try
@@ -163,6 +193,10 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// First use of the module (menu entries in Form_Main): recalculates the "used up" flags first when CHECKISGONE is
+        /// set, then loads everything. False when already loaded.
+        /// </summary>
         public static bool CheckLoad()
         {
             if (MyData.DataSetKlonsM.M_STORETYPE.Count > 0) return false;
@@ -183,6 +217,9 @@ namespace KlonsM.Classes
             });
         }
 
+        /// <summary>
+        /// Replaces the loaded documents with those matching the filter (SP_M_FILTERDOCS_01); rows are cleared.
+        /// </summary>
         public static void LoadDocsByFilterA(DateTime? dt1, DateTime? dt2, int? tp,
             int? state, int? idstoreout, int? idstorein, int? idstoreoutorin)
         {
@@ -203,6 +240,9 @@ namespace KlonsM.Classes
             });
         }
 
+        /// <summary>
+        /// Adds or refreshes one document and its rows (merge by key).
+        /// </summary>
         public static void LoadDocAndRowsByFilterA(int iddoc, bool clearrowsbefore)
         {
             var table_docs = MyData.DataSetKlonsM.M_DOCS;
@@ -273,6 +313,10 @@ namespace KlonsM.Classes
             });
         }
 
+        /// <summary>
+        /// After posting: refreshes the items and per-store stock touched by the document (merge by key; unsaved edits
+        /// to those rows are overwritten).
+        /// </summary>
         public static void LoadLatestAmountsByDocA(int iddoc)
         {
             var table_items = MyData.DataSetKlonsM.M_ITEMS;
@@ -293,6 +337,9 @@ namespace KlonsM.Classes
             });
         }
 
+        /// <summary>
+        /// Refreshes all items and per-store stock (merge by key; rows deleted in the database stay loaded).
+        /// </summary>
         public static void LoadLatestItemsDataA()
         {
             var table_items = MyData.DataSetKlonsM.M_ITEMS;

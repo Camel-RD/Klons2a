@@ -13,6 +13,12 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Linked-document picker opened from Form_Docs (Alt+A) when booking a payment: lists the partner's
+    /// documents (optionally only those with the given number) from the last N years (PARAMS LinkDocsYR,
+    /// counted back from today) via SP_F_LINKEDDOCS_1/2 into report tables, so the journal data is not touched.
+    /// The selected documents' totals, VAT, text and number are returned to the caller.
+    /// </summary>
     public partial class Form_LinkedDocs : MyFormBaseF
     {
         public Form_LinkedDocs()
@@ -131,6 +137,12 @@ namespace KlonsF.Forms
                 DialogResult = DialogResult.Cancel;
         }
 
+        /// <summary>
+        /// Sums the selected documents. With exactly one selected document whose first posting is a sales invoice
+        /// (D 231x / K 6xxx) or a purchase invoice (D 7xxx / K 531x), its income/expense account is returned in AC1:
+        /// Form_Docs puts it as the cash-flow account of the payment, so the payment is classified correctly in the
+        /// cash-flow and income/expense reports.
+        /// </summary>
         private void CheckSums()
         {
             Summ = 0.00M;

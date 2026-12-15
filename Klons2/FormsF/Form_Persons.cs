@@ -17,6 +17,10 @@ using KlonsM.FormsM;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Business partners (F_PERSONS): short code CLID used in documents, name, registration and VAT numbers,
+    /// legal form, address, bank. Inactive partners (ACT = 0) can be hidden. Editor and picker.
+    /// </summary>
     public partial class Form_Persons : MyFormBaseF
     {
         public Form_Persons()
@@ -66,6 +70,25 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// Text for a DataView LIKE pattern: apostrophes doubled, the wildcard and bracket characters * % [ ] taken
+        /// literally (wrapped in brackets), so a name like O'Brien can be searched.
+        /// </summary>
+        private static string EscapeLike(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length + 8);
+            foreach (var c in s)
+            {
+                if (c == '\'') sb.Append("''");
+                else if (c == '*' || c == '%' || c == '[' || c == ']') sb.Append('[').Append(c).Append(']');
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Client-side filter on name / registration number (substring) and the active flag.
+        /// </summary>
         private void CheckFilter()
         {
             string fs = "", s1 = "", s2 = "", s = tbSearch.Text;
@@ -79,7 +102,7 @@ namespace KlonsF.Forms
                 if (k == 1)
                     s1 = "ACT = 1";
                 if (s != "")
-                    s2 = string.Format("(Name LIKE '*{0}*' OR RegNr LIKE '*{0}*')", s);
+                    s2 = string.Format("(Name LIKE '*{0}*' OR RegNr LIKE '*{0}*')", EscapeLike(s));
                 if (s1 != "" && s2 != "")
                     fs = s1 + " AND " + s2;
                 else

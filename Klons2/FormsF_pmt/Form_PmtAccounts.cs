@@ -11,6 +11,7 @@ using System.Windows.Forms;
 
 namespace KlonsF.FormsF_pmt
 {
+    /// <summary>The company's own bank accounts (F_PMT_ACCOUNTS: name, bank BIC, IBAN) used as payer accounts of payment orders.</summary>
     public partial class Form_PmtAccounts : MyFormBaseF
     {
         public Form_PmtAccounts()
@@ -54,9 +55,13 @@ namespace KlonsF.FormsF_pmt
             bnavAccounts.SetSaveButton(tsbSave, red);
         }
 
+        /// <summary>
+        /// Save marker of the accounts list; edits are saved at once anyway (dgvRows_MyCheckForChanges), so it shows
+        /// only when a save failed.
+        /// </summary>
         private void CheckSave()
         {
-            SetSaveButton(bsBanks.HasChanges());
+            SetSaveButton(bsAccaounts.HasChanges());
         }
 
         private void bnavAccounts_ItemDeleting(object sender, CancelEventArgs e)
@@ -96,6 +101,9 @@ namespace KlonsF.FormsF_pmt
             CheckSave();
         }
 
+        /// <summary>
+        /// Every edit is saved at once.
+        /// </summary>
         private void dgvRows_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;

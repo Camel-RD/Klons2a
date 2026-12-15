@@ -25,6 +25,36 @@ using KlonsM.FormsM;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Document journal (Reģistri → Dokumenti): the main data-entry window of the finance module.
+    /// <para>
+    /// Upper grid = documents (OPSd / F_OPSD), lower grid = postings of the current document (OPS / F_OPS),
+    /// bound through the OPSd→OPS DataRelation child view. Only a filtered subset of the journal is in memory:
+    /// it is loaded with the posting-filter values stored in PARAMS (O* keys), which Form_OpsFilter also uses
+    /// (its "Atlasīt dokumentus" refills the same shared OPSd/OPS tables while this form's rules are suspended).
+    /// </para>
+    /// <para>
+    /// Design choice: business rules are implemented in DataTable events (ColumnChanged/RowChanged), not in grid
+    /// or control events. Grid events are not a reliable basis for data rules: their order and timing depend on
+    /// how the user leaves a cell or row (e.g. CellEndEdit arrives after the BindingSource position has already
+    /// moved to the next row), they fire while the edited value is not yet committed to the row, and they do not
+    /// fire at all for changes made by code (copy, paste, linked-document fill, pickers). DataTable events fire
+    /// when a value is actually written to the row, whatever its source, so the rules cannot be bypassed. Handlers guard
+    /// against re-entrancy (OPSd_Enable_SetDocSums) and can be suspended for bulk loads (detail_update_enabled).
+    /// <list type="bullet">
+    /// <item><see cref="OPS_ColumnChenged"/> – automatic posting correction (cash-flow account, IIN code, VAT
+    /// code) according to the user's rules in Form_OpsRules (PARAMS UPR*), currency conversion and product
+    /// quantity × price. Rows added in bulk with LoadDataRow (document copy) raise no ColumnChanged, so copied
+    /// postings keep their dimensions as they were.</item>
+    /// <item><see cref="OPSd_ColumnChenged"/> – typing a document total (Summ) or VAT splits it over the
+    /// postings (net / VAT, 50% non-deductible VAT, two equal halves); document totals are otherwise always
+    /// recomputed from the postings (<see cref="GetDocSums2"/>).</item>
+    /// <item><see cref="dgvOps_RowValidating"/> – hard errors and soft warnings for a finished posting.</item>
+    /// </list>
+    /// </para>
+    /// Saving (<see cref="SaveData"/>) assigns real IDs and yearly posting numbers, then writes documents and
+    /// postings through the stored-procedure based adapters (optimistic concurrency + audit log).
+    /// </summary>
     public partial class Form_Docs : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public Form_Docs()
@@ -37,8 +67,14 @@ namespace KlonsF.Forms
             dgvOps.DisableAllColumnSorting();
         }
 
+        // Soft warnings collected in dgvOps_RowValidating; shown after the row is committed (RowValidated)
+        // so that a warning does not block leaving the row – only real errors cancel validation.
         private string warnAfterValidation = null;
 
+        /// <summary>
+        /// Column widths come from the local Settings.xml: the versioned string format (…2 keys) wins over the old int
+        /// arrays, which SaveColumnWidthsToSettings then clears (Form_Docs0 also reads ColumnWidths_Docs, see there).
+        /// </summary>
         private void LoadColumnWidthsFromSettings()
         {
             int[] cw = MyData.Settings.ColumnWidths_Docs;
@@ -59,6 +95,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>Stores column widths and the postings-pane height (unscaled) in the local settings.</summary>
         private void SaveColumnWidthsToSettings()
         {
             MyData.Settings.ColumnWidths_Docs = new int[0];
@@ -71,6 +108,9 @@ namespace KlonsF.Forms
             MyData.Settings.OpsTableHeight = oh;
         }
 
+        // Remembers which database the journal was last filled for. The journal is auto-filled on form open only
+        // when the in-memory journal is empty AND the database changed since the last fill; otherwise the form
+        // shows whatever the user selected last (e.g. via Form_OpsFilter). Static: survives closing the form.
         private static string LastConnectionString = null;
 
         private klonsDataSet MyDataSet
@@ -78,6 +118,7 @@ namespace KlonsF.Forms
             get { return MyData.DataSetKlonsF; }
         }
 
+        // Opens maximised; the save button turns red when unsaved changes are already in the shared tables.
         private void FormDocs_Load(object sender, EventArgs e)
         {
             WindowState = FormWindowState.Maximized;
@@ -89,6 +130,7 @@ namespace KlonsF.Forms
             CheckSplitDistance();
         }
 
+        /// <summary>Restores the height of the postings pane saved by SaveColumnWidthsToSettings.</summary>
         private void CheckSplitDistance()
         {
             int oh = MyData.Settings.OpsTableHeight;
@@ -100,6 +142,8 @@ namespace KlonsF.Forms
             }
         }
 
+        // The DataTables are shared application-wide (KlonsData), so the event handlers attached in
+        // FormInitOnLoad must be detached here, or a closed form would keep reacting to journal edits.
         private void FormDocs_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsF.OPS.ColumnChanged -= OPS_ColumnChenged;
@@ -110,6 +154,10 @@ namespace KlonsF.Forms
             MyData.DataSetKlonsF.OPSd.OPSdRowChanged -= OPSd_RowChanged;
         }
 
+        /// <summary>
+        /// Fills the journal on the first open for this database (see LastConnectionString), binds the postings grid
+        /// to the current document, shows only the dimensions in use and attaches the DataTable rule handlers.
+        /// </summary>
         private void FormInitOnLoad()
         {
             try
@@ -144,6 +192,7 @@ namespace KlonsF.Forms
             MyData.DataSetKlonsF.OPSd.OPSdRowChanged += OPSd_RowChanged;
         }
 
+        /// <summary>Filter value for the SQL procedures: empty → null (no condition), '*' wildcard → SQL '%'.</summary>
         private string ZN(string value)
         {
             string s = string.IsNullOrEmpty(value) ? null : value;
@@ -152,6 +201,12 @@ namespace KlonsF.Forms
             return s;
         }
 
+        /// <summary>
+        /// Reloads the in-memory journal with the filter last used in Form_OpsFilter (PARAMS O* keys): period,
+        /// partner, any of the ten posting dimensions and a document group. Documents and their postings are
+        /// filled separately by twin procedures (SP_F_OPSD_FILTER_* / SP_F_OPS_FILTER_*) that apply the same
+        /// conditions, so every loaded posting has its document loaded too.
+        /// </summary>
         private void FillDocsByParams()
         {
             DateTime? dt1, dt2;
@@ -182,6 +237,8 @@ namespace KlonsF.Forms
             OPSTableAdapter adops = MyData.GetKlonsFAdapter("OPS") as OPSTableAdapter;
 
 
+            // The OR mode means "debit conditions OR credit conditions". If one side has no conditions at all, an OR
+            // would match every posting (the empty side is always true), so AND is used instead.
             bool b1 = (sac11 == null && sac12 == null && sac13 == null && sac14 == null && sac15 == null)
                       || (sac21 == null && sac22 == null && sac23 == null && sac24 == null && sac25 == null);
 
@@ -208,7 +265,7 @@ namespace KlonsF.Forms
             }
             catch (Exception ex)
             {
-                Form_Error.ShowException(MyMainForm, ex, dgvDocs);
+                Form_Error.ShowException(MyMainForm, ex, dgvDocs);  // documents failed: the postings are still filled below
             }
             try
             {
@@ -234,6 +291,11 @@ namespace KlonsF.Forms
         }
 
 
+        /// <summary>
+        /// Commits grid edits, validates, replaces temporary negative IDs and assigns posting numbers
+        /// (DataTasksF.SetNewIDs), then saves documents and postings in one adapter-manager update. Bound to
+        /// Ctrl+S and called before every action that needs saved data (printing, linked documents, filter).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvDocs.EndEditX()) return false;
@@ -255,6 +317,10 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// Shows only the posting dimensions the company uses ("Kā strādāsim?": PARAMS CHCOL = four 0/1 flags for
+        /// cash flow, IIN, product, VAT) and the currency columns if foreign currencies are enabled.
+        /// </summary>
         private void CheckColumns()
         {
             string CHCOL = MyData.Params.CHCOL;
@@ -275,6 +341,11 @@ namespace KlonsF.Forms
             dgcOpsSumm.Visible = b1;
         }
 
+        /// <summary>
+        /// Maps an OPS column to a short code used by the correction rules: 11–15 debit dimensions, 21–25 credit
+        /// dimensions (same numbering as the AC columns), 3 quantity, 4 currency amount, 5 currency, 6 EUR amount,
+        /// 99 change timestamp (ignored), -1 anything else.
+        /// </summary>
         private int Get_OPS_Col_Nr(DataColumn col)
         {
             if (col == MyData.DataSetKlonsF.OPS.AC11Column) return 11;
@@ -299,6 +370,10 @@ namespace KlonsF.Forms
         }
 
 
+        /// <summary>
+        /// After a posting is added or changed: recompute the document totals, and stamp the document as changed
+        /// so the header row is saved too (its ZDT drives the one-hour audit-log grace period on the server).
+        /// </summary>
         private void OPS_RowChanged(object sender, klonsDataSet.OPSRowChangeEvent e)
         {
             //Debug.Print("OPS_RowChanged {0} {1}", e.Action, e.Row.RowState);
@@ -325,11 +400,17 @@ namespace KlonsF.Forms
 
         }
         private klonsDataSet.OPSdRow last_Ops_RowDeleting_parent = null;
+        // A newly added (never saved) posting has no Original version after deletion, so its parent document
+        // cannot be found from DocId in OPS_RowDeleted; remember it here, before the row is gone.
         private void Ops_RowDeleting(object sender, klonsDataSet.OPSRowChangeEvent e)
         {
             last_Ops_RowDeleting_parent = e.Row.OPSdRow;
         }
 
+        /// <summary>
+        /// After a posting is deleted: recompute the totals of its document and stamp the document as changed, so
+        /// that the header (with its new totals) is saved too.
+        /// </summary>
         private void OPS_RowDeleted(object sender, klonsDataSet.OPSRowChangeEvent e)
         {
             //Debug.Print("OPS_RowDeleted");
@@ -352,6 +433,26 @@ namespace KlonsF.Forms
             dr.ZU = MyData.CurrentUserName;
         }
 
+        /// <summary>
+        /// Automatic posting correction ("Grāmatojumu korekcijas"), run on every change of a posting column.
+        /// <para>
+        /// Currency or currency amount changed → recompute the EUR amount. Product or quantity changed → amount =
+        /// quantity × product price and "unit~name" description. Otherwise, once both balance accounts are set,
+        /// the enabled UPR* rules fill the dependent dimensions of each side:
+        /// </para>
+        /// <list type="number">
+        /// <item>Cash flow (UPRNP): only postings that move money (either balance account marked KA/BA/CN in the
+        /// chart) get cash-flow accounts; all others have them cleared.</item>
+        /// <item>IIN code (UPRIIN): money side → its KA/BA/CN code; other side → the account's own code from the
+        /// chart, or a default derived from the account class (6 income, 7 expense).</item>
+        /// <item>VAT code (UPRPVN): defaults for income accounts, expense accounts, the VAT account 5731 and for
+        /// payments whose cash-flow account is 5731.</item>
+        /// </list>
+        /// Editing the IIN code (cnr 13/23) does not let the rule replace it, except on a money side; editing the
+        /// VAT code (cnr 15/25) runs no rule at all, so a typed code stays – until the next change of a balance or
+        /// cash-flow account on either side, which re-derives both VAT codes and replaces typed ones (with null
+        /// where no default applies). Intended (owner): a code chosen for the old account may not fit the new one.
+        /// </summary>
         private void OPS_ColumnChenged(object sender, DataColumnChangeEventArgs e)
         {
             if (!detail_update_enabled) return;
@@ -361,7 +462,9 @@ namespace KlonsF.Forms
 
             int cnr = Get_OPS_Col_Nr(e.Column);
 
-            if (cnr == 99) return;
+            if (cnr == 99) return;  // our own ZDt stamp below
+
+            // Every user edit stamps the row; ZDT is compared with the server time by the audit procedures.
 
             dr.ZDt = DateTime.Now;
 
@@ -377,6 +480,7 @@ namespace KlonsF.Forms
                 return;
             }
 
+            // The rules below depend on both balance accounts; wait until the posting has both.
             if (dr["AC11"] == DBNull.Value || dr["AC21"] == DBNull.Value) return;
 
             string sdeb = null, skred = null, sdnew, sknew;
@@ -385,6 +489,8 @@ namespace KlonsF.Forms
 
             if (MyData.Params.UPRNP || MyData.Params.UPRIIN)
             {
+                // Attribute 1 of the balance account in the chart: KA/BA/CN marks a money account (cash, bank, other
+                // money). A posting "moves money" if either side is a money account.
                 sdeb = AcPlanPz3(dr.AC11);
                 skred = AcPlanPz3(dr.AC21);
                 bdeb = IsKaBaCn(sdeb);
@@ -401,6 +507,12 @@ namespace KlonsF.Forms
                         c1 = dr.AC11[0];
                         c2 = dr.AC21[0];
 
+                        // Rule 1 – cash-flow account. On a money posting the cash-flow account of each side normally equals
+                        // its balance account. Exception: settlement accounts (2xxx debtors, 5xxx creditors, except VAT
+                        // 5731) may carry a different cash-flow account – that is how a supplier payment D 5310 / K 2620 is
+                        // reported as an expense (cash flow 7xxx). Such a manual choice is kept unless the side itself is the
+                        // money account or the user just changed its balance account (cnr 11/21).
+                        // Note: a user who types a different cash-flow account on a non-settlement side (cnr 12) is overruled at once.
                         if (dr.AC12 == null ||
                             (dr.AC11 != dr.AC12 &&
                              (
@@ -429,6 +541,7 @@ namespace KlonsF.Forms
                     }
                     else
                     {
+                        // No money moved (accruals, depreciation, invoices on credit): cash-flow dimension must stay empty.
                         if (!dr.IsAC12Null())
                             dr.AC12 = null;
                         if (!dr.IsAC22Null())
@@ -443,6 +556,14 @@ namespace KlonsF.Forms
                 {
                     if (bdeb || bkred)
                     {
+                        // Rule 2 – IIN journal code (income/expense journal of natural-person taxpayers). Decided per side
+                        // from the balance account (c1) and the cash-flow account (c2, '!' = none):
+                        //   money account          → its own code from the chart (KA/BA/CN)
+                        //   account with own code  → that code
+                        //   class 6 (income), or cash flow 8 on credit → default income code (UPRIINIENV) or NIE
+                        //   class 7 (expense), or cash flow 8 on debit → default expense code (UPRIINIZDV) or NIZ
+                        // (c1/c2 '6' and '7' test the balance account and the cash-flow account of that side.)
+                        //   anything else          → CIZ (debit) / CIE (credit): "not reported" (e.g. VAT, transfers)
                         bool bien = MyData.Params.UPRIINIEN;
                         string sien = MyData.Params.UPRIINIENV;
 
@@ -527,6 +648,8 @@ namespace KlonsF.Forms
                         }
 
 
+                        // Apply: a money side is always forced to its KA/BA/CN code; other sides are only filled when empty or
+                        // when the change came from an account column, never right after the user edited the IIN code itself.
                         if (sdnew != dr.AC13)
                         {
                             if (bdeb || dr.AC13 == null ||
@@ -573,6 +696,12 @@ namespace KlonsF.Forms
                     bool bpvn5 = MyData.Params.UPRPVN5;
                     string spvn5 = MyData.Params.UPRPVN5V;
 
+                    // Rule 3 – VAT code defaults. Later rules win when several apply to one side:
+                    //   income account (6*)            → income VAT code, e.g. 104
+                    //   expense account (7*)           → expense/net code, e.g. 401
+                    //   debit 5731 (input VAT)         → e.g. 305;  credit 5731 (output VAT) → e.g. 204
+                    //   cash flow 5731 on a non-VAT balance account (payment split into net + VAT part) → aux 5xx code,
+                    //   which fills the document's VAT total without entering the VAT return.
                     c1 = dr.AC11[0];
                     c2 = dr.AC21[0];
 
@@ -607,6 +736,8 @@ namespace KlonsF.Forms
                         if (dr.AC21 != "5731" && dr.AC22 == "5731") sknew = spvn5;
                     }
 
+                    // cnr is 11/12/21/22 here, so the condition below is always true: both VAT codes are replaced, also by null
+                    // when no default applies (see ISSUES.md #F-25).
                     if (sdnew != dr.AC15)
                     {
                         if (dr.AC15 == null || (cnr != 15 && cnr != 25))
@@ -622,6 +753,12 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// Product postings: when a product (4th dimension, debit or credit) and a quantity are set and the product
+        /// has a price, amount = round(quantity × price, 2); the text gets the product's "unit~" prefix (an empty text
+        /// (null) becomes "unit~product name", an empty string just "unit~"), cut to 50 chars.
+        /// Returns true if something was changed.
+        /// </summary>
         private bool CheckProduct(klonsDataSet.OPSRow dr)
         {
             if (dr == null) return false;
@@ -634,7 +771,7 @@ namespace KlonsF.Forms
                 ac14 = dr.AC14;
                 ac24 = dr.AC24;
                 descr = dr.Descr;
-                qv = (decimal)dr.QV;
+                qv = (decimal)dr.QV;  // QV is float (single precision) in the DataSet; a DBNull quantity throws and lands in the catch
                 summ = dr.SummC;
             }
             catch (Exception)
@@ -643,7 +780,7 @@ namespace KlonsF.Forms
                 return false;
             }
 
-            if (string.IsNullOrEmpty(ac14)) ac14 = ac24;
+            if (string.IsNullOrEmpty(ac14)) ac14 = ac24;  // the debit product wins when both sides have one
             if (string.IsNullOrEmpty(ac14)) return false;
             if (qv == 0.00M) return false;
 
@@ -652,7 +789,7 @@ namespace KlonsF.Forms
 
             if (!dr4.IsPRICENull() && dr4.PRICE != 0.00M)
             {
-                summ = Math.Round(qv * dr4.PRICE, 2);
+                summ = KlonsData.RoundA(qv * dr4.PRICE, 2);  // the result is in the posting currency (SummC)
                 if (dr.SummC != summ)
                 {
                     dr.SummC = summ;
@@ -660,7 +797,7 @@ namespace KlonsF.Forms
                 }
             }
 
-            if (descr == null)
+            if (descr == null)  // an existing text is kept; only its "unit~" prefix is replaced
             {
                 descr = dr4.Name;
             }
@@ -677,7 +814,27 @@ namespace KlonsF.Forms
         }
 
 
+        // Re-entrancy guard: splitting a total changes postings, which recompute the document total, which
+        // would split again. While false, total changes only update the header and do not split.
         private bool OPSd_Enable_SetDocSums = true;
+        /// <summary>
+        /// Document header changed.
+        /// <list type="bullet">
+        /// <item>Date → postings in foreign currency are re-converted with the rate for the new date.</item>
+        /// <item>Total (Summ) typed → distributed over the postings by whichever split pattern matches
+        /// (<see cref="SetDocSums1"/> net+VAT, <see cref="SetDocSums3"/> 50% non-deductible VAT,
+        /// <see cref="SetDocSums4"/> two halves), then the header totals are recomputed from the postings.</item>
+        /// <item>VAT typed → the VAT posting takes that amount and the net posting the remainder
+        /// (<see cref="SetDocSums2"/>), for receipts where VAT differs by a cent from the computed one.</item>
+        /// </list>
+        /// The split methods write through SetPostingEur; the EUR amount follows via OPS_ColumnChenged.
+        /// If no pattern matches (more than three postings, two postings without exactly one VAT-amount code …) the
+        /// typed total is not kept: the header is recomputed from the postings at once.
+        /// The header total is in EUR: the parts are EUR amounts, converted back to the currency of a foreign-currency
+        /// posting by SetPostingEur.
+        /// Any change other than the date first fills an empty date (<see cref="OPSd_CheckDate"/>); a change of the
+        /// id (temporary ID replaced on save) re-binds the postings grid to the document's new child view.
+        /// </summary>
         private void OPSd_ColumnChenged(object sender, DataColumnChangeEventArgs e)
         {
             if (!detail_update_enabled) return;
@@ -719,6 +876,7 @@ namespace KlonsF.Forms
 
             if (e.Column == MyData.DataSetKlonsF.OPSd.SummColumn)
             {
+                // Reading the typed property throws while the value is DBNull (cell being cleared); nothing to split.
                 try { var sm = dr.Summ; }
                 catch (Exception) { return; }
                 if (OPSd_Enable_SetDocSums)
@@ -749,6 +907,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>A committed change of a document header: re-sync its totals with the postings (no split).</summary>
         private void OPSd_RowChanged(object sender, klonsDataSet.OPSdRowChangeEvent e)
         {
             //Debug.Print("OPSd_RowChanged {0}", e.Action);
@@ -761,6 +920,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>Recomputes the header totals from the postings without triggering a split.</summary>
         private void OPSd_CheckDocSums(klonsDataSet.OPSdRow docrow)
         {
             if (docrow == null) return;
@@ -773,6 +933,7 @@ namespace KlonsF.Forms
             OPSd_Enable_SetDocSums = b;
         }
 
+        /// <summary>A document must have a date; if it is still empty use the last date entered in this session.</summary>
         private void OPSd_CheckDate(klonsDataSet.OPSdRow docrow)
         {
             object o = docrow["Dete"];
@@ -784,6 +945,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>Document date changed: re-convert every posting of the document with the rate for the new date.</summary>
         private void CheckCurrencyB(klonsDataSet.OPSdRow dr)
         {
             if (dr == null) return;
@@ -795,6 +957,13 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// Sets the EUR amount of a posting from its currency amount: Summ = round(SummC × rate, 2), where the rate
+        /// is stored as EUR per one unit of currency (note: the inverse of ECB quotes "1 EUR = x USD").
+        /// Empty currency means EUR. If no rate exists for the document date the user is asked for one; if the
+        /// user cancels (or there is no date yet), the posting keeps its currency and its EUR amount is left as it is,
+        /// to be recomputed at the next change of the amount, currency or date.
+        /// </summary>
         private bool CheckCurrencyA(klonsDataSet.OPSRow dr)
         {
             if (dr == null) return false;
@@ -811,7 +980,7 @@ namespace KlonsF.Forms
 
             if (dr.OPSdRow == null || dr.OPSdRow["Dete"] == DBNull.Value)
             {
-                rate = -1.0M;
+                rate = -1.0M;  // no document date yet: cannot pick a rate
             }
             else
             {
@@ -819,19 +988,45 @@ namespace KlonsF.Forms
             }
 
             if (rate == -1.0M)
-            {
-                dr.Cur = "EUR";
-                dr.Summ = dr.SummC;
-                dr.ZDt = DateTime.Now;
-                return true;
-            }
+                return false;
 
-            dr.Summ = Math.Round(dr.SummC * rate, 2);
+            dr.Summ = KlonsData.RoundA(dr.SummC * rate, 2);
             dr.ZDt = DateTime.Now;
             return true;
         }
 
 
+        /// <summary>
+        /// Writes an EUR amount from a split into a posting. A EUR posting takes it as its amount; a foreign-currency
+        /// posting gets SummC = round(eur / rate, 2) with the rate (EUR per unit) of the document date, and its Summ follows
+        /// (CheckCurrencyA), so it can differ from eur by a cent. Without a rate (no date, prompt cancelled) the posting
+        /// is left unchanged.
+        /// </summary>
+        private void SetPostingEur(klonsDataSet.OPSRow dr, decimal eur)
+        {
+            string cur = dr["Cur"].AsString();
+            if (string.IsNullOrEmpty(cur) || string.Compare(cur, "EUR", true) == 0)
+            {
+                dr.SummC = eur;
+                return;
+            }
+            if (dr.OPSdRow == null || dr.OPSdRow["Dete"] == DBNull.Value) return;
+            decimal rate = GetCurrencyRate(cur, dr.OPSdRow.Dete);
+            if (rate <= 0M) return;
+            dr.SummC = KlonsData.RoundA(eur / rate, 2);
+        }
+
+        /// <summary>
+        /// Split pattern 1 – a document with one or two postings, exactly one of which carries a VAT-amount code.
+        /// <list type="bullet">
+        /// <item>One posting: it simply takes the total.</item>
+        /// <item>Ordinary VAT (types 1/3, e.g. 305, 204, 505): the typed total includes VAT →
+        /// net = round(total / (1 + rate), 2), VAT = total − net (121.00 at 21% → 100.00 + 21.00).</item>
+        /// <item>Self-assessed VAT (type 2: reverse charge, EU acquisitions): the supplier invoice has no VAT, so
+        /// the typed total is the net amount and VAT is added on top: VAT = round(total × rate, 2).</item>
+        /// </list>
+        /// Rate from GetPVNRateAX. Rounding half away from zero (KlonsData.RoundA).
+        /// </summary>
         private void SetDocSums1(klonsDataSet.OPSdRow docrow
             , decimal sum, DateTime date)
         {
@@ -841,10 +1036,11 @@ namespace KlonsF.Forms
             var opsrows = docrow.GetOPSRows();
             if (opsrows == null || opsrows.Length == 0 || opsrows.Length > 2) return;
 
+            // A single posting simply takes the typed total (any VAT code is ignored).
             if (opsrows.Length == 1)
             {
                 dr = opsrows[0];
-                dr.SummC = sum;
+                SetPostingEur(dr, sum);
                 return;
             }
 
@@ -857,7 +1053,7 @@ namespace KlonsF.Forms
 
                 if (IsPVNx(dr.AC15, dr.AC25))
                 {
-                    if (k1 > -1) return;
+                    if (k1 > -1) return;  // two VAT-amount postings: ambiguous, no split
                     k1 = i;
                 }
             }
@@ -871,26 +1067,30 @@ namespace KlonsF.Forms
             dr = opsrows[k1];
 
             decimal t = GetPVNRateAX(dr.AC15, dr.AC25, date);
-            if (t == 0) return;
+            if (t == 0) return;  // no usable rate for the code (pz5 0, rate 0): leave the postings
 
             if (IsGoodPVNx(dr.AC15, dr.AC25))
             {
-                dsum = Math.Round(sum / (1.0M + t / 100.0M), 2);
+                dsum = KlonsData.RoundA(sum / (1.0M + t / 100.0M), 2);
                 dpvn = sum - dsum;
             }
             else
             {
-                dpvn = Math.Round(sum * (t / 100.0M), 2);
+                dpvn = KlonsData.RoundA(sum * (t / 100.0M), 2);
                 dsum = sum;
             }
 
-            dr.SummC = dpvn;
+            SetPostingEur(dr, dpvn);
 
             dr = opsrows[k2];
 
-            dr.SummC = dsum;
+            SetPostingEur(dr, dsum);
         }
 
+        /// <summary>
+        /// User typed the VAT amount: the VAT posting gets it, the other posting gets total − VAT for ordinary VAT
+        /// (total includes VAT) or the whole total for self-assessed VAT (total is the net amount).
+        /// </summary>
         private void SetDocSums2(klonsDataSet.OPSdRow docrow
             , decimal sum, decimal pvn)
         {
@@ -905,7 +1105,7 @@ namespace KlonsF.Forms
             if (opsrows.Length == 1)
             {
                 dr = opsrows[0];
-                dr.SummC = sum;
+                SetPostingEur(dr, sum);
                 return;
             }
 
@@ -928,16 +1128,22 @@ namespace KlonsF.Forms
 
             dr = opsrows[k1];
 
-            dr.SummC = pvn;
+            SetPostingEur(dr, pvn);
 
-            if (IsGoodPVNx(dr.AC15, dr.AC25))
+            if (IsGoodPVNx(dr.AC15, dr.AC25))  // ordinary VAT: total includes VAT
                 sum -= pvn;
 
             dr = opsrows[k2];
 
-            dr.SummC = sum;
+            SetPostingEur(dr, sum);
         }
 
+        /// <summary>
+        /// Split pattern 2 – "50% of VAT not deductible" (e.g. passenger-car costs): exactly three postings,
+        /// one with a VAT-amount code, one marked with VAT code 0 (the non-deductible part) and the net posting.
+        /// Half of the gross total goes to the code-0 posting, the other half is split into net and VAT.
+        /// Example: 121.00 at 21% → 60.50 (code 0) + 50.00 net + 10.50 VAT.
+        /// </summary>
         private void SetDocSums3(klonsDataSet.OPSdRow docrow
             , decimal sum, DateTime date)
         {
@@ -996,25 +1202,31 @@ namespace KlonsF.Forms
 
             if (IsGoodPVNx(dr.AC15, dr.AC25))
             {
-                dsum0 = Math.Round(sum * 0.5M, 2);
+                dsum0 = KlonsData.RoundA(sum * 0.5M, 2);  // non-deductible half (code 0 posting)
                 dsum = sum - dsum0;
-                dsum = Math.Round(dsum / (1.0M + t / 100.0M), 2);
-                dpvn = sum - dsum0 - dsum;
+                dsum = KlonsData.RoundA(dsum / (1.0M + t / 100.0M), 2);
+                dpvn = sum - dsum0 - dsum;  // VAT takes the rounding remainder so the three parts add up to the total
             }
             else
             {
                 return;
             }
 
-            dr.SummC = dpvn;
+            SetPostingEur(dr, dpvn);
 
             dr = opsrows[ksum];
-            dr.SummC = dsum;
+            SetPostingEur(dr, dsum);
 
             dr = opsrows[ksum0];
-            dr.SummC = dsum0;
+            SetPostingEur(dr, dsum0);
         }
 
+        /// <summary>
+        /// Split pattern 3 – exactly two postings on the same debit expense account (7*), each with a debit IIN code
+        /// and each with VAT codes on both sides or on neither: the total is split into two equal halves (the first
+        /// posting gets the rounded half), e.g. one cost shared between two IIN journal categories. The IIN codes are
+        /// not compared. Runs after pattern 1, so on a two-posting document that also matches pattern 1 this split wins.
+        /// </summary>
         private void SetDocSums4(klonsDataSet.OPSdRow docrow
             , decimal sum, DateTime date)
         {
@@ -1032,12 +1244,16 @@ namespace KlonsF.Forms
             if (!dr1.AC15.IsNOE() != !dr1.AC25.IsNOE()) return;
             if (!dr2.AC15.IsNOE() != !dr2.AC25.IsNOE()) return;
 
-            decimal dsum1 = Math.Round(sum * 0.5M, 2);
+            decimal dsum1 = KlonsData.RoundA(sum * 0.5M, 2);
             decimal dsum2 = sum - dsum1;
-            dr1.SummC = dsum1;
-            dr2.SummC = dsum2;
+            SetPostingEur(dr1, dsum1);
+            SetPostingEur(dr2, dsum2);
         }
 
+        /// <summary>
+        /// F12 on the document VAT cell: VAT posting = round(sum of the other postings × rate, 2), ignoring
+        /// postings marked with VAT code 0. The reverse of the split: computes VAT from the entered net amounts.
+        /// </summary>
         private void SetCalcDocPVN(klonsDataSet.OPSdRow docrow)
         {
             if (docrow == null) return;
@@ -1069,17 +1285,18 @@ namespace KlonsF.Forms
                 {
                     continue;
                 }
-                dsum += dr.SummC;
+                dsum += dr.Summ;  // EUR, the postings may be in different currencies
             }
             if (dsum == 0M) return;
 
             dr = opsrows[kpvn];
             decimal t = GetPVNRateAX(dr.AC15, dr.AC25, docrow.Dete);
             if (t == 0) return;
-            dpvn = Math.Round(dsum * t / 100M, 2);
-            dr.SummC = dpvn;
+            dpvn = KlonsData.RoundA(dsum * t / 100M, 2);
+            SetPostingEur(dr, dpvn);
         }
 
+        // Shows the soft warnings collected by dgvOps_RowValidating once the row has been left (both grids share it).
         private void dgvDocs_RowValidated(object sender, DataGridViewCellEventArgs e)
         {
             if (!IsFormClosing && warnAfterValidation != null)
@@ -1089,6 +1306,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // Same for the postings grid.
         private void dgvOps_RowValidated(object sender, DataGridViewCellEventArgs e)
         {
             if (!IsFormClosing && warnAfterValidation != null)
@@ -1098,6 +1316,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>New document row in the grid: last entered date, current user, now.</summary>
         private void dgvDocs_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             if (lastDate == DateTime.MinValue)
@@ -1108,6 +1327,11 @@ namespace KlonsF.Forms
             e.Row.Cells[dgcDocsZDt.Index].Value = DateTime.Now;
         }
 
+        /// <summary>
+        /// F5 / double click on a document cell: opens the picker for partner or settlement person (Form_Persons) or
+        /// document type. The picked value is typed into the cell editor, so it goes through the normal parsing and
+        /// DataTable events like a typed value.
+        /// </summary>
         private void dgvDocsGetCellValue(object sender, int colind)
         {
             Action<string> act =
@@ -1172,6 +1396,10 @@ namespace KlonsF.Forms
             dgvDocsGetCellValue(sender, e.ColumnIndex);
         }
 
+        /// <summary>
+        /// F5 / double click on a posting cell: picker for the dimension of that column (chart of accounts for
+        /// balance and cash-flow accounts, IIN codes, products, VAT codes); the value is typed into the cell editor.
+        /// </summary>
         private void dgvOpsGetCellValue(object sender, int colind)
         {
             Action<string> act =
@@ -1237,6 +1465,10 @@ namespace KlonsF.Forms
             dgvOpsGetCellValue(sender, e.ColumnIndex);
         }
 
+        /// <summary>
+        /// Attribute 1 (id1) of a balance account in the chart: KA/BA/CN for money accounts (cash, bank, other money),
+        /// otherwise the IIN code the account always uses, or empty. Null for an unknown account.
+        /// </summary>
         private string AcPlanPz3(string ac)
         {
             klonsDataSet.AcP21Row dr = MyData.DataSetKlonsF.AcP21.FindByAC(ac);
@@ -1244,6 +1476,7 @@ namespace KlonsF.Forms
             return dr.id1;
         }
 
+        /// <summary>Same as DataTasksF.AcPVNPz3: report group of a VAT code, -1 for an unknown code.</summary>
         private int AcPVNPz3(string id)
         {
             klonsDataSet.AcPVNRow dr = MyData.DataSetKlonsF.AcPVN.FindByid(id);
@@ -1251,12 +1484,19 @@ namespace KlonsF.Forms
             return dr.pz3;
         }
 
+        /// <summary>True for the money-account markers KA (cash), BA (bank), CN (other money).</summary>
         private bool IsKaBaCn(string acp3)
         {
             if (string.IsNullOrEmpty(acp3)) return false;
             return acp3 == "KA" || acp3 == "BA" || acp3 == "CN";
         }
 
+        /// <summary>
+        /// Exchange rate (EUR per unit) for the exact date from the in-memory F_CURRENCY; there is no fallback to an
+        /// earlier date. A missing rate is asked for and saved to the database at once (its own adapter, outside the
+        /// journal save). Returns -1 if the user cancels, types something that does not parse (current culture) or
+        /// the rate cannot be saved; CheckCurrencyA then leaves the posting's amounts unchanged.
+        /// </summary>
         private decimal GetCurrencyRate(string curr, DateTime date)
         {
             if (string.Compare(curr, "EUR", true) == 0)
@@ -1295,6 +1535,7 @@ namespace KlonsF.Forms
             return -1.0M;
         }
 
+        // Not called.
         private DateTime GetOpsGridRowDate(DataGridViewRow dgvr)
         {
             var dr = GetDataGridRowObject(dgvr) as klonsDataSet.OPSRow;
@@ -1307,6 +1548,7 @@ namespace KlonsF.Forms
 
         }
 
+        // Repaints the whole posting row: a rule may have changed other cells of it.
         private void dgvOps_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             int ci = e.ColumnIndex;
@@ -1318,6 +1560,13 @@ namespace KlonsF.Forms
             //Debug.Print("dgvOps_CellEndEdit: {1}-{0}", dgvOps.Columns[ci].Name, ri);
         }
 
+        /// <summary>
+        /// Checks a finished posting row against the enabled correction rules. Hard errors cancel leaving the
+        /// row: missing balance accounts, missing cash-flow / IIN code on a money posting, KA/BA/CN used on a
+        /// non-money side, VAT code of the wrong kind on 5731 or on an income account. Plausibility problems
+        /// (IIN code that does not match the account class, missing aux 5xx code on a payment split) only
+        /// produce a warning shown after the row is committed.
+        /// </summary>
         private void dgvOps_RowValidating(object sender, DataGridViewCellCancelEventArgs e)
         {
             warnAfterValidation = null;
@@ -1384,7 +1633,7 @@ namespace KlonsF.Forms
                     if ((!bdeb && IsKaBaCn(dr.AC13))
                         || (!bkred && IsKaBaCn(dr.AC23)))
                     {
-                        MyMainForm.ShowError("Kontējuma 3. pazīme nevar būt KA,BA,CA.");
+                        MyMainForm.ShowError("Kontējuma 3. pazīme nevar būt KA,BA,CA.");  // the message says CA; the check is for CN
                         e.Cancel = true;
                         return;
                     }
@@ -1395,6 +1644,8 @@ namespace KlonsF.Forms
                         sb.AppendLine();
                     }
 
+                    // IIN plausibility, as warnings: income side → LIE/NIE/SUB, expense side → LIZ/LIZ1/NIZ/NIZ1/PIZ/DIZ/MIZ.
+                    // IndexOf on the joined list also accepts fragments (e.g. "IE"), so this catches only clearly wrong codes.
                     if (c1 == '6' || c2 == '6')
                     {
                         if ("LIENIESUB".IndexOf(dr.AC13) == -1)
@@ -1459,8 +1710,14 @@ namespace KlonsF.Forms
                 c1 = dr.AC11[0];
                 c2 = dr.AC21[0];
 
+                // Hard VAT checks. dp3/kp3 is -1 also when the side has no VAT code, so "no code" fails these checks too;
+                // only the explicit code "0" opts out. Net-amount codes are flagged in the catalogue (F_ACPVN.PZ6: 1 sales, 2 purchases):
+                //   rule 6 (UPRPVNREQPVN): the VAT account 5731 needs a code that is not a net amount of a sale or purchase;
+                //   rule 7 (UPRPVNREQIEN): an income account (6*) needs an income code, on either side (sale returns
+                //   are on the debit side);
+                //   rule 5xx (UPRPVN5): a payment's VAT part (cash flow 5731) needs a code that is not a net amount either.
                 if (bpvnreqpvn && dr.AC11 == "5731" && dr.AC15 != "0"
-                    && (dp3 == -1 || DataTasksF.IsIenemumiA(dp3)))
+                    && (dp3 == -1 || DataTasksF.IsNetAmountCode(dr.AC15)))
                 {
                     MyMainForm.ShowError("Debeta PVN pazīme nepareiza.");
                     e.Cancel = true;
@@ -1468,7 +1725,7 @@ namespace KlonsF.Forms
                 }
 
                 if (bpvnreqpvn && dr.AC21 == "5731" && dr.AC25 != "0"
-                    && (kp3 == -1 || DataTasksF.IsIenemumiA(kp3)))
+                    && (kp3 == -1 || DataTasksF.IsNetAmountCode(dr.AC25)))
                 {
                     MyMainForm.ShowError("Kredīta PVN pazīme nepareiza.");
                     e.Cancel = true;
@@ -1476,15 +1733,16 @@ namespace KlonsF.Forms
                 }
 
                 if (bpvnreqien && c1 == '6' && dr.AC15 != "0"
-                    && !DataTasksF.IsIenemumiA(dp3))
+                    && !DataTasksF.IsIenemumi(dr.AC15))
                 {
                     MyMainForm.ShowError("Debeta PVN pazīme nepareiza.");
                     e.Cancel = true;
                     return;
                 }
 
-                if (bpvnreqpvn && c2 == '6' && dr.AC25 != "0"
-                    && !DataTasksF.IsIenemumiA(kp3))
+                // Rule 7 (UPRPVNREQIEN), credit side.
+                if (bpvnreqien && c2 == '6' && dr.AC25 != "0"
+                    && !DataTasksF.IsIenemumi(dr.AC25))
                 {
                     MyMainForm.ShowError("Kredīta PVN pazīme nepareiza.");
                     e.Cancel = true;
@@ -1492,7 +1750,7 @@ namespace KlonsF.Forms
                 }
 
                 if (bpvn5 && dr.AC12 == "5731" && dr.AC15 != "0"
-                    && (dp3 == -1 || DataTasksF.IsIenemumiA(dp3)))
+                    && (dp3 == -1 || DataTasksF.IsNetAmountCode(dr.AC15)))
                 {
                     MyMainForm.ShowError("Debeta PVN pazīme nepareiza.");
                     e.Cancel = true;
@@ -1500,13 +1758,16 @@ namespace KlonsF.Forms
                 }
 
                 if (bpvn5 && dr.AC22 == "5731" && dr.AC25 != "0"
-                    && (kp3 == -1 || DataTasksF.IsIenemumiA(kp3)))
+                    && (kp3 == -1 || DataTasksF.IsNetAmountCode(dr.AC25)))
                 {
                     MyMainForm.ShowError("Kredīta PVN pazīme nepareiza.");
                     e.Cancel = true;
                     return;
                 }
 
+                // Payment split into net and VAT parts: the VAT part (cash flow 5731) should carry an auxiliary code
+                // (report group 9 or 10: 5xx "again VAT", 400, Axx budget payments) so it stays out of the VAT return.
+                // Of these only the 5xx codes are VAT amounts (pz5 1) and count in the document VAT total.
                 if (bpvn5 && dr.AC11 != "5731" && dr.AC12 == "5731" &&
                     dr.AC15 != "0" && !(dp3 == 9 || dp3 == 10))
                 {
@@ -1522,6 +1783,20 @@ namespace KlonsF.Forms
                 }
             }
 
+            // Reverse-charge purchase VAT (report group 5: M12, B12, K101 …) is booked 5731 to 5731 with the code on one
+            // side and "0" on the other (debit for a purchase, credit for returned goods). A code on both sides is
+            // counted twice in the VAT return. EU acquisitions (D 5731 331 / K 5731 233) are not group 5 and stay valid.
+            if (dr.AC11 == "5731" && dr.AC21 == "5731")
+            {
+                bool rev15 = dr.AC15 != null && AcPVNPz3(dr.AC15) == 5;
+                bool rev25 = dr.AC25 != null && AcPVNPz3(dr.AC25) == 5;
+                if ((rev15 && dr.AC25 != "0") || (rev25 && dr.AC15 != "0"))
+                {
+                    sb.AppendLine("Apgrieztā PVN grāmatojumā 5731 - 5731 vienas puses PVN pazīmei jābūt \"0\"");
+                    sb.AppendLine();
+                }
+            }
+
             if (sb.Length != 0)
             {
                 warnAfterValidation = sb.ToString();
@@ -1530,6 +1805,7 @@ namespace KlonsF.Forms
 
         }
 
+        // "Info": how many documents and postings are added / changed / deleted and not yet saved.
         private void toolStripButtonInfo_Click(object sender, EventArgs e)
         {
             if (!dgvDocs.EndEdit()) return;
@@ -1541,6 +1817,7 @@ namespace KlonsF.Forms
                 + s1 + "\n  kontējumi: " + s2);
         }
 
+        /// <summary>Delete confirmation, unless switched off in the settings (AskBeforeDelete).</summary>
         private bool AskCanDeleteDoc()
         {
             if (!MyData.Params.AskBeforeDelete) return true;
@@ -1554,6 +1831,7 @@ namespace KlonsF.Forms
             return response == DialogResult.Yes;
         }
 
+        /// <summary>Delete confirmation for a posting (AskBeforeDelete).</summary>
         private bool AskCanDeleteOp()
         {
             if (!MyData.Params.AskBeforeDelete) return true;
@@ -1567,6 +1845,7 @@ namespace KlonsF.Forms
             return response == DialogResult.Yes;
         }
 
+        // Del key in a grid: ask before deleting a saved row (the new-row placeholder needs no question).
         private void dgvDocs_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             if (!e.Row.IsNewRow)
@@ -1583,6 +1862,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // The navigator serves both grids; it is switched to the grid that has the focus (dgvDocs_Enter / dgvOps_Enter).
         private void bnavNav_ItemDeleting(object sender, CancelEventArgs e)
         {
             if (bnavNav.BindingSource == bsOPSd)
@@ -1611,6 +1891,7 @@ namespace KlonsF.Forms
             toolStripLabel1.Text = "Ieraksti:";
         }
 
+        /// <summary>Ctrl+Ins in the postings grid: appends a copy of the current posting (rules run as for typed values).</summary>
         private void CopyOpsRow()
         {
             if (dgvOps.CurrentCell == null || dgvOps.CurrentRow == null) return;
@@ -1623,6 +1904,12 @@ namespace KlonsF.Forms
 
         }
 
+        /// <summary>
+        /// Ctrl+Ins in the documents grid: copies the current document with all its postings (CopyCurrent over
+        /// relation 0, OPSd→OPS) and gives it the last entered date. Everything else is copied as is, including the
+        /// VAT date DT2, the series/number and the partner; ZNR and IDs are assigned on save. The copied postings are
+        /// loaded with LoadDataRow, so the correction rules do not run on them; the date change re-converts currencies.
+        /// </summary>
         private void CopyDocsRow()
         {
             if (dgvDocs.CurrentCell == null) return;
@@ -1651,6 +1938,7 @@ namespace KlonsF.Forms
             CheckOpsGrid();
         }
 
+        // "Kopēt": copies a document or a posting, whichever grid the navigator is on.
         private void ToolStripButtonCopy_Click(object sender, EventArgs e)
         {
             if (bnavNav.BindingSource == bsOPSd)
@@ -1659,6 +1947,7 @@ namespace KlonsF.Forms
                 CopyOpsRow();
         }
 
+        // Postings grid keys: F5 picker, Ctrl+Del delete (and save), Shift+Ins new row, Ctrl+Ins copy, Ctrl+Tab to documents.
         private void dgvOps_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvOps.CurrentCell == null) return;
@@ -1700,6 +1989,8 @@ namespace KlonsF.Forms
 
         }
 
+        // Documents grid keys: F3 / Shift+F3 find next / previous, F4 on the partner cell opens the partner list at the typed code,
+        // F5 picker, Ctrl+Del delete (and save), Shift+Ins new row, Ctrl+Ins copy, Ctrl+Tab to postings.
         private void dgvDocs_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvDocs.CurrentCell == null) return;
@@ -1769,6 +2060,8 @@ namespace KlonsF.Forms
 
         }
 
+        // Helpers that look at both sides of a posting: a VAT code may be on the debit (input VAT) or on the
+        // credit side (output VAT).
         private bool IsPVNx(string dac5, string kac5)
         {
             return DataTasksF.IsPVN(dac5) || DataTasksF.IsPVN(kac5);
@@ -1779,6 +2072,7 @@ namespace KlonsF.Forms
             return DataTasksF.IsGoodPVN(dac5) || DataTasksF.IsGoodPVN(kac5);
         }
 
+        /// <summary>Split rate of a posting: the debit VAT code's rate if it has one, else the credit code's (GetPVNRateA).</summary>
         private int GetPVNRateAX(string dac5, string kac5, DateTime date)
         {
             int k = DataTasksF.GetPVNRateA(dac5, date);
@@ -1786,6 +2080,11 @@ namespace KlonsF.Forms
             return DataTasksF.GetPVNRateA(kac5, date);
         }
 
+        /// <summary>
+        /// Document totals in EUR from its postings: VAT = sum of postings with a VAT-amount code; total = sum of
+        /// all postings except self-assessed VAT (type 2), which is booked on both sides and does not increase the
+        /// amount payable.
+        /// </summary>
         private bool GetDocSums2(klonsDataSet.OPSdRow docrow
             , out decimal sum, out decimal pvn)
         {
@@ -1803,7 +2102,7 @@ namespace KlonsF.Forms
                 dr = opsrows[i];
                 if (IsPVNx(dr.AC15, dr.AC25))
                 {
-                    pvn += dr.Summ;
+                    pvn += dr.Summ;  // all VAT-amount types, including self-assessed (type 2)
                     if (IsGoodPVNx(dr.AC15, dr.AC25))
                     {
                         sum += dr.Summ;
@@ -1817,6 +2116,7 @@ namespace KlonsF.Forms
             return true;
         }
 
+        /// <summary>The DataRow behind a grid row; null for the new-row placeholder.</summary>
         public DataRow GetDataGridRowObject(DataGridViewRow dgr)
         {
             if (dgr == null || dgr.IsNewRow) return null;
@@ -1835,6 +2135,7 @@ namespace KlonsF.Forms
             return null;
         }
 
+        // Any exception from committing the edit is swallowed without a message.
         private void dgvDocs_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             try
@@ -1844,6 +2145,7 @@ namespace KlonsF.Forms
             catch (Exception) { }
         }
 
+        // After typing a total or VAT, commit the row edit at once, so the split (OPSd_ColumnChenged) shows immediately.
         private void dgvDocs_CellEndEdit_A(DataGridViewCellEventArgs e)
         {
             string collname = e.ColumnIndex == -1 ? "" : dgvDocs.Columns[e.ColumnIndex].Name;
@@ -1856,9 +2158,16 @@ namespace KlonsF.Forms
             }
         }
 
+        // Last date typed or parsed in this form (today until then): default date of new and copied documents,
+        // the base month/year for day-only date entry, and the fallback for an empty document date.
         private DateTime lastDate = DateTime.MinValue;
 
 
+        /// <summary>
+        /// Fast date entry: a full date is accepted as usual; "28" means day 28 of the month/year of the last
+        /// date entered, "28.3" day 28 of March of that year. The last date also becomes the default date of the
+        /// next new or copied document. The VAT date column (DT2) accepts full dates only.
+        /// </summary>
         private void dgvDocs_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex == dgcDocsDate.Index)
@@ -1933,6 +2242,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // "Ierakstu žurnāls": saves first, then opens the posting filter (which refills the shared journal tables, F-15).
         private void tsbIeraksti_Click(object sender, EventArgs e)
         {
             if (!dgvDocs.EndEditX() || !dgvOps.EndEditX()) return;
@@ -1940,6 +2250,7 @@ namespace KlonsF.Forms
             MyMainForm.ShowFormOPSFilter();
         }
 
+        // "Pārlasīt": saves, then reloads the journal with the saved filter; the rules are suspended during the fill.
         private void tbsRefresh_Click(object sender, EventArgs e)
         {
             if (!dgvDocs.EndEditX() || !dgvOps.EndEditX()) return;
@@ -1955,6 +2266,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // Tool tips show the names behind codes (partners here; accounts and dimensions in the postings grid).
         private void dgvDocs_CellToolTipTextNeeded(object sender, DataGridViewCellToolTipTextNeededEventArgs e)
         {
             if (e.RowIndex == -1 || e.RowIndex == dgvDocs.NewRowIndex || e.ColumnIndex == -1) return;
@@ -2006,6 +2318,11 @@ namespace KlonsF.Forms
 
         }
 
+        /// <summary>
+        /// Saves on close. If the save fails the form still closes: the unsaved rows stay in the shared in-memory
+        /// tables (they are saved by the next successful save, or lost when the journal is refilled or the program
+        /// closes), and the DataTable rules are detached with the form.
+        /// </summary>
         private void FormDocs_FormClosing(object sender, FormClosingEventArgs e)
         {
             SaveColumnWidthsToSettings();
@@ -2017,6 +2334,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // A value the grid could not parse: drop pending warnings, the grid shows its own error.
         private void dgvDocs_DataError(object sender, DataGridViewDataErrorEventArgs e)
         {
             warnAfterValidation = null;
@@ -2027,6 +2345,11 @@ namespace KlonsF.Forms
             warnAfterValidation = null;
         }
 
+        /// <summary>
+        /// Prints a cash receipt order (KIeO) or cash payment order (KIzO), or their receipt-slip variants, for the
+        /// current document. Data comes from SP_F_REP_KIEO_1 via ROps1a, one row per posting, with both the partner
+        /// (CLID) and the settlement person (CLID2 – who actually paid or received the cash).
+        /// </summary>
         private void DoKasesOrderis(int reportid)
         {
             if (dgvDocs.CurrentRow == null || dgvDocs.CurrentRow.IsNewRow) return;
@@ -2065,7 +2388,7 @@ namespace KlonsF.Forms
                 {
                     "RCOMPNAME", MyData.Params.CompName,
                     "RREGNR", MyData.Params.CompRegNr,
-                    "RPVNREGNR", MyData.Params.CompPhone
+                    "RPVNREGNR", MyData.Params.CompRegNrPVN
                 });
 
             MyMainForm.ShowReport(rd);
@@ -2091,6 +2414,13 @@ namespace KlonsF.Forms
             DoKasesOrderis(3);
         }
 
+        /// <summary>
+        /// "Saistītie dokumenti" (Alt+A): when booking a payment, find the earlier invoice(s) of the same partner
+        /// (optionally with the same document number) and take over their total, VAT, text and number. If the
+        /// first posting is a creditor payment (D 531x with expense cash flow 7*) or a debtor receipt (K 231x with
+        /// income cash flow 6*), its cash-flow account is set to the invoice's expense/income account, so the
+        /// payment lands on the right line of the cash-flow and income/expense reports.
+        /// </summary>
         private void DoLinkedDocs()
         {
             if (dgvDocs.CurrentRow == null || dgvDocs.CurrentRow.IsNewRow) return;
@@ -2109,7 +2439,7 @@ namespace KlonsF.Forms
             string docnr = dgvDocs.CurrentRow.Cells[dgcDocsDocNr.Index].Value.AsString().Zn();
             if (clid == null)
             {
-                MyMainForm.ShowInfo("Jāievada dokumenta numurs un persona.");
+                MyMainForm.ShowInfo("Jāievada dokumenta numurs un persona.");  // only the partner is required; the number narrows the search
                 return;
             }
 
@@ -2139,6 +2469,8 @@ namespace KlonsF.Forms
                 dr.DocNr = docnr2;
             }
 
+            // Setting the total runs the split (net + VAT at the code's rate); setting the VAT next puts the invoice's exact
+            // VAT on the VAT posting (SetDocSums2), so a payment split into net and aux-5xx VAT parts matches the invoice.
             dr.Summ = summ;
             dr.PVN = pvn;
 
@@ -2211,6 +2543,7 @@ namespace KlonsF.Forms
         {
         }
 
+        // Defaults for documents added through the binding source (navigator "Jauns", copy): last date, user, now.
         private void bsOPSd_AddingNew(object sender, AddingNewEventArgs e)
         {
             var rv = e.NewObject as DataRowView;
@@ -2227,6 +2560,7 @@ namespace KlonsF.Forms
             dr.ZDt = DateTime.Now;
         }
 
+        // Postings can be entered only for an existing document row (not on the new-row placeholder).
         private void dgvDocs_CurrentCellChanged(object sender, EventArgs e)
         {
             bool dgvOps_enabled = !(dgvDocs.CurrentRow == null || dgvDocs.RowCount == 1 ||
@@ -2234,6 +2568,8 @@ namespace KlonsF.Forms
             SetControlEnabled(dgvOps, dgvOps_enabled);
         }
 
+        // Selecting cells in two or more document rows shows the sum of their totals (e.g. to match one bank
+        // payment that covers several invoices).
         private void dgvDocs_SelectionChanged(object sender, EventArgs e)
         {
             if (dgvDocs.SelectedCells.Count == 0) return;
@@ -2262,6 +2598,7 @@ namespace KlonsF.Forms
             tsbSum.Visible = true;
         }
 
+        /// <summary>Moves to the document with this ID, if loaded (Form_OpsFilter "Atrast dokumentos").</summary>
         public void SearchId(int id)
         {
             if (bsOPSd.Count == 0) return;
@@ -2278,6 +2615,10 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// Case-insensitive substring search in the current column, from <paramref name="startindex"/> forward or
+        /// backward. Returns the binding-source index or -1.
+        /// </summary>
         private int SearchText(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -2285,8 +2626,6 @@ namespace KlonsF.Forms
             if (bsOPSd.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsOPSd.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsOPSd.Count - 1 && forward) return -1;
             var rv = bsOPSd[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -2309,6 +2648,7 @@ namespace KlonsF.Forms
             return -1;
         }
 
+        /// <summary>Search box: from the first row (Enter) or next / previous from the current row (F3, Shift+F3, arrows).</summary>
         private void SearchText(bool fromfirst = true, bool forward = true)
         {
             if (dgvDocs.CurrentRow == null || dgvDocs.CurrentRow.IsNewRow) return;
@@ -2356,6 +2696,7 @@ namespace KlonsF.Forms
             dgvDocs.Focus();
         }
 
+        // Ctrl+F: to the search box. F12 on the document VAT cell: compute VAT from the net postings (SetCalcDocPVN).
         private void dgvDocs_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyData == (Keys.F | Keys.Control))
@@ -2363,7 +2704,7 @@ namespace KlonsF.Forms
                 tsbSearch.Focus();
             }
             if (e.KeyData == Keys.F12 && !dgvDocs.IsCurrentCellInEditMode &&
-                dgvDocs.CurrentCell.ColumnIndex == dgcDocsPVN.Index)
+                dgvDocs.CurrentCell != null && dgvDocs.CurrentCell.ColumnIndex == dgcDocsPVN.Index)
             {
                 var dr = bsOPSd.CurrentDataRow as klonsDataSet.OPSdRow;
                 if (dr != null)
@@ -2383,6 +2724,7 @@ namespace KlonsF.Forms
             SaveData();
         }
 
+        // A posting added or removed: repaint the document row (its totals) and update the save button.
         private void bsOPS_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -2407,6 +2749,7 @@ namespace KlonsF.Forms
         {
             bnavNav.SetSaveButton(oPSdBindingNavigatorSaveItem, red);
         }
+        /// <summary>True if the shared journal tables hold unsaved changes (drives the red save button).</summary>
         private bool HasChanges()
         {
             return bsOPS.HasChanges() || bsOPSd.HasChanges();
@@ -2432,7 +2775,10 @@ namespace KlonsF.Forms
             CheckSave();
         }
 
+        // When false (set by EnableDetailUpdate during bulk operations from other forms) the postings grid is
+        // detached and the DataTable event rules are skipped.
         private bool detail_update_enabled = true;
+        /// <summary>Binds the postings grid to the child rows of the current document, or detaches it.</summary>
         public void CheckOpsGrid(bool setnull = false)
         {
             DataRowView dv = bsOPSd.Current as DataRowView;
@@ -2461,12 +2807,17 @@ namespace KlonsF.Forms
             CheckOpsGrid();
         }
 
+        /// <summary>
+        /// Suspends (false) or resumes the rule handlers and detaches / re-binds the postings grid. Used around bulk
+        /// refills of the shared tables (Form_OpsFilter, Pārlasīt).
+        /// </summary>
         public void EnableDetailUpdate(bool b)
         {
             detail_update_enabled = b;
             CheckOpsGrid(!b);
         }
 
+        /// <summary>Deletes the current document or posting and saves immediately (deleting is not deferred).</summary>
         public void DeleteCurrent()
         {
             bnavNav.DeleteCurrent();
@@ -2478,12 +2829,14 @@ namespace KlonsF.Forms
             DeleteCurrent();
         }
 
+        /// <summary>True when a document row is current.</summary>
         private bool CanEditDocsCurrentCell()
         {
             if (bsOPSd.Count == 0 || bsOPSd.Current == null) return false;
             return true;
         }
 
+        /// <summary>Puts a picked value into the editor of the current document cell (combo or pick-row text box).</summary>
         private void SetCurrentDocEditorValue(string value)
         {
             if (ActiveControl == null) return;
@@ -2503,11 +2856,13 @@ namespace KlonsF.Forms
             catch (Exception) { }
         }
 
+        /// <summary>Opens the partner list positioned at the typed code (Form_Persons.GetClId); null if cancelled.</summary>
         public string GetClId(string clid)
         {
             return Form_Persons.GetClId(clid);
         }
 
+        /// <summary>F4 / editor button on the partner cell: pick the partner from the list and put it into the cell.</summary>
         public void GetClId()
         {
             if (!CanEditDocsCurrentCell()) return;

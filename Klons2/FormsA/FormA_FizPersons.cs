@@ -213,7 +213,7 @@ namespace KlonsA.Forms
 
         private void dgvPersons_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
-            if(e.ColumnIndex == dgcUsedDt1.Index || e.ColumnIndex == dgcUsedDt1.Index)
+            if(e.ColumnIndex == dgcUsedDt1.Index || e.ColumnIndex == dgcUsedDt2.Index)
             {
                 Utils.DGVParseDateCell(e);
             }

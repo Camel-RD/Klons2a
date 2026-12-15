@@ -17,6 +17,7 @@ using KlonsLIB.Data;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Tax depreciation report per asset for a year.</summary>
     public partial class FormPRep_TaxDeprec : MyFormBaseF
     {
         public FormPRep_TaxDeprec()

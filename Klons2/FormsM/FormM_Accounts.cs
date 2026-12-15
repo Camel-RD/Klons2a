@@ -204,18 +204,5 @@ namespace KlonsM.FormsM
                 SetSelectedValue(null, true);
             }
         }
-
-        private void toolStripButton1_Click(object sender, EventArgs e)
-        {
-            var table = MyData.DataSetKlonsM.M_ACCOUNTS;
-            var ad = new KlonsF.DataSets.KlonsMDataSetTableAdapters.M_ACCOUNTSTableAdapter();
-            //ad.ClearBeforeFill = false;
-            //ad.Fill(table);
-            var cm = new FirebirdSql.Data.FirebirdClient.FbCommand();
-            cm.CommandText = "select * from m_accounts where id = '2110'";
-            cm.Connection = ad.Connection;
-            var ad1 = new FirebirdSql.Data.FirebirdClient.FbDataAdapter(cm);
-            ad1.Fill(table);
-        }
     }
 }

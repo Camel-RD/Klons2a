@@ -9,27 +9,99 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// <para>
+    /// Calculates the <b>vacation pay</b> ("atvaļinājuma nauda", "vidējās izpeļņas dienas") for the salary
+    /// period. Vacation pay is based on the <b>average pay</b> rate, not on the tariff, and the days themselves
+    /// are taken from the timesheet (planned working days inside the vacation event).
+    /// </para>
+    /// <para>
+    /// The result is split into four blocks (the A/B/C/D captions are the printed headings):
+    /// </para>
+    /// <list type="table">
+    /// <item><term>A - <see cref="F:KlonsA.Classes.VacationCalcInfo.VcrPrevCurrent"/> "izmaksāts iepriekš"</term>
+    /// <description>vacation <b>used</b> in this period whose <c>A_EVENTS.DATE3</c> (the payment date) lies
+    /// <b>before</b> the period - it was paid in advance earlier. A is part of B (below), kept separately for the
+    /// report and for <c>_VACATION_PAY_PREV</c>; <c>PayFxA</c> computes its tax for information only.</description></item>
+    /// <item><term>B - <see cref="F:KlonsA.Classes.VacationCalcInfo.VcrCurrent"/> "šajā periodā"</term>
+    /// <description><b>all</b> vacation used in this period, whatever its payment date - so B includes A. B is the
+    /// vacation income of this month (<c>_VACATION_PAY_CURRENT</c>, with D): social insurance and IIN are computed
+    /// on it now, and the advance paid earlier for A is netted off the payout through
+    /// <c>_VACATION_ADVANCE_PREV</c> / <c>_VACATION_ADVANCE_CURRENT</c>.</description></item>
+    /// <item><term>C - <see cref="F:KlonsA.Classes.VacationCalcInfo.VcrNext"/> "aprēķināts avansā"</term>
+    /// <description>vacation <b>used after</b> the period ends but whose payment date falls <b>inside</b> the
+    /// period - i.e. an <b>advance</b> for the following month. Because it may cover several following months it
+    /// is kept per month (<see cref="VacationNextCalcRow.PerMonth"/>) and each month is taxed separately.</description></item>
+    /// <item><term>D - <see cref="F:KlonsA.Classes.VacationCalcInfo.VcrCompensation"/> "kompensācija"</term>
+    /// <description>compensation for <b>unused</b> vacation days when the person is dismissed (the days come
+    /// from the fire event's <c>DAYS</c>/<c>DAYS2</c> depending on the calculation version) - always at the
+    /// <b>calendar-day</b> average pay rate.</description></item>
+    /// </list>
+    /// <para>
+    /// <see cref="F:KlonsA.Classes.VacationCalcInfo.VcrPrev"/> holds what was carried in from the <b>previous</b>
+    /// period's row (the advance paid then: <c>_VACATION_PAY_NEXT</c> etc.). It is only filled and balanced; nothing
+    /// reads it afterwards. The earlier advance reaches this period through <see cref="AdvancePrev"/>.
+    /// </para>
+    /// <para>
+    /// <b>Several positions.</b> The days and the pay are counted once for the whole person and then meant to be
+    /// split to the positions by their share of the counted <b>hours</b> (equally when there are no hours at all,
+    /// and always equally for block D); the rounded shares are made to add up to the person's amount
+    /// (SplitToPositions), and <see cref="EnsureExactSum(VacationCalcInfo[])"/> balances the money fields. Only the KOPĀ row may be
+    /// calculated this way (<see cref="M:KlonsA.Classes.VacationCalcInfo.CalcVacationDays2(KlonsA.Classes.SalarySheetRowInfo,KlonsA.Classes.VacationCalcInfo[],int)"/>
+    /// throws otherwise).
+    /// </para>
+    /// <para>
+    /// For blocks A, B and D only the <b>social insurance</b> is computed here: DNS is <c>RateDNSN% x pay</c>
+    /// via <see cref="CalcRInfo"/>, and "cash" is pay minus DNS. Their IIN is computed later, together with the
+    /// rest of the month's income, by <c>PayFxA.DoPayFxA_Vacation</c> / <c>PayFxB.DoPayFxB_Vacation*</c>.
+    /// Block C is different: the advance belongs to later months, so its DNS, IIN and net cash are computed
+    /// here, month by month (<see cref="VacationNextCalcRow.CalcAll(SalarySheetRowInfo, VacationCalcInfo[], int)"/>).
+    /// </para>
+    /// </summary>
     public class VacationCalcInfo
     {
+        /// <summary>True in report preparation mode - the per-vacation rows are collected for printing.</summary>
         public bool PreparingReport = false;
+        /// <summary>Calculation version in force (<c>_CALC_VER</c>) - it selects tax rules and which event day count is used.</summary>
         public int CalcVer = 0;
+        /// <summary>Report mode: the printed rows - one per vacation, then the A/B/C/D subtotals.</summary>
         public List<VacationCalcRow> Rows = null;
+        /// <summary>
+        /// What was carried over from the previous period (the advance paid then). Only filled and balanced
+        /// here; nothing reads it afterwards (not written by <see cref="WriteTo"/>, not printed).
+        /// </summary>
         public VacationCalcRow VcrPrev = new VacationCalcRow();
+        /// <summary>Block A - vacation used in this period that was paid in advance earlier (a part of B).</summary>
         public VacationCalcRow VcrPrevCurrent = new VacationCalcRow("A: izmaksāts iepriekš");
+        /// <summary>Block B - all vacation used in this period (includes A); taxed this month.</summary>
         public VacationCalcRow VcrCurrent = new VacationCalcRow("B: šajā periodā");
+        /// <summary>Block C - advance for vacation used after this period, kept per month.</summary>
         public VacationNextCalcRow VcrNext = new VacationNextCalcRow("C: aprēķināts avansā");
+        /// <summary>Block D - compensation for unused vacation days on dismissal.</summary>
         public VacationCalcRow VcrCompensation = new VacationCalcRow("D: kompensācija");
 
+        /// <summary>
+        /// IIN that is to be <b>reversed</b> for the vacation advance carried to the next period
+        /// (written to <c>_VACATION_IIN_REDUCE_NEXT</c>). Nothing in this class assigns it, so the column is
+        /// always written as 0.
+        /// </summary>
         public decimal IINReverse = 0.0M;
 
+        /// <summary>The advance already paid for the next period (<c>_VACATION_ADVANCE_NEXT</c> of the previous row).</summary>
         public decimal AdvancePrev = 0.0M;
 
+        /// <summary>The average pay calculator that supplied the rates, kept for the report.</summary>
         public AvPayCalcInfo AvPayCalc = null;
+        /// <summary>True once the average pay rates have been obtained.</summary>
         public bool IsAvPayCalcDone = false;
+        /// <summary>Average pay per hour.</summary>
         public decimal AvPayRateHour = 0.0M;
+        /// <summary>Average pay per worked day - the rate used for vacation days (except aggregated time rates and block D).</summary>
         public decimal AvPayRateDay = 0.0M;
+        /// <summary>Average pay per planned (calendar) day - used for aggregated time rates and for the compensation (block D).</summary>
         public decimal AvPayRateCalendarDay = 0.0M;
 
+        /// <summary>New calculator; <paramref name="filllist"/> = report mode (collect the printed rows).</summary>
         public VacationCalcInfo(bool filllist, int calcver)
         {
             PreparingReport = filllist;
@@ -38,6 +110,11 @@ namespace KlonsA.Classes
                 Rows = new List<VacationCalcRow>();
         }
 
+        /// <summary>
+        /// Vacation pay for ONE position (the set must be a single row). Takes the average pay rates from the
+        /// position, calculates, pushes them back and writes the result onto the position's
+        /// <see cref="SalaryInfo"/>.
+        /// </summary>
         public ErrorList CalcVacationDays(SalaryCalcInfo sci)
         {
             ErrorList err;
@@ -55,6 +132,19 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// <para>
+        /// Vacation pay for a whole person. A single-position set is delegated to
+        /// <see cref="CalcVacationDays"/> and the result is written to both the position and the person total.
+        /// </para>
+        /// <para>
+        /// For a multi-position person: one calculator is created per position (all sharing this instance's
+        /// average pay basis), the person-wide calculation runs with them attached, then the parts are made to
+        /// add up exactly (<see cref="EnsureExactSum"/>) and every position gets its own calculator for
+        /// printing and for writing to <c>SalaryInfo</c>. The person total is written last, from the
+        /// person-wide rows.
+        /// </para>
+        /// </summary>
         public ErrorList CalcVacationDaysT(SalaryCalcTInfo scti)
         {
             ErrorList err;
@@ -126,6 +216,10 @@ namespace KlonsA.Classes
 
 
 
+        /// <summary>
+        /// Report mode: appends a copy of a counted vacation as a printed row, tagged with its block
+        /// (<c>"A"</c>/<c>"B"</c>/<c>"C"</c>/<c>"D"</c>) and the position it belongs to.
+        /// </summary>
         private VacationCalcRow AddRepRow(VacationCalcRow pvr, string ptype, string ppos)
         {
             var vr = new VacationCalcRow();
@@ -136,6 +230,10 @@ namespace KlonsA.Classes
             return vr;
         }
 
+        /// <summary>
+        /// True when the position has an <b>aggregated time rate</b> (<c>POSITIONS_R.XRateType == Aggregated</c>),
+        /// in which case the calendar-day average pay rate is used. Works for a row or for a whole row set.
+        /// </summary>
         public bool IsAggregatedTimeRate(SalarySheetRowInfo srs)
         {
             var sr = srs.IsSingleRow() ? srs : srs.SalarySheetRowSet.LinkedRows[0];
@@ -143,6 +241,31 @@ namespace KlonsA.Classes
             return posr.XRateType == ESalaryType.Aggregated;
         }
 
+        /// <summary>
+        /// <para>
+        /// The actual calculation. It selects the vacation events that matter for this period - a paid vacation
+        /// event either <b>overlaps</b> the period or has its <c>DATE3</c> (payment date) inside it - and counts
+        /// them into the blocks: B = the part inside the period, A = the part of B paid before the period,
+        /// C = the part after the period paid inside it; then the compensation days from the fire events (D).
+        /// A vacation event without a payment date (<c>DATE3</c>) is ignored, i.e. gets no pay at all.
+        /// </para>
+        /// <para>
+        /// Days are counted from the timesheet (<c>TimeSheetRowSetList.CountVacationTime</c>): days whose fact code is
+        /// paid vacation and whose plan is a work day, including public holidays on weekdays (plan SDDD). That is
+        /// intended: holidays inside a vacation are paid as vacation days; the number of vacation days used (balance)
+        /// is entered by hand in the event (DAYS) and does not count them. The amount is <b>rate x days</b>, with DNS at
+        /// <c>CalcRInfo.RateDNSN</c>. Block C is walked <b>month by month</b> (it may run past the end of the
+        /// period into several following months, and each month has its own timesheet and its own
+        /// <see cref="CalcRInfo"/>).
+        /// </para>
+        /// <para>
+        /// When <paramref name="vcs"/> is given (per-position calculators), the same periods are counted again
+        /// per position and the person-wide amount is split by the share of hours (SplitToPositions).
+        /// </para>
+        /// </summary>
+        /// <param name="srs">The KOPĀ row of the person (required when <paramref name="vcs"/> is given).</param>
+        /// <param name="vcs">One calculator per position, or null for a person-wide only calculation.</param>
+        /// <param name="calcver">Calculation version - passed to every <see cref="CalcRInfo"/>.</param>
         public ErrorList CalcVacationDays2(SalarySheetRowInfo srs, VacationCalcInfo[] vcs, int calcver)
         {
             var error_list = new ErrorList();
@@ -216,10 +339,11 @@ namespace KlonsA.Classes
                         var sr = srs.SalarySheetRowSet.LinkedRows[i];
                         var prevsi2 = sr.GetPrevRow();
                         if (prevsi2 == null) continue;
-                        vci.VcrPrev.Pay = prevsi._VACATION_PAY_NEXT;
-                        vci.VcrPrev.DNS = prevsi._VACATION_DNS_NEXT;
-                        vci.VcrPrev.IIN = prevsi._VACATION_IIN_NEXT;
-                        vci.AdvancePrev = prevsi._VACATION_ADVANCE_NEXT;
+                        // this position's own previous row (AdvancePrev feeds the position's _PAYT)
+                        vci.VcrPrev.Pay = prevsi2._VACATION_PAY_NEXT;
+                        vci.VcrPrev.DNS = prevsi2._VACATION_DNS_NEXT;
+                        vci.VcrPrev.IIN = prevsi2._VACATION_IIN_NEXT;
+                        vci.AdvancePrev = prevsi2._VACATION_ADVANCE_NEXT;
                     }
                 }
             }
@@ -227,12 +351,9 @@ namespace KlonsA.Classes
             error_list += GetAvPayCalc(srs);
             if (error_list.HasErrors) return error_list;
 
-            float caldays = 0;
+            float caldays = 0;  // counted below but never used
             VacationCalcRow vt = new VacationCalcRow();
-            VacationCalcRow v = new VacationCalcRow();
             TimeSheetRowSetList dlrowsetT = null;
-            TimeSheetRowSet dlrowset = null;
-            decimal r = 0.0M;
 
             decimal _AvPayRate = AvPayRateDay;
             if (IsAggregatedTimeRate(srs)) _AvPayRate = AvPayRateCalendarDay;
@@ -255,28 +376,14 @@ namespace KlonsA.Classes
 
                 if(vcs != null)
                 {
-                    v.DateStart = vt.DateStart;
-                    v.DateEnd = vt.DateEnd;
-
-                    int ct = vcs.Where(d => d != null).Count();
-
+                    var vs = SplitToPositions(vt, vcs, (i, vi) => dlrowsetT[i].CountVacationTime(vi));
                     for (int i = 0; i < vcs.Length; i++)
                     {
                         var vci = vcs[i];
                         if (vci == null) continue;
                         var sr = srs.SalarySheetRowSet.LinkedRows[i];
-                        dlrowset = dlrowsetT[i];
-                        dlrowset.CountVacationTime(v);
-
-                        if (vt.Hours == 0.0f)
-                            r = 1.0M / (decimal)ct;
-                        else
-                            r = (decimal)(v.Hours / vt.Hours);
-
-                        v.Pay = KlonsData.RoundA(vt.Pay * r, 2);
-                        vci.VcrPrevCurrent.CalcAndAddSplit(sr, v, CalcVer);
-
-                        if (PreparingReport) vci.AddRepRow(vt, "A", sr.GetPositionTitle());
+                        vci.VcrPrevCurrent.CalcAndAddSplit(sr, vs[i], CalcVer);
+                        if (PreparingReport) vci.AddRepRow(vs[i], "A", sr.GetPositionTitle());
                     }
                 }
             }
@@ -298,41 +405,15 @@ namespace KlonsA.Classes
 
                 if (vcs != null)
                 {
-                    v.DateStart = vt.DateStart;
-                    v.DateEnd = vt.DateEnd;
-
-                    int ct = vcs.Where(d => d != null).Count();
-
+                    var vs = SplitToPositions(vt, vcs, (i, vi) => dlrowsetT[i].CountVacationTime(vi));
                     for (int i = 0; i < vcs.Length; i++)
                     {
                         var vci = vcs[i];
                         if (vci == null) continue;
                         var sr = srs.SalarySheetRowSet.LinkedRows[i];
-
-                        dlrowset = dlrowsetT[i];
-                        dlrowset.CountVacationTime(v);
-
-                        if (vt.Hours == 0.0f)
-                            r = 1.0M / (decimal)ct;
-                        else
-                            r = (decimal)(v.Hours / vt.Hours);
-
-                        v.Pay = KlonsData.RoundA(vt.Pay * r, 2);
+                        vci.VcrCurrent.CalcAndAddSplit(sr, vs[i], CalcVer);
+                        if (PreparingReport) vci.AddRepRow(vs[i], "B", sr.GetPositionTitle());
                     }
-
-                    Utils.MakeExactSum(vt.Pay, vcs,
-                        d => d.VcrCurrent.Pay,
-                        (d, val) => d.VcrCurrent.Pay = val);
-
-                    for (int i = 0; i < vcs.Length; i++)
-                    {
-                        var vci = vcs[i];
-                        if (vci == null) continue;
-                        var sr = srs.SalarySheetRowSet.LinkedRows[i];
-                        vci.VcrCurrent.CalcAndAddSplit(sr, v, CalcVer);
-                        if (PreparingReport) vci.AddRepRow(vt, "B", sr.GetPositionTitle());
-                    }
-
                 }
             }
 
@@ -349,7 +430,7 @@ namespace KlonsA.Classes
                     int addmt = Utils.MonthDiff(dt1, vt.DateStart);
 
                     var nextdlrowsetT = srs.GetDLRowSetList(addmt);
-                    if (nextdlrowsetT.Count == 0) break;
+                    if (nextdlrowsetT.Count == 0) break;  // never true: the list has one entry per position (null if that month has no timesheet)
 
                     nextdlrowsetT.CountVacationTime(vt);
                     caldays += (vt.DateEnd - vt.DateStart).Days + 1;
@@ -360,45 +441,17 @@ namespace KlonsA.Classes
 
                     if (vcs != null)
                     {
-                        v.DateStart = vt.DateStart;
-                        v.DateEnd = vt.DateEnd;
-
-                        int ct = vcs.Where(d => d != null).Count();
-
+                        // a position without a timesheet that month counts no time (a missing plan is normally caught
+                        // earlier in SalarySheetRowInfo)
+                        var vs = SplitToPositions(vt, vcs, (i, vi) => nextdlrowsetT[i]?.CountVacationTime(vi));
                         for (int i = 0; i < vcs.Length; i++)
                         {
                             var vci = vcs[i];
                             if (vci == null) continue;
                             var sr = srs.SalarySheetRowSet.LinkedRows[i];
-
-                            var nextdlrowset = nextdlrowsetT[i];
-                            if(nextdlrowset == null)
-                            {
-                                //error_list.AddPersonError(srs.DR_Person_r.ID, )
-                            }
-                            nextdlrowset.CountVacationTime(v);
-
-                            if (vt.Hours == 0.0f)
-                                r = 1.0M / (decimal)ct;
-                            else
-                                r = (decimal)(v.Hours / vt.Hours);
-
-                            v.Pay = KlonsData.RoundA(vt.Pay * r, 2);
+                            vci.VcrNext.CalcAndAddNextA(sr, vs[i]);
+                            if (PreparingReport) vci.AddRepRow(vs[i], "C", sr.GetPositionTitle());
                         }
-
-                        Utils.MakeExactSum(vt.Pay, vcs,
-                            d => d.VcrNext.Pay,
-                            (d, val) => d.VcrNext.Pay = val);
-
-                        for (int i = 0; i < vcs.Length; i++)
-                        {
-                            var vci = vcs[i];
-                            if (vci == null) continue;
-                            var sr = srs.SalarySheetRowSet.LinkedRows[i];
-                            vci.VcrNext.CalcAndAddNextA(sr, v);
-                            if (PreparingReport) vci.AddRepRow(vt, "C", sr.GetPositionTitle());
-                        }
-
                     }
 
                     if (vt.DateEnd == pi.DateLast) break;
@@ -437,34 +490,14 @@ namespace KlonsA.Classes
 
                 if (vcs != null)
                 {
-                    v.DateStart = vt.DateStart;
-                    v.DateEnd = vt.DateEnd;
-                    v.Days = vt.Days;
-                    v.Hours = 0.0f;
-
-                    int ct = vcs.Where(d => d != null).Count();
-
+                    var vs = SplitToPositions(vt, vcs, null);  // equal shares, each with the person's days
                     for (int i = 0; i < vcs.Length; i++)
                     {
                         var vci = vcs[i];
                         if (vci == null) continue;
                         var sr = srs.SalarySheetRowSet.LinkedRows[i];
-
-                        r = 1.0M / (decimal)ct;
-                        v.Pay = KlonsData.RoundA(vt.Pay * r, 2);
-                    }
-
-                    Utils.MakeExactSum(vt.Pay, vcs,
-                        d => d.VcrCompensation.Pay,
-                        (d, val) => d.VcrCompensation.Pay = val);
-
-                    for (int i = 0; i < vcs.Length; i++)
-                    {
-                        var vci = vcs[i];
-                        if (vci == null) continue;
-                        var sr = srs.SalarySheetRowSet.LinkedRows[i];
-                        vci.VcrCompensation.CalcAndAddSplit(sr, v, CalcVer);
-                        if (PreparingReport) vci.AddRepRow(vt, "D", sr.GetPositionTitle());
+                        vci.VcrCompensation.CalcAndAddSplit(sr, vs[i], CalcVer);
+                        if (PreparingReport) vci.AddRepRow(vs[i], "D", sr.GetPositionTitle());
                     }
                 }
             }
@@ -475,6 +508,11 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>
+        /// Rebuilds the A/B/C/D subtotals of this (person-wide) instance by summing the per-position ones,
+        /// then overwrites the <b>day counts</b> with the person-wide figures - days must not be counted once
+        /// per position. Currently not called anywhere.
+        /// </summary>
         public void SumTotals(VacationCalcInfo[] vcs, VacationCalcInfo totalvc)
         {
             VcrPrevCurrent = new VacationCalcRow("A: izmaksāts iepriekš");
@@ -496,14 +534,62 @@ namespace KlonsA.Classes
             VcrNext.Days = totalvc.VcrNext.Days;
         }
 
+        /// <summary>
+        /// Splits one piece of the person's vacation (<paramref name="vt"/>) to the positions. Each position gets its own
+        /// row with the piece's dates and its own days and hours (<paramref name="fcount"/>; null: equal shares, each
+        /// with vt's days, as for block D); pay = vt.Pay × its hours / vt's hours (equal shares when vt has no hours),
+        /// rounded, and the shares are made to add up to vt.Pay. Null where the position has no calculator.
+        /// </summary>
+        private static VacationCalcRow[] SplitToPositions(VacationCalcRow vt, VacationCalcInfo[] vcs,
+            Action<int, VacationCalcRow> fcount)
+        {
+            var rows = new VacationCalcRow[vcs.Length];
+            int ct = vcs.Count(d => d != null);
+            for (int i = 0; i < vcs.Length; i++)
+            {
+                if (vcs[i] == null) continue;
+                var v = new VacationCalcRow();
+                v.DateStart = vt.DateStart;
+                v.DateEnd = vt.DateEnd;
+                if (fcount != null)
+                {
+                    fcount(i, v);
+                }
+                else
+                {
+                    v.Days = vt.Days;
+                    v.Hours = 0.0f;
+                }
+                decimal r = (fcount == null || vt.Hours == 0.0f) ?
+                    1.0M / (decimal)ct :
+                    (decimal)(v.Hours / vt.Hours);
+                v.Pay = KlonsData.RoundA(vt.Pay * r, 2);
+                rows[i] = v;
+            }
+            Utils.MakeExactSum(vt.Pay, rows.Where(d => d != null).ToArray(),
+                d => d.Pay, (d, val) => d.Pay = val);
+            return rows;
+        }
+
+        /// <summary>
+        /// Makes the per-position parts add up to the person-wide figures for <see cref="VcrPrev"/> and blocks
+        /// A–D. Only the money fields are balanced, not days and hours.
+        /// </summary>
         private void EnsureExactSum(VacationCalcInfo[] vx)
         {
             EnsureExactSum(vx, d => d.VcrPrev);
+            EnsureExactSum(vx, d => d.VcrPrevCurrent);
             EnsureExactSum(vx, d => d.VcrCurrent);
             EnsureExactSum(vx, d => d.VcrNext);
             EnsureExactSum(vx, d => d.VcrCompensation);
         }
 
+        /// <summary>
+        /// Ensures an exact sum for the money fields of one block: the whole residue goes to the <b>first</b>
+        /// non-zero part, so the parts add up exactly to <c>this</c> (the person-wide calculator). The residue is
+        /// a rounding cent. The outer loop repeats the same
+        /// work once per position; after the first pass the residue is 0, so the repeats change nothing.
+        /// </summary>
         private void EnsureExactSum(VacationCalcInfo[] vx,
             Func<VacationCalcInfo, VacationCalcRow> fget)
         {
@@ -517,6 +603,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>One money field: residue = total − sum of the parts, added to the first non-zero part.</summary>
         private void EnsureExactSum(VacationCalcRow v, VacationCalcInfo[] vx,
             Func<VacationCalcInfo, VacationCalcRow> fgetx,
             Func<VacationCalcRow, decimal> fget, Action<VacationCalcRow, decimal> fset)
@@ -533,6 +620,10 @@ namespace KlonsA.Classes
             if (v0 != null) fset(v0, fget(v0) + s);
         }
 
+        /// <summary>
+        /// Report mode: sets the printed captions ("<c>type: start - end</c>") for the vacation rows and
+        /// appends the four A/B/C/D subtotals, separated by an empty row.
+        /// </summary>
         private void PrepareRows()
         {
             foreach (var r in Rows)
@@ -548,6 +639,11 @@ namespace KlonsA.Classes
             Rows.Add(VcrCompensation);
         }
 
+        /// <summary>
+        /// Report mode, single position of a multi-position set: puts the person-wide rows under a "Kopā"
+        /// heading and this position's rows under its own name. No-op when there is nothing person-wide.
+        /// Currently not called anywhere (<see cref="PrepareListT"/> is used).
+        /// </summary>
         private void PrepareListB(SalarySheetRowInfo sr, VacationCalcInfo totalvc)
         {
             if (totalvc.Rows.Count == 0) return;
@@ -566,6 +662,10 @@ namespace KlonsA.Classes
             Rows = rows2;
         }
 
+        /// <summary>
+        /// Report mode, whole person: a "Kopsummas" heading with the person-wide rows, then one empty row +
+        /// position name + that position's rows per position.
+        /// </summary>
         private void PrepareListT(VacationCalcInfo[] vcs, string[] positions, VacationCalcInfo totalvc)
         {
             if (totalvc.Rows.Count == 0) return;
@@ -585,6 +685,11 @@ namespace KlonsA.Classes
             Rows = Rows2;
         }
 
+        /// <summary>
+        /// Takes the average pay rates from another vacation calculator. First caller wins - once
+        /// <see cref="P:KlonsA.Classes.VacationCalcInfo.IsAvPayCalcDone"/> is set the rates are frozen, which is
+        /// what keeps all positions of a person on one average-pay basis.
+        /// </summary>
         public void SetAvPayFrom(VacationCalcInfo vc)
         {
             if(vc.AvPayCalc != null) AvPayCalc = vc.AvPayCalc;
@@ -595,6 +700,7 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = vc.AvPayRateCalendarDay;
         }
 
+        /// <summary>Takes the average pay rates from a position calculation (same first-caller-wins rule).</summary>
         public void SetAvPayFrom(SalaryCalcInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -605,12 +711,14 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = sc.AvPayRateCalendarDay;
         }
 
+        /// <summary>Pushes the rates into a position calculation, but only if this side has established them.</summary>
         public void SetAvPayTo(SalaryCalcInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>Takes the average pay rates from the person calculation (same first-caller-wins rule).</summary>
         public void SetAvPayFrom(SalaryCalcTInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -621,12 +729,17 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = sc.AvPayRateCalendarDay;
         }
 
+        /// <summary>Pushes the rates into the person calculation, but only if this side has established them.</summary>
         public void SetAvPayTo(SalaryCalcTInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>
+        /// Gets the average pay rates: keeps the ones already supplied, otherwise runs a fresh
+        /// <see cref="AvPayCalcInfo"/> over the row.
+        /// </summary>
         public ErrorList GetAvPayCalc(SalarySheetRowInfo sr)
         {
             if (IsAvPayCalcDone) return new ErrorList();
@@ -640,6 +753,24 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// <para>
+        /// Writes the result onto a <see cref="SalaryInfo"/> (a position's, or the person total's), i.e. onto
+        /// the <c>_VACATION_*</c> columns of the salary row.
+        /// </para>
+        /// <para>
+        /// Note how the blocks map: block A goes to the "PREV" columns (information: vacation of this month paid
+        /// earlier; <c>_VACATION_IIN_PREV</c> is written again by CorrectVacCash once A's IIN is known),
+        /// block B plus D to the "CURRENT" columns (days = B days + compensation days), and block C to
+        /// the "NEXT" columns - that is the advance which the <b>following</b> period will pick up through
+        /// <see cref="AdvancePrev"/> and <see cref="VcrPrev"/>.
+        /// </para>
+        /// <para>
+        /// The advance columns are only initialised here: <c>SalaryCalcInfo</c> / <c>SalaryCalcTInfo</c> later set
+        /// <c>_VACATION_ADVANCE_CURRENT = -_VACATION_ADVANCE_PREV</c> (the earlier advance is netted off this
+        /// payout) and <c>_VACATION_ADVANCE_NEXT = _VACATION_CASH_NEXT</c> (the net advance paid now).
+        /// </para>
+        /// </summary>
         public void WriteTo(SalaryInfo si)
         {
             si._VACATION_ADVANCE_PREV = AdvancePrev;
@@ -670,15 +801,27 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// Block C - the vacation <b>advance</b> for vacation used after the current period. Because it can cover
+    /// several following months, the pieces are kept per month (key = <c>year * 12 + month - 1</c>) and each
+    /// month is counted and taxed on its own, since the following months have their own timesheets and their
+    /// own <see cref="CalcRInfo"/> (rates and exemptions).
+    /// </summary>
     public class VacationNextCalcRow : VacationCalcRow
     {
+        /// <summary>The per-month pieces, keyed by <c>year * 12 + month - 1</c>.</summary>
         public Dictionary<int, VacationCalcRow> PerMonth = new Dictionary<int, VacationCalcRow>();
 
+        /// <summary>Empty block C row with its printed caption.</summary>
         public VacationNextCalcRow(string caption = "")
         {
             Caption = caption;
         }
 
+        /// <summary>
+        /// Calculates one month's piece of the advance (pay = rate x days), adds it to this row and to that
+        /// month's piece, creating the month piece if needed.
+        /// </summary>
         public void CalcAndAddNext(SalarySheetRowInfo sr, VacationCalcRow v,
             decimal AvPayRateDay)
         {
@@ -699,6 +842,10 @@ namespace KlonsA.Classes
             vcmt.Add(v);
         }
 
+        /// <summary>
+        /// Same as <see cref="CalcAndAddNext"/> but for a piece whose <b>pay is already fixed</b> (the
+        /// per-position split) - only the accumulation happens here, not the rate calculation.
+        /// </summary>
         public void CalcAndAddNextA(SalarySheetRowInfo sr, VacationCalcRow v)
         {
             Add(v);
@@ -716,6 +863,18 @@ namespace KlonsA.Classes
             vcmt.Add(v);
         }
 
+        /// <summary>
+        /// <para>
+        /// Finishes block C: recomputes the totals from the per-month pieces, then computes DNS / used IIN
+        /// exemptions / IIN / cash for every month separately (a month may fall in a different tax year or have
+        /// different exemptions), and finally splits those amounts across the positions
+        /// in proportion to their block C pay (<c>PayFx.SplitAndRound</c>), into the positions' block C rows.
+        /// </para>
+        /// <para>
+        /// For a single row (or for the person-wide instance when <paramref name="vcs"/> is null) the splitting
+        /// step is skipped.
+        /// </para>
+        /// </summary>
         public void CalcAll(SalarySheetRowInfo sr, VacationCalcInfo[] vcs, int calcver)
         {
             Days = 0.0f;
@@ -748,7 +907,7 @@ namespace KlonsA.Classes
             {
                 var vci = vcs[i];
                 if (vci == null) continue;
-                var vcri = vci.VcrCompensation;
+                var vcri = vci.VcrNext;
                 vcrms[i] = vcri;
                 var pfx1 = new PayFx();
                 pfx1.Pay = vcri.Pay;
@@ -771,6 +930,11 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// Computes the DNS/IIN/cash of ONE piece of the advance (usually one month) with its own
+        /// <see cref="CalcRInfo"/> over the piece's date range, and stores them on the piece.
+        /// Progressive-rate periods get no IIN exemptions applied here.
+        /// </summary>
         public PayFx CalcAll(SalarySheetRowInfo sr, VacationCalcRow v, int calcver)
         {
             var cri = new CalcRInfo(false, calcver);
@@ -796,29 +960,52 @@ namespace KlonsA.Classes
     }
 
 
+    /// <summary>
+    /// One counted vacation - either a single vacation in the report, or one of the A/B/C/D subtotals.
+    /// <see cref="Days"/> is the number of plan work days (including weekday public holidays, ISSUES.md #A-35) inside
+    /// the vacation (counted from the timesheet), <see cref="Hours"/> the planned hours of those days - the hours are what the per-position
+    /// split is based on.
+    /// </summary>
     public class VacationCalcRow
     {
+        /// <summary>True for a totals row.</summary>
         public bool IsTotal = false;
+        /// <summary>Position this row belongs to (report mode).</summary>
         public string Position { get; set; } = "";
+        /// <summary>Block letter in the report - "A"/"B"/"C"/"D".</summary>
         public string Type { get; set; } = "";
+        /// <summary>Printed caption.</summary>
         public string Caption { get; set; } = "";
+        /// <summary>First day of the vacation part.</summary>
         public DateTime DateStart { get; set; }
+        /// <summary>Last day of the vacation part.</summary>
         public DateTime DateEnd { get; set; }
+        /// <summary>Counted vacation days (plan work days and weekday public holidays).</summary>
         public float Days { get; set; } = 0.0f;
+        /// <summary>Planned hours of those days - the basis of the per-position split.</summary>
         public float Hours { get; set; } = 0.0f;
+        /// <summary>The average pay rate used (day or calendar-day rate).</summary>
         public decimal AvPayRate { get; set; } = 0.0M;
+        /// <summary>Vacation pay (rate x days).</summary>
         public decimal Pay { get; set; } = 0.0M;
+        /// <summary>Employee SSI contribution on it (<c>RateDNSN%</c> of the pay).</summary>
         public decimal DNS { get; set; } = 0.0M;
+        /// <summary>IIN exemptions available before using them.</summary>
         public decimal BeforeIINEX { get; set; } = 0.0M;
+        /// <summary>IIN exemptions actually used.</summary>
         public decimal IINEX { get; set; } = 0.0M;
+        /// <summary>IIN withheld.</summary>
         public decimal IIN { get; set; } = 0.0M;
+        /// <summary>Net amount paid.</summary>
         public decimal Cash { get; set; } = 0.0M;
 
+        /// <summary>Empty row with its printed caption.</summary>
         public VacationCalcRow(string caption = "")
         {
             Caption = caption;
         }
 
+        /// <summary>Copies every field from another row.</summary>
         public void SetFrom(VacationCalcRow vr)
         {
             IsTotal = vr.IsTotal;
@@ -838,6 +1025,7 @@ namespace KlonsA.Classes
             Cash = vr.Cash;
         }
 
+        /// <summary>Adds all the numbers of another row into this one.</summary>
         public void Add(VacationCalcRow vr)
         {
             Days += vr.Days;
@@ -851,6 +1039,11 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Calculates the pay of a counted vacation from scratch (<b>rate x days</b>), derives the DNS from
+        /// <c>CalcRInfo.RateDNSN</c> for the vacation's date range, and accumulates it into this row.
+        /// Used for the person-wide rows of blocks A, B and D.
+        /// </summary>
         public void CalcAndAdd(SalarySheetRowInfo sr, VacationCalcRow v,
             decimal AvPayRateDay, int calcver)
         {
@@ -863,6 +1056,10 @@ namespace KlonsA.Classes
             Add(v);
         }
 
+        /// <summary>
+        /// Like <see cref="CalcAndAdd"/> but the <b>pay is already fixed</b> (the per-position split of the
+        /// person-wide amount), so only the DNS/cash are derived here.
+        /// </summary>
         public void CalcAndAddSplit(SalarySheetRowInfo sr, VacationCalcRow v, int calcver)
         {
             var pcri = new CalcRInfo(false, calcver);

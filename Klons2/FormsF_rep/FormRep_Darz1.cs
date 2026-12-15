@@ -16,6 +16,11 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Income/expense journal (saimnieciskās darbības ieņēmumu un izdevumu uzskaites žurnāls) required from
+    /// natural-person taxpayers: money postings grouped into the statutory columns by IIN code (LIE, NIE, LIZ …)
+    /// and money account (KA/BA/CN). Four layouts (SP_F_REP_DARZ_1..4).
+    /// </summary>
     public partial class FormRep_Darz1 : MyFormBaseF
     {
         public FormRep_Darz1()

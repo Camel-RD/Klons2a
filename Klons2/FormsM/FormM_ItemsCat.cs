@@ -16,6 +16,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Item categories (a tree by code prefix): income/expense accounts ACC6/ACC7, the "services" and "produced"
+    /// flags, and a stock costing method. The costing method is stored but never used: cost is always FIFO
+    /// (see ISSUES.md #M-7).</summary>
     public partial class FormM_ItemsCat : MyFormBaseF
     {
         public FormM_ItemsCat()
@@ -46,6 +49,9 @@ namespace KlonsM.FormsM
         private string FilterText = null;
 
 
+        /// <summary>
+        /// Picker positioned on a category code; returns the chosen code, or null on cancel.
+        /// </summary>
         public static string GetItemsCatCode(string code)
         {
             var fm = new FormM_ItemsCat();
@@ -56,6 +62,9 @@ namespace KlonsM.FormsM
             return fm.SelectedCode;
         }
 
+        /// <summary>
+        /// Picker positioned on a category code; returns the chosen category's ID.
+        /// </summary>
         public static int? GetItemsCatId(string code)
         {
             var fm = new FormM_ItemsCat();
@@ -114,6 +123,10 @@ namespace KlonsM.FormsM
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// Account picker for the category's income account ACC6 (sales revenue) and expense account ACC7 (cost of goods
+        /// sold); PVNCalc/DataTasks.GetAccT use them where a posting scheme has the income/expense placeholder.
+        /// </summary>
         public void GetAccountCode()
         {
             if (!CanEditCurrentCell()) return;
@@ -138,6 +151,7 @@ namespace KlonsM.FormsM
                 bsItemsCat.RemoveFilter();
                 return;
             }
+            // The text goes into the filter expression unescaped: a quote or [ ] * in it makes the filter fail.
             bsItemsCat.Filter = $"NAME LIKE '*{filtertext}*' OR CODE LIKE '*{filtertext}*'";
         }
 
@@ -148,8 +162,6 @@ namespace KlonsM.FormsM
             if (bsItemsCat.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsItemsCat.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsItemsCat.Count - 1 && forward) return -1;
             var rv = bsItemsCat[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -224,6 +236,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Saves the list: new rows get IDs from the generators first (DataTasks.SetNewIDs).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRows.EndEditX()) return false;
@@ -261,6 +276,9 @@ namespace KlonsM.FormsM
             SaveData();
         }
 
+        /// <summary>
+        /// Row ID 1 is the "not set" placeholder category; it can't be edited or deleted.
+        /// </summary>
         private bool IsRow0(int rownr)
         {
             if (rownr == dgvRows.NewRowIndex) return false;

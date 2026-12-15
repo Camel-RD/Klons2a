@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>List of salary sheets in the loaded period; creates sheets for a month from templates or empty, deletes sheets.</summary>
     public partial class FormA_SalarySheets : MyFormBaseF
     {
         public FormA_SalarySheets()
@@ -30,6 +31,9 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>
+        /// Ends edits, assigns real IDs and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvSar.EndEditX()) return false;
@@ -82,6 +86,10 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Adds an empty sheet: next number of the year, from the 1st of the month to <paramref name="dt2"/>; interim
+        /// (IS_TEMP) as chosen.
+        /// </summary>
         private void AddNew(int yr, int mt, DateTime dt2, bool istemp, string iddep, string descr)
         {
             var table_algu_lapas = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -97,6 +105,9 @@ namespace KlonsA.Forms
             table_algu_lapas.Rows.Add(new_dr);
         }
 
+        /// <summary>
+        /// Sheets for the month from all templates or one (DataTasks.MakeSalarySheetsFromTemplate); shows errors, saves.
+        /// </summary>
         private void MakeListFromSH(int yr, int mt, int idsh = int.MinValue)
         {
             var err = DataTasks.MakeSalarySheetsFromTemplate(yr, mt, idsh);
@@ -107,6 +118,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// New sheet(s) from the dialog: empty, from all templates or from one. Saves.
+        /// </summary>
         public void MakeList()
         {
             if (!SaveBeforeProceed()) return;
@@ -128,6 +142,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Opens (or activates) the salary sheet form on the current sheet.
+        /// </summary>
         public void OpenCurrent()
         {
             if (bsSar.Current == null) return;
@@ -140,6 +157,10 @@ namespace KlonsA.Forms
             f.SelectSheet(dr.ID);
         }
 
+        /// <summary>
+        /// Deletes the current sheet with its rows (DataTasks.DeleteSalarySheet), only while the salary sheet form is closed;
+        /// asks first, saves.
+        /// </summary>
         public void DeleteCurrent()
         {
             if (bsSar.Current == null || !IsSheetFormClosed()) return;
@@ -158,6 +179,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// A sheet must start on the 1st of its month and end within it: at the month end for an ordinary sheet, before it
+        /// for an interim sheet (starpaprēķins).
+        /// </summary>
         private void dgvSar_RowValidating(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (IsLoading) return;
@@ -191,6 +216,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// False (with a message) while the salary sheet form is open.
+        /// </summary>
         public bool IsSheetFormClosed()
         {
             if (MyMainForm.FindForm(typeof(FormA_SalarySheet)) != null)
@@ -211,6 +239,9 @@ namespace KlonsA.Forms
             if (!IsSheetFormClosed() || !AskCanDelete()) e.Cancel = true;
         }
 
+        /// <summary>
+        /// Ctrl+Del deletes, Shift+Ins creates sheets.
+        /// </summary>
         private void dgvSar_KeyDown(object sender, KeyEventArgs e)
         {
             if (dgvSar.CurrentCell == null) return;
@@ -228,6 +259,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// F5 in the department column: department picker.
+        /// </summary>
         private void dgvSar_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvSar.CurrentRow == null || dgvSar.CurrentRow.IsNewRow ||
@@ -256,6 +290,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Department picker for the current sheet.
+        /// </summary>
         public void GetIDDepFromDialog()
         {
             if (bsSar.Count == 0 || bsSar.Current == null) return;
@@ -292,6 +329,10 @@ namespace KlonsA.Forms
             MakeList();
         }
 
+        /// <summary>
+        /// Dates typed must be valid, in the sheet's month, and from ≤ to (the row check adds the 1st-of-month and
+        /// end-date rules).
+        /// </summary>
         private void dgvSar_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex == dgvSar.NewRowIndex) return;

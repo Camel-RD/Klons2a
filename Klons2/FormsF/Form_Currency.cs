@@ -12,6 +12,11 @@ using KlonsLIB.Data;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Exchange rates (F_CURRENCY) by currency and date, stored as EUR per one unit of the currency (posting
+    /// EUR amount = currency amount × rate). A rate must exist for each foreign-currency document date and for
+    /// the end date of FX revaluation reports; Form_Docs asks for a missing one. Can be filtered by date.
+    /// </summary>
     public partial class Form_Currency : MyFormBaseF
     {
         public Form_Currency()

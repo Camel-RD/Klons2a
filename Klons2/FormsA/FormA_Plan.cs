@@ -16,6 +16,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Work-time plans' calendars (kalendāra plāns): planned working days/hours for each plan and month, generated from the calendar and holidays.</summary>
     public partial class FormA_Plan : MyFormBaseF
     {
         public FormA_Plan()
@@ -70,6 +71,7 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.TIMESHEET.ColumnChanged -= TIMESHEET_ColumnChanged;
         }
 
+        /// <summary>DataTable rule while the form is open: K1 = sum of the day hours (values outside 0..24 are codes).</summary>
         private void TIMESHEET_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column == MyData.DataSetKlonsA.TIMESHEET.K1Column) return;
@@ -114,6 +116,8 @@ namespace KlonsA.Forms
             dgvPlans.InvalidateCell(colnr, rownr);
         }
 
+        /// <summary>A plan row can be deleted if no timesheet line of that month uses the plan (a night row always, when the
+        /// plan has no night work).</summary>
         private bool CanDelete(KlonsADataSet.TIMESHEETRow dr)
         {
             var table_tr = MyData.DataSetKlonsA.TIMESHEET_LISTS_R;
@@ -219,6 +223,7 @@ namespace KlonsA.Forms
             dgvPlans.AutoResizeColumns();
         }
 
+        /// <summary>Creates the month's plan rows from the calendar (DataTasks.MakePlans), if none exist yet.</summary>
         public void MakePlans()
         {
             dgvPlans.AllowUserToAddRows = false;
@@ -363,6 +368,8 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Day cell input "code hours" (e.g. "S", "DS 7"): sets the day code and the hours; days off and
+        /// holidays get 0 hours.</summary>
         private void dgvPlans_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex >= dgcV1.Index && e.ColumnIndex <= dgcV31.Index)
@@ -408,12 +415,13 @@ namespace KlonsA.Forms
             e.Row.Cells[dgcMT.Index].Value = PMonth;
         }
 
+        /// <summary>Context menu: sets the day code of the cell (group day plans only).</summary>
         private void cmsMenuMarkDay_ItemClicked(object sender, ToolStripItemClickedEventArgs e)
         {
             if (bsPlans.Current == null || dgvPlans.CurrentCell == null || dgvPlans.CurrentRow.IsNewRow) return;
             var menuitems = new[] { miDD, miBD, miSD, miSDDD, miDDSD };
             var daycodes = new[] {EDayPlanId.DD, EDayPlanId.BD,
-                EDayPlanId.SD, EDayPlanId.DDSD, EDayPlanId.SDDD };
+                EDayPlanId.SD, EDayPlanId.SDDD, EDayPlanId.DDSD };
 
             int i, k = -1;
             for (i = 0; i < menuitems.Length; i++)
@@ -553,6 +561,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Refills the current plan row from the calendar (DataTasks.FillPlans).</summary>
         private void miFillRow_Click(object sender, EventArgs e)
         {
             if (!Validate()) return;

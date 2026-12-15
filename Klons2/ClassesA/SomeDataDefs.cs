@@ -9,7 +9,10 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+        // Old copy of the salary enums; the live definitions are in Klons2.DataSets/Classes/SomeDataDefsA.cs.
     /*
+    // Enumerations and code lists of the salary module (salary types, bonus kinds/bases, plan types, sheet row
+    // types and kinds, relief kinds) plus helpers that convert timesheet day codes to and from text.
     public enum ESalaryType
     {
         Month,
@@ -170,6 +173,9 @@ namespace KlonsA.Classes
     }
     */
 
+    /// <summary>
+    /// Key/text pair for combo boxes (short key).
+    /// </summary>
     public class MyListItemInt16
     {
         public Int16 Key { get; set; } = 0;
@@ -182,6 +188,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// Key/text pair for combo boxes (int key).
+    /// </summary>
     public class MyListItemInt
     {
         public int Key { get; set; } = 0;
@@ -194,6 +203,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// Key/text pair for combo boxes (nullable key).
+    /// </summary>
     public class MyListItemIntN
     {
         public int? Key { get; set; } = 0;
@@ -206,10 +218,19 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// <para>Salary module rules on codes: display strings and parsing of plan/fact day codes, which fact codes are
+    /// work days, vacation, sick leave, which may be changed or have hours, which fact fits a plan, the day code an event
+    /// implies, which events need which fields, and which bases are allowed for percentage additions. Also the fixed
+    /// lists for combo boxes.</para>
+    /// </summary>
     public class SomeDataDefs
     {
         public static KlonsData MyData { get { return KlonsData.St; } }
 
+        /// <summary>
+        /// Builds the fixed combo-box lists (plan kinds, timesheet row kinds, % or €, pay-list payment types, ...).
+        /// </summary>
         static SomeDataDefs()
         {
             LaikaPlanuSarK1 = MakeListA("0", "grupas", "1", "individuāls");
@@ -280,13 +301,26 @@ namespace KlonsA.Classes
                 "3", "cits");
         }
 
+        /// <summary>
+        /// Short display strings for a day off, a holiday, a holiday on a day off.
+        /// </summary>
         public const string IdBrivdienaStr = "br";
         public const string IdSvetkuDienaStr = "sv";
         public const string IdSvetkuDienaBrivdienaStr = "sb";
 
+        /// <summary>
+        /// Work-time plan kind (TIMEPLAN_LIST.KIND1): five-day week.
+        /// </summary>
         public const int Id5DienuNedela = 0;
+        /// <summary>
+        /// Work-time plan kind: six-day week (Saturday short).
+        /// </summary>
         public const int Id6DienuNedela = 1;
 
+        /// <summary>
+        /// Display code of a plan day: D work day, B day off, S holiday on a day off, SD holiday on a weekday, DS work on a
+        /// holiday.
+        /// </summary>
         public static string GetPlanIdStr(EDayPlanId daycode)
         {
             switch (daycode)
@@ -300,6 +334,9 @@ namespace KlonsA.Classes
             }
             return null;
         }
+        /// <summary>
+        /// Plan day code from its display code (Error if unknown).
+        /// </summary>
         public static EDayPlanId GetPlanStrId(string daycode)
         {
             switch (daycode)
@@ -314,6 +351,9 @@ namespace KlonsA.Classes
             return EDayPlanId.Error;
         }
 
+        /// <summary>
+        /// Display code of a fact day ("-" = not employed).
+        /// </summary>
         public static string GetFactIdStr(EDayFactId daycode)
         {
             switch (daycode)
@@ -344,6 +384,9 @@ namespace KlonsA.Classes
             return null;
         }
 
+        /// <summary>
+        /// Fact day code from its display code, case-insensitive (Error if unknown).
+        /// </summary>
         public static EDayFactId GetFactStrId(string daycode)
         {
             if (daycode == null)
@@ -389,11 +432,17 @@ namespace KlonsA.Classes
         public static List<MyListItemInt> PaylistTpPay { private set; get; } = null;
 
 
+        /// <summary>
+        /// List from key/text pairs (short keys).
+        /// </summary>
         public static List<MyListItemInt16> MakeListA(params string[] data)
         {
             return MakeListA1(data);
         }
 
+        /// <summary>
+        /// List from key/text pairs; empty if the count is odd.
+        /// </summary>
         public static List<MyListItemInt16> MakeListA1(string[] data)
         {
             var list = new List<MyListItemInt16>();
@@ -406,11 +455,17 @@ namespace KlonsA.Classes
             return list;
         }
 
+        /// <summary>
+        /// List from key/text pairs (int keys).
+        /// </summary>
         public static List<MyListItemInt> MakeListB(params string[] data)
         {
             return MakeListB1(data);
         }
 
+        /// <summary>
+        /// List from key/text pairs; empty if the count is odd.
+        /// </summary>
         public static List<MyListItemInt> MakeListB1(string[] data)
         {
             var list = new List<MyListItemInt>();
@@ -424,6 +479,9 @@ namespace KlonsA.Classes
         }
 
         public static string[] WeekDayStr = new[] { "pr", "ot", "tr", "ce", "pk", "se", "sv" };
+        /// <summary>
+        /// Weekday abbreviations (pr..sv) for the days of a month; empty after the month's end.
+        /// </summary>
         public static string[] GetDaysStr(int[] days)
         {
             string[] wds = new string[31];
@@ -441,12 +499,18 @@ namespace KlonsA.Classes
             return wds;
         }
 
+        /// <summary>
+        /// Night plan or night fact row.
+        /// </summary>
         public static bool IsKindNight(EKind1 k)
         {
             return k == EKind1.PlanIndividualNight ||
                 k == EKind1.PlanGroupaNight ||
                 k == EKind1.FactNight;
         }
+        /// <summary>
+        /// Any plan row (group or individual, day or night).
+        /// </summary>
         public static bool IsKindPlan(EKind1 k)
         {
             return
@@ -456,6 +520,9 @@ namespace KlonsA.Classes
                 k == EKind1.PlanIndividualNight;
         }
 
+        /// <summary>
+        /// val is one of the list.
+        /// </summary>
         public static bool IsDayFactIdIN(EDayFactId val, params EDayFactId[] list)
         {
             if (list == null || list.Length == 0) return false;
@@ -464,73 +531,117 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Plan day is a holiday (on a day off, on a weekday, or worked).
+        /// </summary>
         public static bool IsPlanHoliday(EDayPlanId vv)
         {
             return vv == EDayPlanId.DDSD || vv == EDayPlanId.SD ||
                 vv == EDayPlanId.SDDD;
         }
 
+        /// <summary>
+        /// Plan day is a work day (incl. work planned on a holiday); a weekday holiday (SDDD) is not.
+        /// </summary>
         public static bool IsPlanWorkday(EDayPlanId vv)
         {
             return vv == EDayPlanId.DDSD || vv == EDayPlanId.DD;
         }
 
+        /// <summary>
+        /// Fact day with work time: work day, shortened pre-holiday day, work on a holiday, business trip (also on a
+        /// holiday).
+        /// </summary>
         public static bool IsDayForWork(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.D, EDayFactId.DS, EDayFactId.DP, 
                 EDayFactId.K, EDayFactId.KS);
         }
 
+        /// <summary>
+        /// Any kind of vacation (paid, unpaid, study, maternity, paternity, childcare).
+        /// </summary>
         public static bool IsDayVacation(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.A, EDayFactId.AB, EDayFactId.AC,
                 EDayFactId.AD, EDayFactId.AM, EDayFactId.AN, EDayFactId.AP);
         }
 
+        /// <summary>
+        /// Annual paid vacation (A) only; paid study leave (AM) is paid as an average-pay day instead.
+        /// </summary>
         public static bool IsDayPaidVacation(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.A);
         }
 
+        /// <summary>
+        /// Annual paid vacation event (the only one VacationCalcInfo prices).
+        /// </summary>
         public static bool IsEventPaidVacation(EEventId vv)
         {
             return vv == EEventId.Atvaļinājums;
         }
 
+        /// <summary>
+        /// Sick sheet A, sheet B, or work accident.
+        /// </summary>
         public static bool IsSickDay(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.SA, EDayFactId.SB, EDayFactId.SN);
         }
 
+        /// <summary>
+        /// Fact codes the user may set or replace (work, day off, business trip, absence, average-pay day, holiday).
+        /// Event-derived codes (vacation, sick leave, not employed) can't be overridden.
+        /// </summary>
         public static bool CanChangeDayId(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.D, EDayFactId.DP, EDayFactId.DS, 
                 EDayFactId.B, EDayFactId.K, EDayFactId.KS, EDayFactId.N, EDayFactId.V, EDayFactId.S);
         }
 
+        /// <summary>
+        /// Same as CanChangeDayId.
+        /// </summary>
         public static bool CanEditFact(EDayFactId vv)
         {
             return CanChangeDayId(vv);
         }
 
+        /// <summary>
+        /// Plan days that may have hours: work days, work on a holiday, and weekday holidays (their hours are what
+        /// average pay is paid for).
+        /// </summary>
         public static bool CanPlanHaveHours(EDayPlanId vv)
         {
             return vv == EDayPlanId.DD || vv == EDayPlanId.DDSD ||
                 vv == EDayPlanId.SDDD;
         }
 
+        /// <summary>
+        /// Fact days that carry worked hours.
+        /// </summary>
         public static bool CanFactHaveHours(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.D, EDayFactId.DP, EDayFactId.DS, 
                 EDayFactId.K, EDayFactId.KS);
         }
 
+        /// <summary>
+        /// Fact days whose hours the user may edit (same set as CanFactHaveHours).
+        /// </summary>
         public static bool CanEditHours(EDayFactId vv)
         {
             return IsDayFactIdIN(vv, EDayFactId.D, EDayFactId.DP, EDayFactId.DS,
                 EDayFactId.K, EDayFactId.KS);
         }
 
+        /// <summary>
+        /// Whether a fact code fits a plan code: no absence/average-pay/holiday codes on a holiday on a day off or on
+        /// work planned on a holiday; no absence, average-pay, holiday or holiday-work codes on a day off; no absence or
+        /// day off on a weekday holiday.
+        /// </summary>
         public static bool CanPlanHaveFact(EDayPlanId dp, EDayFactId df)
         {
             switch (dp)
@@ -556,6 +667,14 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// <para>Fact code implied by the day's mark and event (EventsInfo): X outside employment, the event's code for
+        /// vacation/sick leave, D otherwise. The plan code is not looked at here; CheckDarbaLaiksEvents keeps the holiday code
+        /// on a weekday holiday inside a sick leave A.</para>
+        /// <para>Codes for absence (N), business trip (K) and average-pay days (V) are mapped too, but EventsInfo only marks
+        /// vacation and sick-leave events, so these never reach here. That is intended: N/K/V days are marked by hand in
+        /// the timesheet and the events are optional records (ISSUES.md #A-39).</para>
+        /// </summary>
         public static EDayFactId GetDayCodeForEvent(EPeriodId p, EEventId ev)
         {
             if (p == EPeriodId.None) return EDayFactId.None;
@@ -580,6 +699,9 @@ namespace KlonsA.Classes
             return EDayFactId.Error;
         }
 
+        /// <summary>
+        /// Events with a from–to period (vacations, sick leave, absence, business trip, average-pay days).
+        /// </summary>
         public static bool IsFromToEvent(EEventId ev)
         {
             switch (ev)
@@ -602,6 +724,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Events with a payment date (DATE3): annual vacation and paid study leave.
+        /// </summary>
         public static bool EventHasPayDate(EEventId ev)
         {
             switch (ev)
@@ -613,6 +738,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Events that need a report code (ziņu kods) for the VID/VSAA reports.
+        /// </summary>
         public static bool EventHasSCode(EEventId ev)
         {
             switch (ev)
@@ -631,6 +759,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Events that need an occupation code (profesijas kods).
+        /// </summary>
         public static bool EventHasOccCode(EEventId ev)
         {
             switch (ev)
@@ -643,6 +774,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Any vacation event.
+        /// </summary>
         public static bool EventIsVacation(EEventId ev)
         {
             switch (ev)
@@ -660,6 +794,10 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Parses a grid entry like "D8", "8" or "B" into a plan code and hours (code None when only hours are
+        /// given). Hours are parsed with the current culture.
+        /// </summary>
         public static bool ParsePlanDayStr(string fs, out EDayPlanId daycode, out float hours)
         {
             daycode = EDayPlanId.None;
@@ -698,6 +836,9 @@ namespace KlonsA.Classes
             return float.TryParse(hoursstr, out hours);
         }
 
+        /// <summary>
+        /// Parses a fact grid entry the same way.
+        /// </summary>
         public static bool ParseFactDayStr(string fs, out EDayFactId daycode, out float hours)
         {
             daycode = EDayFactId.None;
@@ -737,6 +878,10 @@ namespace KlonsA.Classes
             return float.TryParse(hoursstr, out hours);
         }
 
+        /// <summary>
+        /// Default fact code for a plan code: work day → D, day off or holiday on a day off → B, work on a holiday → DS,
+        /// weekday holiday → S (paid at average earnings).
+        /// </summary>
         public static EDayFactId PlanIdToFactId(EDayPlanId planid)
         {
             switch (planid)
@@ -750,6 +895,9 @@ namespace KlonsA.Classes
             return EDayFactId.Error;
         }
 
+        /// <summary>
+        /// Addition types subject to social insurance.
+        /// </summary>
         public static bool HasSAI(EBonusType e)
         {
             return e == EBonusType.Taxed ||
@@ -757,6 +905,9 @@ namespace KlonsA.Classes
                 e == EBonusType.LiTaxed || 
                 e == EBonusType.HiTaxed;
         }
+        /// <summary>
+        /// Addition types subject to IIN (NoSAI included, though retired).
+        /// </summary>
         public static bool HasIIN(EBonusType e)
         {
             return e == EBonusType.Taxed ||
@@ -767,6 +918,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Allowed bases for percentage additions, by type (see GetAllowedEBonusFrom).
+        /// </summary>
         public static EBonusFrom[] AllowedEBonusFrom0 = new EBonusFrom[] { };
 
         public static EBonusFrom[] AllowedEBonusFrom1 = 
@@ -784,11 +938,23 @@ namespace KlonsA.Classes
                 EBonusFrom.FromPayBeforeSAI, EBonusFrom.FromPayAfterSAI,
                 EBonusFrom.FromPayBeforeIIN, EBonusFrom.FromPayAfterIIN };
 
+        // Untaxed additions: not "after IIN" (it would be added after the payable amount is computed; only deductions
+        // use that base, owner).
+        public static EBonusFrom[] AllowedEBonusFrom3NT =
+            new[] { EBonusFrom.FromMonthSalary, EBonusFrom.FromPay,
+                EBonusFrom.FromPayAndVacSick,
+                EBonusFrom.FromPayBeforeSAI, EBonusFrom.FromPayAfterSAI,
+                EBonusFrom.FromPayBeforeIIN };
+
         public static EBonusFrom[] AllowedEBonusFromP =
             new[] { EBonusFrom.FromMonthSalary, EBonusFrom.FromPay,
                 EBonusFrom.FromPayAndVacSick,
                 EBonusFrom.FromPayBeforeSAI};
 
+        /// <summary>
+        /// Bases offered in the forms for a percentage addition of the given type. FromPayBeforeIIN (untaxed additions and
+        /// after-tax deductions) is applied right after CalcIIN, on the IIN base.
+        /// </summary>
         public static EBonusFrom[] GetAllowedEBonusFrom(EBonusType bt)
         {
             switch (bt)
@@ -802,6 +968,7 @@ namespace KlonsA.Classes
                     return AllowedEBonusFrom2;
 
                 case EBonusType.NotTaxed:
+                    return AllowedEBonusFrom3NT;
                 case EBonusType.MinusAfterIIN:
                     return AllowedEBonusFrom3;
 
@@ -817,6 +984,9 @@ namespace KlonsA.Classes
                     return AllowedEBonusFrom0;
             }
         }
+        /// <summary>
+        /// Short text of an addition type for the report.
+        /// </summary>
         public static string GetEBonusText(EBonusType bt)
         {
             switch (bt)
@@ -840,6 +1010,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Short text of a percentage base for the report.
+        /// </summary>
         public static string GetEBonusFromString(EBonusFrom bf)
         {
             switch (bf)
@@ -858,6 +1031,9 @@ namespace KlonsA.Classes
         }
     
 
+        /// <summary>
+        /// Combo items (ID, description from A_PLUSMINUS_FROM) for the given bases.
+        /// </summary>
         public static MyListItemInt[] GetBonusFromItems(EBonusFrom[] bfs)
         {
             if(bfs == null || bfs.Length == 0)
@@ -874,6 +1050,9 @@ namespace KlonsA.Classes
             return ret.ToArray();
         }
 
+        /// <summary>
+        /// Same, with nullable keys.
+        /// </summary>
         public static MyListItemIntN[] GetBonusFromItemsN(EBonusFrom[] bfs)
         {
             if (bfs == null || bfs.Length == 0)

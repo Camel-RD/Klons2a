@@ -14,10 +14,16 @@ using KlonsLIB.Misc;
 
 namespace KlonsM.Classes;
 
+// Converts warehouse invoices and credit notes to UBL e-invoices (UblSharp; Peppol BIS style): parties,
+// lines, VAT categories derived from the partner VAT type and rate, totals; GetXML serialises them.
 public static class EInvoiceTools
 {
-    public static decimal Round(decimal val, int k) => Math.Round(val, k, MidpointRounding.AwayFromZero);
+    public static decimal Round(decimal val, int k) => Math.Round(val, k, MidpointRounding.AwayFromZero);  // half away from zero, as in the rest of the warehouse module
 
+    /// <summary>
+    /// The document's counterparty: the receiving store if it is a Partneris, otherwise the issuing store. With a
+    /// "Citi" counterparty this returns our own warehouse (ISSUES.md #M-2).
+    /// </summary>
     public static KlonsMDataSet.M_STORESRow GetPartnerType(KlonsMDataSet.M_DOCSRow dr_doc)
     {
         if (dr_doc.XStoreInType == KlonsM.Classes.EStoreType.Partneris)
@@ -26,6 +32,14 @@ public static class EInvoiceTools
             return dr_doc.M_STORESRowByFK_M_DOCS_IDSTOREOUT1;
     }
 
+    /// <summary>
+    /// Builds a UBL 2.1 invoice (Peppol BIS Billing 3.0 / EN 16931): ID = series + number, type 380, buyer reference =
+    /// the partner's registration number, our company as supplier, the partner as customer, lines in IDSEQ order, VAT
+    /// breakdown and totals. With includeallowance the line price is the list price PRICE0 and the discount is an
+    /// allowance (or a charge, if positive); otherwise the price is the net price PRICE. Line amounts are TPRICE; the
+    /// totals take the document total SUMM (as calculated by PVNCalc) and subtract the e-invoice's own VAT sum to get
+    /// the net total. Without a due date, today is used.
+    /// </summary>
     public static InvoiceType ToEInvoice(KlonsMDataSet.M_DOCSRow dr_doc, bool includeallowance)
     {
         bool is_vat_payer = !string.IsNullOrWhiteSpace(MyCompanyData.CompRegNrPVN);
@@ -42,8 +56,8 @@ public static class EInvoiceTools
         topInvoice.CustomizationID = "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
         topInvoice.ProfileID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
         topInvoice.IssueDate = dr_doc.DT;
-        topInvoice.DueDate = dr_doc.IsDUEDATENull() ? DateTime.Today : dr_doc.DUEDATE;
-        topInvoice.InvoiceTypeCode = "380";
+        topInvoice.DueDate = dr_doc.IsDUEDATENull() ? DateTime.Today : dr_doc.DUEDATE;  // Peppol needs a due date or payment terms (BR-CO-25): today when none is set
+        topInvoice.InvoiceTypeCode = "380";  // commercial invoice, also for advance invoices (owner: 386 is not expected to be supported in Latvia)
         topInvoice.BuyerReference = partner.REGNR;
         topInvoice.DocumentCurrencyCode = "EUR";
 
@@ -66,7 +80,7 @@ public static class EInvoiceTools
         topInvoice.PaymentMeans = MakePaymentMeans(partner);
         topInvoice.PaymentTerms = MakePaymentTerms(dr_doc);
         List<VatCategory> vatCategories = new List<VatCategory>();
-        topInvoice.InvoiceLine = MakeInvoiceLineList(includeallowance);
+        topInvoice.InvoiceLine = MakeInvoiceLineList(includeallowance);  // fills vatCategories as a side effect, so it must run before MakeTaxTotal
         topInvoice.TaxTotal = [MakeTaxTotal(vatCategories)];
         topInvoice.LegalMonetaryTotal = MakeMonetaryTotal();
 
@@ -99,7 +113,7 @@ public static class EInvoiceTools
                 ItemType MakeItem()
                 {
                     ItemType item = new ItemType();
-                    item.Name = dr_item.NAME;
+                    item.Name = GetItemName(line);
                     item.SellersItemIdentification = new ItemIdentificationType()
                     {
                         ID = dr_item.BARCODE,
@@ -148,7 +162,7 @@ public static class EInvoiceTools
                         PriceAmount = new AmountType
                         {
                             currencyID = "EUR",
-                            Value = includeallowance ? line.PRICE0 : line.PRICE
+                            Value = includeallowance ? line.PRICE0 : line.PRICE  // list price with the discount as allowance, or the net price
                         }
                     };
                     return price;
@@ -172,15 +186,15 @@ public static class EInvoiceTools
                     AllowanceChargeType allowanceCharge = new AllowanceChargeType();
                     allowanceCharge.AllowanceChargeReasonCode = new CodeType()
                     {
-                        Value = "95"
+                        Value = line.DISCOUNT > 0f ? "ZZZ" : "95"  // charge: UNCL7161 "mutually defined"; allowance: UNCL5189 95 = discount
                     };
-                    allowanceCharge.ChargeIndicator = line.DISCOUNT > 0f;
+                    allowanceCharge.ChargeIndicator = line.DISCOUNT > 0f;  // DISCOUNT is negative for a discount; positive means a surcharge
                     allowanceCharge.BaseAmount = new AmountType()
                     {
                         currencyID = "EUR",
                         Value = Round(line.AMOUNT * line.PRICE0, 2)
                     };
-                    allowanceCharge.MultiplierFactorNumeric = (decimal)Math.Abs(line.DISCOUNT);
+                    allowanceCharge.MultiplierFactorNumeric = (decimal)Math.Abs(line.DISCOUNT);  // percent, as Peppol expects (20 = 20 %)
                     allowanceCharge.Amount = new AmountType
                     {
                         currencyID = "EUR",
@@ -229,7 +243,7 @@ public static class EInvoiceTools
             };
             decimal doctotalamount = dr_doc.SUMM;
             decimal totalvatamount = topInvoice?.TaxTotal?.FirstOrDefault()?.TaxAmount?.Value ?? 0M;
-            decimal taxExclusiveAmount = Round(doctotalamount - totalvatamount, 2);
+            decimal taxExclusiveAmount = Round(doctotalamount - totalvatamount, 2);  // equals the sum of the line amounts only if PVNCalc's VAT equals the e-invoice's per-category VAT
             monetaryTotal.TaxExclusiveAmount = new AmountType()
             {
                 currencyID = "EUR",
@@ -258,10 +272,17 @@ public static class EInvoiceTools
 
 
 
+    /// <summary>
+    /// Builds a UBL credit note (type 381) the same way as ToEInvoice, with a billing reference to the original invoice
+    /// when the document has one. Peppol: a credit note (381) carries positive quantities and amounts, which reduce what is
+    /// owed. Credit notes are entered with negative quantities and totals in the program (and on the printed copy), so
+    /// every quantity and amount is exported with the sign flipped (sg); prices stay positive.
+    /// </summary>
     public static CreditNoteType ToECreditNote(KlonsMDataSet.M_DOCSRow dr_doc, bool includeallowance)
     {
         bool is_vat_payer = !string.IsNullOrWhiteSpace(MyCompanyData.CompRegNrPVN);
         var partner = GetPartnerType(dr_doc);
+        const decimal sg = -1M;  // program sign (negative credit) → credit note sign (positive)
 
         CreditNoteType topCreditNote = new CreditNoteType();
         topCreditNote.Xmlns = new XmlSerializerNamespaces(new XmlQualifiedName[]
@@ -330,7 +351,7 @@ public static class EInvoiceTools
                 ItemType MakeItem()
                 {
                     ItemType item = new ItemType();
-                    item.Name = dr_item.NAME;
+                    item.Name = GetItemName(line);
                     item.SellersItemIdentification = new ItemIdentificationType()
                     {
                         ID = dr_item.BARCODE,
@@ -367,7 +388,7 @@ public static class EInvoiceTools
                     var InvoicedQuantity = new QuantityType
                     {
                         unitCode = line.M_UNITSRow.CODE2,
-                        Value = line.AMOUNT
+                        Value = sg * line.AMOUNT
                     };
                     return InvoicedQuantity;
                 }
@@ -390,7 +411,7 @@ public static class EInvoiceTools
                     var lineExtensionAmount = new AmountType()
                     {
                         currencyID = "EUR",
-                        Value = Round(line.TPRICE, 2)
+                        Value = sg * Round(line.TPRICE, 2)
                     };
                     return lineExtensionAmount;
                 }
@@ -401,12 +422,12 @@ public static class EInvoiceTools
 
                     var allowanceChargeList = new List<AllowanceChargeType>();
                     AllowanceChargeType allowanceCharge = new AllowanceChargeType();
-                    allowanceCharge.AllowanceChargeReasonCode = "95";
+                    allowanceCharge.AllowanceChargeReasonCode = line.DISCOUNT > 0f ? "ZZZ" : "95";
                     allowanceCharge.ChargeIndicator = line.DISCOUNT > 0f;
                     allowanceCharge.BaseAmount = new AmountType()
                     {
                         currencyID = "EUR",
-                        Value = Round(line.AMOUNT * line.PRICE0, 2)
+                        Value = sg * Round(line.AMOUNT * line.PRICE0, 2)
                     };
                     allowanceCharge.MultiplierFactorNumeric = (decimal)Math.Abs(line.DISCOUNT);
                     allowanceCharge.Amount = new AmountType
@@ -432,7 +453,7 @@ public static class EInvoiceTools
                         };
                         vatCategories.Add(vatItem);
                     }
-                    vatItem.Base += line.TPRICE;
+                    vatItem.Base += sg * line.TPRICE;
                 }
 
                 creditNoteLineList.Add(creditNoteLine);
@@ -454,7 +475,7 @@ public static class EInvoiceTools
                 currencyID = "EUR",
                 Value = lineExtensionAmount
             };
-            decimal doctotalamount = dr_doc.SUMM;
+            decimal doctotalamount = sg * dr_doc.SUMM;
             decimal totalvatamount = topCreditNote?.TaxTotal?.FirstOrDefault()?.TaxAmount?.Value ?? 0M;
             decimal taxExclusiveAmount = Round(doctotalamount - totalvatamount, 2);
             monetaryTotal.TaxExclusiveAmount = new AmountType()
@@ -465,7 +486,7 @@ public static class EInvoiceTools
             monetaryTotal.TaxInclusiveAmount = new AmountType()
             {
                 currencyID = "EUR",
-                Value = Round(dr_doc.SUMM, 2)
+                Value = Round(sg * dr_doc.SUMM, 2)
             };
             /*monetaryTotal.PrepaidAmount = new AmountType
             {
@@ -475,7 +496,7 @@ public static class EInvoiceTools
             monetaryTotal.PayableAmount = new AmountType
             {
                 currencyID = "EUR",
-                Value = Round(dr_doc.SUMM, 2)
+                Value = Round(sg * dr_doc.SUMM, 2)
             };
             return monetaryTotal;
         }
@@ -484,6 +505,20 @@ public static class EInvoiceTools
     }
 
 
+    /// <summary>
+    /// The row's item name, or its alternative item text when one is chosen (as on the printed invoice).
+    /// </summary>
+    static string GetItemName(KlonsMDataSet.M_ROWSRow dr_row)
+    {
+        if (dr_row.IsIDITEMTEXTNull()) return dr_row.M_ITEMSRow.NAME;
+        var dr_text = KlonsData.St.DataSetKlonsM.M_ITEMS_TEXTS.FindByID(dr_row.IDITEMTEXT);
+        return dr_text?.TEXT ?? dr_row.M_ITEMSRow.NAME;
+    }
+
+    /// <summary>
+    /// Our company as supplier: endpoint = VAT number, or "LV" + registration number, under scheme 9939 (Latvian VAT
+    /// numbers); legal entity, postal address (if a street is set, country LV) and, for a VAT payer, the VAT registration.
+    /// </summary>
     static SupplierPartyType MakeSupplierParty(bool is_vat_payer)
     {
         SupplierPartyType supplierParty = new SupplierPartyType();
@@ -553,6 +588,10 @@ public static class EInvoiceTools
         return supplierParty;
     }
 
+    /// <summary>
+    /// The partner as customer: endpoint = its VAT number, or country code + registration number, without dashes;
+    /// legal entity, postal address if a street is set, VAT registration if it has a VAT number.
+    /// </summary>
     static CustomerPartyType MakeCustomerParty(KlonsMDataSet.M_STORESRow partner)
     {
         CustomerPartyType customerParty = new CustomerPartyType();
@@ -614,6 +653,9 @@ public static class EInvoiceTools
         return customerParty;
     }
 
+    /// <summary>
+    /// Payment means with our bank account as payee account and the partner's first bank account as payer account.
+    /// </summary>
     static List<PaymentMeansType> MakePaymentMeans(KlonsMDataSet.M_STORESRow partner)
     {
         List<PaymentMeansType> listpaymentmeans = new List<PaymentMeansType>();
@@ -645,6 +687,9 @@ public static class EInvoiceTools
         return listpaymentmeans;
     }
 
+    /// <summary>
+    /// The payment type's name as payment terms note, if set.
+    /// </summary>
     static List<PaymentTermsType> MakePaymentTerms(KlonsMDataSet.M_DOCSRow dr_doc)
     {
         List<PaymentTermsType> paymentTerms = null;
@@ -667,6 +712,9 @@ public static class EInvoiceTools
         return paymentTerms;
     }
 
+    /// <summary>
+    /// VAT total = sum of the categories' rounded VAT; one subtotal per category and rate.
+    /// </summary>
     static TaxTotalType MakeTaxTotal(List<VatCategory> vatCategories)
     {
         TaxTotalType taxTotal = new TaxTotalType();
@@ -682,6 +730,10 @@ public static class EInvoiceTools
         return taxTotal;
     }
 
+    /// <summary>
+    /// One VAT subtotal: taxable amount, VAT, category and rate (no rate for "O"), with an exemption reason for E/O
+    /// ("Nav apliekams") and AE ("Reverss").
+    /// </summary>
     static TaxSubtotalType MakeTaxSubtotal(VatCategory vatitem)
     {
         TaxSubtotalType taxSubtotal = new TaxSubtotalType();
@@ -717,17 +769,27 @@ public static class EInvoiceTools
         return taxSubtotal;
     }
 
+    /// <summary>
+    /// Serialises an invoice to XML text.
+    /// </summary>
     public static string GetXML(InvoiceType invoice)
     {
         return invoice.ToXDocument().ToString();
     }
 
+    /// <summary>
+    /// Serialises a credit note to XML text.
+    /// </summary>
     public static string GetXML(CreditNoteType creditNote)
     {
         return creditNote.ToXDocument().ToString();
     }
 
 
+    /// <summary>
+    /// VAT category of a row (UNCL5305): "O" (outside VAT) when our company is not a VAT payer, "AE" for a reverse
+    /// charge rate, "Z" for a 0 % rate, otherwise "S". "E" (exempt) is never produced.
+    /// </summary>
     public static string GetVATCategeoryId(KlonsMDataSet.M_ROWSRow dr_row, bool isvatpayer)
     {
         if (!isvatpayer) return "O";
@@ -738,6 +800,10 @@ public static class EInvoiceTools
     }
 
 
+    /// <summary>
+    /// Accumulates one VAT category and rate: Base = sum of line amounts, VAT = Base × rate rounded to cents (VAT is
+    /// calculated on the category total, not per line).
+    /// </summary>
     public class VatCategory
     {
         public string Category { get; set; }

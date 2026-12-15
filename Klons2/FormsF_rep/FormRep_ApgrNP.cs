@@ -16,6 +16,10 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Cash-flow turnover: same layout as the account turnover sheet but over the cash-flow dimension (AC12/AC22),
+    /// so payments appear under the income/expense/VAT accounts they were attributed to.
+    /// </summary>
     public partial class FormRep_ApgrNP : MyFormBaseF
     {
         public FormRep_ApgrNP()

@@ -17,6 +17,7 @@ using NPOI.OpenXmlFormats.Wordprocessing;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Review and apply sick-leave certificates imported from EDS as events.</summary>
     public partial class FormA_Persons_DN_lapas : MyFormBaseF
     {
         public FormA_Persons_DN_lapas()

@@ -22,6 +22,15 @@ using KlonsF.ClassesChat;
 
 namespace KlonsF
 {
+    /// <summary>
+    /// MDI main window: menus of all modules, window list, start-up sequence and global error handling.
+    /// <para>
+    /// On first show it opens Form_StartUp (database + login), checks for a newer program version (at most every
+    /// two days, from the URLs in settings) and for support-chat messages. Modules other than finance load their
+    /// data on first use: ShowFormA/ShowFormP/ShowFormM check and load salary, asset and warehouse data before
+    /// opening a form of that module. Closing saves the user's PARAMS, local settings and chat history.
+    /// </para>
+    /// </summary>
     public partial class Form_Main : MyMainFormBase
     {
 
@@ -42,6 +51,8 @@ namespace KlonsF
                 File.Exists(Path.Combine(KlonsData.GetBasePath(), "Klons1.DataSets.dll"));
         }
 
+        // Last-resort handler for unhandled UI-thread exceptions. A known harmless GDI+ error thrown by the
+        // ReportViewer wait animation is ignored; everything else is shown with advice to restart.
         private void Application_ThreadException(object sender, System.Threading.ThreadExceptionEventArgs e)
         {
             if (e.Exception is ArgumentException &&
@@ -121,6 +132,7 @@ namespace KlonsF
             StartNextKlonsVerURL();
         }
 
+        // Versions are 3-digit strings (e.g. "051"), so an ordinal string comparison orders them correctly.
         private void CheckVersionNr(string ver)
         {
             MyData.Settings.LastVersionCheckDate = Utils.DateToString(DateTime.Today);
@@ -192,6 +204,10 @@ namespace KlonsF
             fs.ShowDialog(this);
         }
 
+        /// <summary>
+        /// Ensures the salary module's data is loaded: first a quick load of the default range; if that does not
+        /// produce data, the user chooses what to load (FormA_DataLoad).
+        /// </summary>
         public bool CheckDataA()
         {
             if (KlonsA.Classes.DataLoader.HasDataA() && KlonsA.Classes.DataLoader.DataLoaded) return true;
@@ -382,6 +398,7 @@ namespace KlonsF
 
 
         //  ShowFormM
+        /// <summary>Opens a warehouse form, loading warehouse data first and showing the "beta module" notice unless switched off in settings.</summary>
         public T ShowFormM<T>() where T : MyFormBaseF
         {
             bool loaded = KlonsM.Classes.DataMLoader.CheckLoad();

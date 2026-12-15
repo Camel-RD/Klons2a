@@ -34,7 +34,7 @@ namespace KlonsM.FormsM
 
         public static void ShowRep(KlonsMDataSet.M_DOCSRow dr_doc)
         {
-            var fm = new FormM_DocCosts();
+            var fm = new FormM_DocSplitPVN();
             fm.GetData(dr_doc);
             fm.ShowDialog(fm.MyMainForm);
         }
@@ -49,7 +49,7 @@ namespace KlonsM.FormsM
             RowsPVNSplit.Clear();
             var drs_rows = dr_doc.GetM_ROWSRows()
                 .Where(x => 
-                    x.M_PVNRATESRow.ISREVERSE == 1 &&
+                    x.M_PVNRATESRow.ISREVERSE == 0 &&  // ordinary rates (owner)
                     x.M_PVNRATESRow.RATE > 0M)
                 .ToList();
             if (drs_rows.Count == 0) return;
@@ -135,9 +135,8 @@ namespace KlonsM.FormsM
                 var pvn_rate = rep_row.PVNRate;
                 foreach (var dr_row in rep_row.Rows)
                 {
-                    dr_row.PRICE0 = Math.Round(dr_row.PRICE0 * pvn_rate / 100M, DecimalPlacesRounded);
-                    dr_row.PRICE = dr_row.PRICE0;
-                    dr_row.TPRICE = Math.Round(dr_row.PRICE0 * dr_row.AMOUNT, 2);
+                    // price with VAT; FormM_Doc's row rules recompute PRICE (discount) and TPRICE
+                    dr_row.PRICE0 = Math.Round(dr_row.PRICE0 * (1M + pvn_rate / 100M), DecimalPlacesRounded);
                 }
             }
 
@@ -159,15 +158,16 @@ namespace KlonsM.FormsM
                 dr_err.M_DOCSRow = DrDoc;
                 dr_err.IDITEM = iditem;
                 dr_err.UNITS = dr_item.UNITS;
+                dr_err.IDPVNRATE = dr_item.PVNRATE;
                 dr_err.ACC6 = dr_item.M_ITEMS_CATRow.ACC6;
                 dr_err.ACC7 = dr_item.M_ITEMS_CATRow.ACC7;
                 table_rows.AddM_ROWSRow(dr_err);
             }
 
-            dr_err.PRICE0 = row_total.CalcError;
-            dr_err.PRICE = row_total.CalcError;
+            dr_err.DISCOUNT = 0f;
             dr_err.AMOUNT = 1M;
-            dr_err.TPRICE = row_total.CalcError;
+            dr_err.PRICE0 = row_total.CalcError;
+            DataTasks.UpdateIdSeq(DrDoc);
 
             return "OK";
         }

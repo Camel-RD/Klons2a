@@ -17,6 +17,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Monthly report on social-insurance contributions and IIN (Ziņojums par VSAOI), printable and as EDS XML.</summary>
     public partial class FormARep_VSAOI : MyFormBaseF
     {
         public FormARep_VSAOI()

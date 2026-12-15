@@ -16,6 +16,12 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Foreign-currency account reports: turnover in currency and EUR per account/partner, correspondence, a
+    /// currency/rate consistency check (SP_F_REP_CURCHECK_01) and the FX revaluation difference at the period
+    /// end (SP_F_REP_CURRDIFF_01: balance in currency × end-date rate vs. booked EUR balance). Needs a rate in
+    /// F_CURRENCY for the end date.
+    /// </summary>
     public partial class FormRep_Currency : MyFormBaseF
     {
         public FormRep_Currency()

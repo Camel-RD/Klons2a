@@ -13,6 +13,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Tax depreciation categories (P_CATT) with rate and method used by the yearly tax calculation.</summary>
     public partial class FormP_CatT : MyFormBaseF
     {
         public FormP_CatT()
@@ -130,14 +131,14 @@ namespace KlonsP.Forms
         private bool IsRow0(int rownr)
         {
             if (rownr == dgvCatT.NewRowIndex) return false;
-            var dr = dgvCatT.GetDataRow(rownr) as KlonsPDataSet.CAT1Row;
+            var dr = dgvCatT.GetDataRow(rownr) as KlonsPDataSet.CATTRow;
             if (dr == null) return false;
             return dr.ID == 0;
         }
 
         private void dgvCatT_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
-            e.Cancel = e.Row.IsNewRow || IsRow0(bsCatT.Position) || !AskCanDelete();
+            e.Cancel = e.Row.IsNewRow || IsRow0(e.Row.Index) || !AskCanDelete();
         }
 
         private void bnCatT_ItemDeleting(object sender, CancelEventArgs e)

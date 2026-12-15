@@ -13,21 +13,45 @@ using KlonsF.Classes;
 
 namespace KlonsM.Classes
 {
+    /// <summary>
+    /// <para>Warehouse operations on documents. Most of the work is done server-side by the SP_M_MAKELINKS_* procedures;
+    /// this class validates first, runs the procedure and reloads what it changed.</para>
+    /// <para>Posting to stock (ProcessDoc): header and per-type row checks, then, for outgoing types, credit notes and
+    /// returns, a server-side dry run that returns per-row results, then the posting procedure. Posting links every
+    /// outgoing row to the rows its quantity comes from (M_LINKS: ID2 = the posted row, ID1 = a lot, or for customer
+    /// returns and credit notes the original sale row; returns also write negative lot links that give the units back)
+    /// and sets the row's cost (BUYPRICE/TBUYPRICE). Sales take lots oldest first (FIFO) from incoming documents of any
+    /// warehouse; returns to suppliers take that supplier's purchases newest first; customer returns and credit notes
+    /// give back the original sale's lots. The costing method of the item category is not used (ISSUES.md #M-7).
+    /// Opening a posted document (OpenDoc) removes its links and its finance document.</para>
+    /// <para>Also: credit notes from a sale or purchase, credit notes from return documents, copying, full recalculation
+    /// runs (FormM_SPRunner), translation of procedure errors into ErrorList messages, and temporary-ID replacement.</para>
+    /// <para>Sign convention: see EDocType (customer returns and customer credit notes have negative quantities).</para>
+    /// </summary>
     public static class DataTasks
     {
         public static KlonsData MyData => KlonsData.St;
 
 
+        /// <summary>
+        /// Name of a store/partner by ID; null if not loaded.
+        /// </summary>
         public static string GetStoreName(int id)
         {
             return MyData.DataSetKlonsM.M_STORES.FindByID(id)?.NAME;
         }
 
+        /// <summary>
+        /// Code of a store/partner by ID; null if not loaded. Used in error messages.
+        /// </summary>
         public static string GetStoreCode(int id)
         {
             return MyData.DataSetKlonsM.M_STORES.FindByID(id)?.CODE;
         }
 
+        /// <summary>
+        /// "code name" of a store/partner (current stock form header).
+        /// </summary>
         public static string GetStoreCodeAndName(int id)
         {
             var dr_store = MyData.DataSetKlonsM.M_STORES.FindByID(id);
@@ -35,6 +59,9 @@ namespace KlonsM.Classes
             return dr_store.CODE + " " + dr_store.NAME;
         }
 
+        /// <summary>
+        /// Store ID by code among the loaded stores (FormM_Doc: the default "main store" parameter).
+        /// </summary>
         public static int? GetStoreIdByCode(string code)
         {
             var dr = MyData.DataSetKlonsM.M_STORES
@@ -43,6 +70,9 @@ namespace KlonsM.Classes
             return dr == null ? (int?)null : dr.ID;
         }
 
+        /// <summary>
+        /// "barcode name" of an item, for messages and the item stock form.
+        /// </summary>
         public static string GetItemCodeAndName(int id)
         {
             var dr = MyData.DataSetKlonsM.M_ITEMS.FindByID(id);
@@ -50,11 +80,18 @@ namespace KlonsM.Classes
             return $"{dr.BARCODE} {dr.NAME.Nz()}";
         }
 
+        /// <summary>
+        /// Next value of the posting sequence GEN_M_DOCSEQ. IDSEQ orders documents and rows in time within a day: the
+        /// posting procedures take lots in (DT, IDSEQ) order.
+        /// </summary>
         public static int GetNextIdSeq()
         {
             return (int)MyData.KlonsMQueriesTableAdapter.SP_M_GEN_DOCSEQ();
         }
 
+        /// <summary>
+        /// Reserves count consecutive sequence values in one call; returns the first and last.
+        /// </summary>
         public static (int id1, int id2) GetNextIdSeqRange(int count)
         {
             int id2 = (int)MyData.KlonsMQueriesTableAdapter.SP_M_GEN_DOCSEQ2(count);
@@ -62,6 +99,10 @@ namespace KlonsM.Classes
             return (id1, id2);
         }
 
+        /// <summary>
+        /// Gives the document and its new rows (IDSEQ = -1) sequence values, in the rows' current order. The posting
+        /// procedures renumber them again when the document is posted.
+        /// </summary>
         public static void UpdateIdSeq(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             if (dr_doc.IDSEQ == -1)
@@ -78,6 +119,12 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Checks common to all types before posting: type, both stores and the number set; store types allowed for the
+        /// document type (SomeDataDefs.IsGoodStoreOut/In); a credit note references its original and nothing else does;
+        /// both document accounts (ACCIN/ACCOUT, set by UpdateDocAcc) are filled; a transfer stays within one stock account.
+        /// Returns at the first error.
+        /// </summary>
         public static ErrorList CheckDocHeader(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -86,7 +133,7 @@ namespace KlonsM.Classes
                 ret.AddDocError(dr_doc.ID, "Jānorāda dokumenta veids");
                 return ret;
             }
-            if (dr_doc.IDSTOREIN == 1 || dr_doc.IDSTOREOUT == 1)
+            if (dr_doc.IDSTOREIN == 1 || dr_doc.IDSTOREOUT == 1)  // store ID 1 is the "not set" placeholder row
             {
                 ret.AddDocError(dr_doc.ID, "Jānorāda noliktavas/partneri.");
                 return ret;
@@ -131,8 +178,14 @@ namespace KlonsM.Classes
             return ret;
         }
 
-        static bool IsGoodAcc(string acc) => !acc.IsNOE() && acc != "?";
+        static bool IsGoodAcc(string acc) => !acc.IsNOE() && acc != "?" && acc != ".?";  // ".?" is the column default / "not set" placeholder
 
+        /// <summary>
+        /// Sets the document's two accounts from its stores: our side gets the store's stock account ACC21, a partner gets
+        /// its receivable ACC23 on customer-side types or its payable ACC53 on supplier-side types (SomeDataDefs.IsDoc231/531).
+        /// Called by FormM_Doc when the type or a store changes. ACCOUT is what the cost-of-sales reports credit
+        /// (SP_M_REP_COSTACC_*). Note: "Citi" counts as ours here (ISSUES.md #M-2).
+        /// </summary>
         public static void UpdateDocAcc(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             bool is_storeout_ours = SomeDataDefs.IsStoreOurs(dr_doc.XStoreOutType);
@@ -160,6 +213,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Every row must have the income (ACC6) and expense (ACC7) accounts taken from its item category.
+        /// </summary>
         public static ErrorList CheckRowsForBadAcc(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -172,6 +228,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// An item may appear only once in the document. Required by the per-row stock checks, which compare one row
+        /// with the stock, not the item's total in the document.
+        /// </summary>
         public static ErrorList CheckRowsForRepeatingItems(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -191,6 +251,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Validation for incoming types posted with SP_M_MAKELINKS_11 (purchase, opening balance, "from outside
+        /// warehouse"): rows present, header, row accounts, positive quantities. Repeated items are allowed.
+        /// </summary>
         public static ErrorList CheckDocForIepirkums(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -210,6 +274,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be positive.
+        /// </summary>
         public static ErrorList CheckRowForIepirkums(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -225,6 +292,11 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Validation for outgoing types posted with SP_M_MAKELINKS_01B (sale, write-off, consumption, "to outside
+        /// warehouse"): header, accounts, no repeated items, quantity against the loaded stock of the issuing store, then the
+        /// server-side check SP_M_MAKELINKS_02B (one result per row, "OK" or an error message).
+        /// </summary>
         public static ErrorList CheckDocForRealizacija(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -256,6 +328,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be positive and not above the issuing store's stock (M_ITEMS_PER_STORE as loaded, so possibly
+        /// stale; the server check follows). Service rows: only a positive quantity. Also used for transfers.
+        /// </summary>
         public static ErrorList CheckRowForRealizacija(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -263,6 +339,14 @@ namespace KlonsM.Classes
             var dr_item = dr_row.M_ITEMSRow;
             int id_storeout = dr_doc.IDSTOREOUT;
             int id_item = dr_item.ID;
+            // services have no stock (no M_ITEMS_PER_STORE row): only the quantity sign is checked
+            if (dr_item.XIsServices)
+            {
+                if (dr_row.AMOUNT <= 0)
+                    ret.AddItemError(id_item, "Nekorekts daudzums.");
+                return ret;
+            }
+
             var table_itemsperstore = MyData.DataSetKlonsM.M_ITEMS_PER_STORE;
             var dr_amount = table_itemsperstore.FindByIDITEMIDSTORE(id_item, id_storeout);
 
@@ -271,8 +355,6 @@ namespace KlonsM.Classes
                 ret.AddItemError(id_item, "Nekorekts daudzums.");
                 return ret;
             }
-            
-            if (dr_item.XIsServices) return ret;
 
             if (dr_amount == null || dr_amount.AMOUNT < dr_row.AMOUNT)
             {
@@ -284,6 +366,11 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// Validation for a credit note to a customer: header, accounts, no repeated items, negative quantities, then the
+        /// server-side check SP_M_MAKELINKS_52 (against the original sale and earlier credit notes). _52 can also raise an
+        /// exception ("used amount greater than sale"); it is turned into the error list.
+        /// </summary>
         public static ErrorList CheckDocForRealizacijasKreditrekins(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -304,7 +391,16 @@ namespace KlonsM.Classes
             if (ret.HasErrors) return ret;
 
             var ad = new KlonsF.DataSets.KlonsMRepDataSetTableAdapters.MAKELINKS_CHECK_1TableAdapter();
-            var table_checkrows = ad.GetDataBy_SP_M_MAKELINKS_52(dr_doc.ID);
+            KlonsF.DataSets.KlonsMRepDataSet.MAKELINKS_CHECK_1DataTable table_checkrows;
+            try
+            {
+                table_checkrows = ad.GetDataBy_SP_M_MAKELINKS_52(dr_doc.ID);
+            }
+            catch (Exception ex)
+            {
+                ret += GetErrorListFromMessage(ex.Message);
+                return ret;
+            }
 
             foreach(var dr_checkrows in table_checkrows)
             {
@@ -315,6 +411,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be negative (the credit note reverses part of a sale). The message states the rule, not the fault.
+        /// </summary>
         public static ErrorList CheckRowForRealizacijasKreditrekins(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -330,6 +429,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Validation for a credit note from a supplier: header, accounts, no repeated items, positive quantities within the
+        /// warehouse's stock, then the server-side check SP_M_MAKELINKS_62 (against the original purchase).
+        /// </summary>
         public static ErrorList CheckDocForPiegadatajaKreditrekins(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -361,6 +464,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be positive and not above the issuing warehouse's loaded stock: the credited goods leave our
+        /// warehouse. Service rows: only a positive quantity.
+        /// </summary>
         public static ErrorList CheckRowForPiegadatajaKreditrekins(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -368,6 +475,14 @@ namespace KlonsM.Classes
             var dr_item = dr_row.M_ITEMSRow;
             int id_storeout = dr_doc.IDSTOREOUT;
             int id_item = dr_item.ID;
+            // services have no stock (no M_ITEMS_PER_STORE row): only the quantity sign is checked
+            if (dr_item.XIsServices)
+            {
+                if (dr_row.AMOUNT <= 0)
+                    ret.AddItemError(id_item, "Nekorekts daudzums.");
+                return ret;
+            }
+
             var table_itemsperstore = MyData.DataSetKlonsM.M_ITEMS_PER_STORE;
             var dr_amount = table_itemsperstore.FindByIDITEMIDSTORE(id_item, id_storeout);
 
@@ -376,8 +491,6 @@ namespace KlonsM.Classes
                 ret.AddItemError(id_item, "Nekorekts daudzums.");
                 return ret;
             }
-
-            if (dr_item.XIsServices) return ret;
 
             if (dr_amount == null || dr_amount.AMOUNT < dr_row.AMOUNT)
             {
@@ -389,6 +502,12 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// Validation for a return to a supplier, and with setprice = true also prices the rows (FormM_Doc "fill prices",
+        /// before making credit notes). Checks header, accounts, no repeated items and stock, then the dry run
+        /// SP_M_MAKELINKS_22B: one row per non-service row with the cost of the purchase lots that the return would take
+        /// (that supplier's purchases, newest first) or an error. setprice writes that cost as the row's price.
+        /// </summary>
         public static ErrorList CheckDocForAtgrieztsPiegadatajam(
             KlonsMDataSet.M_DOCSRow dr_doc, bool setprice)
         {
@@ -419,7 +538,7 @@ namespace KlonsM.Classes
                 return ret;
             }
 
-            var items_withallamount = drs_rows
+            var items_withallamount = drs_rows  // per-item total; equals the row amount, since repeated items were rejected above
                 .GroupBy(x => x.IDITEM)
                 .Select(x => (key: x.Key, amount: x.Sum(y => y.AMOUNT)));
 
@@ -437,7 +556,7 @@ namespace KlonsM.Classes
             var ad = new KlonsF.DataSets.KlonsMRepDataSetTableAdapters.SP_M_MAKELINKS_02BTableAdapter();
             var table_rowchecks = ad.GetDataBy_SP_M_MAKELINKS_22B(dr_doc.ID);
 
-            if (table_rowchecks.Rows.Count == 0)
+            if (table_rowchecks.Rows.Count == 0)  // only service rows, or no rows returned at all
             {
                 ret.AddError("", "Nav atlikuma atgiešanai.");
                 return ret;
@@ -456,7 +575,7 @@ namespace KlonsM.Classes
             foreach (var dr_row in drs_rows)
             {
                 if (dr_row.XIsServices) continue;
-                var dr_checks = table_rowchecks.Where(x => x.IDROW == dr_row.ID).Single();
+                var dr_checks = table_rowchecks.Where(x => x.IDROW == dr_row.ID).Single();  // the procedure returns exactly one row per non-service row
                 dr_row.PRICE0 = dr_checks.BUYPRICE;
                 dr_row.DISCOUNT = 0f;
                 dr_row.PRICE = dr_checks.BUYPRICE;
@@ -466,6 +585,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity positive and not above the warehouse's loaded stock. Service rows: only a positive quantity.
+        /// </summary>
         public static ErrorList CheckRowForAtgrieztsPiegadatajam(KlonsMDataSet.M_ROWSRow dr_row, decimal allamount)
         {
             var ret = new ErrorList();
@@ -473,6 +595,14 @@ namespace KlonsM.Classes
             var dr_item = dr_row.M_ITEMSRow;
             int id_storeout = dr_doc.IDSTOREOUT;
             int id_item = dr_item.ID;
+            // services have no stock (no M_ITEMS_PER_STORE row): only the quantity sign is checked
+            if (dr_item.XIsServices)
+            {
+                if (dr_row.AMOUNT <= 0)
+                    ret.AddItemError(id_item, "Nekorekts daudzums.");
+                return ret;
+            }
+
             var table_itemsperstore = MyData.DataSetKlonsM.M_ITEMS_PER_STORE;
             var dr_amount = table_itemsperstore.FindByIDITEMIDSTORE(id_item, id_storeout);
 
@@ -481,8 +611,6 @@ namespace KlonsM.Classes
                 ret.AddItemError(id_item, "Nekorekts daudzums.");
                 return ret;
             }
-
-            if (dr_item.XIsServices) return ret;
 
             if (dr_amount == null || dr_amount.AMOUNT < dr_row.AMOUNT || allamount < dr_row.AMOUNT)
             {
@@ -494,6 +622,13 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// Validation for a return from a customer (negative quantities, sale direction), and with setprice = true also
+        /// prices the rows. Dry run SP_M_MAKELINKS_33B finds the sales to that customer the return reverses (newest first)
+        /// and returns their sale price and cost. setprice sets PRICE0/PRICE to the (positive) sale price and TPRICE to the
+        /// negated total, so TPRICE = AMOUNT × PRICE with the negative quantity, OLDPRICE/TOLDPRICE to the original sale
+        /// values, BUYPRICE to the positive unit cost and TBUYPRICE to the negative total, as the posting (_31A) writes them.
+        /// </summary>
         public static ErrorList CheckDocForAtgrieztsNoPircēja(
             KlonsMDataSet.M_DOCSRow dr_doc, bool setprice)
         {
@@ -561,19 +696,22 @@ namespace KlonsM.Classes
             {
                 if (dr_row.XIsServices) continue;
                 var dr_checks = table_rowchecks.Where(x => x.IDROW == dr_row.ID).Single();
-                dr_row.PRICE0 = -dr_checks.SELLPRICE;
+                dr_row.PRICE0 = dr_checks.SELLPRICE;
                 dr_row.DISCOUNT = 0f;
-                dr_row.PRICE = -dr_checks.SELLPRICE;
+                dr_row.PRICE = dr_checks.SELLPRICE;
                 dr_row.TPRICE = -dr_checks.SELLTOTALPRICE;
                 dr_row.OLDPRICE = dr_checks.SELLPRICE;
                 dr_row.TOLDPRICE = dr_checks.SELLTOTALPRICE;
                 dr_row.BUYPRICE = dr_checks.BUYPRICE;
-                dr_row.TBUYPRICE = dr_checks.BUYTOTALPRICE;
+                dr_row.TBUYPRICE = -dr_checks.BUYTOTALPRICE;
             }
 
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be negative. No stock check: the goods come back.
+        /// </summary>
         public static ErrorList CheckRowForAtgrieztsNoPircēja(KlonsMDataSet.M_ROWSRow dr_row, decimal allamount)
         {
             var ret = new ErrorList();
@@ -593,6 +731,11 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// Validation for a write-on (surplus found): header, accounts, no repeated items, positive quantities, and a last
+        /// price for every goods item from SP_M_MAKELINKS_12 (latest posted purchase, opening balance or production up to the
+        /// document date; no row when there is none, which refuses posting). With setprice = true the rows are priced at it.
+        /// </summary>
         public static ErrorList CheckDocForPierakstīts(
             KlonsMDataSet.M_DOCSRow dr_doc, bool setprice)
         {
@@ -618,7 +761,7 @@ namespace KlonsM.Classes
             var table_lastprices = ad.GetDataBy_SP_M_MAKELINKS_12(dr_doc.ID);
 
             var drs_missinglastprice = drs_rows
-                .Where(x => !table_lastprices.Where(y => y.IDITEM == x.IDITEM).Any())
+                .Where(x => !x.XIsServices && !table_lastprices.Where(y => y.IDITEM == x.IDITEM).Any())
                 .ToList();
 
             foreach (var dr in drs_missinglastprice)
@@ -645,7 +788,7 @@ namespace KlonsM.Classes
                 else
                 {
                     var price = dr_lastprice.LASTBUYPRICE;
-                    var tprice = Math.Round(price * dr_row.AMOUNT, 2);
+                    var tprice = Math.Round(price * dr_row.AMOUNT, 2);  // banker's rounding here, away-from-zero in FormM_Doc; the posting procedure recomputes the total anyway
                     dr_row.PRICE0 = price;
                     dr_row.DISCOUNT = 0f;
                     dr_row.PRICE = price;
@@ -658,6 +801,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be positive.
+        /// </summary>
         public static ErrorList CheckRowForPierakstīts(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -674,6 +820,12 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// Validation for produced goods: header, accounts, no repeated items, positive quantities, and a production cost
+        /// for every item from SP_M_MAKELINKS_14A (taken from the item card; zero counts as missing). With setprice = true the
+        /// rows are priced at that cost (no caller passes true; FormM_Doc pre-fills PRODCOST when the item is chosen). Posted
+        /// like a purchase (SP_M_MAKELINKS_11): the rows become new lots at the price on the row.
+        /// </summary>
         public static ErrorList CheckDocForSaražots(
             KlonsMDataSet.M_DOCSRow dr_doc, bool setprice)
         {
@@ -746,6 +898,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Quantity must be positive.
+        /// </summary>
         public static ErrorList CheckRowForSaražots(KlonsMDataSet.M_ROWSRow dr_row)
         {
             var ret = new ErrorList();
@@ -761,6 +916,11 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Runs one posting procedure and reloads the document, its rows and the affected items' stock data from the
+        /// database (the procedures change prices, links and quantities server-side). Database exceptions carry
+        /// item:[n] / store:[n] markers, which GetErrorListFromMessage turns into Latvian messages attached to the item.
+        /// </summary>
         public static ErrorList ProcessDocXXX(KlonsMDataSet.M_DOCSRow dr_doc,
             Action act)
         {
@@ -779,7 +939,11 @@ namespace KlonsM.Classes
             }
         }
 
-        static int docstate_iegrāmatots = (int)EDocState.Iegrāmatots;
+        static int docstate_iegrāmatots = (int)EDocState.Iegrāmatots;  // new state passed to every posting procedure
+        /// <summary>
+        /// Posts an incoming document (purchase, opening balance): SP_M_MAKELINKS_11 updates stock amounts, makes each
+        /// row a lot with cost = its price, renumbers IDSEQ and sets the state. No links: incoming rows are what others link to.
+        /// </summary>
         public static ErrorList ProcessDocIepirkums(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc, 
@@ -787,6 +951,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts an outgoing document: SP_M_MAKELINKS_01B updates stock amounts and, per non-service row, links it to the
+        /// oldest open lots of the item (SP_M_MAKELINKS_01A, FIFO over all warehouses) and sets its cost from them.
+        /// </summary>
         public static ErrorList ProcessDocRealizacija(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -794,6 +962,13 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts a credit note to a customer: SP_M_MAKELINKS_51B links each (negative) row back to the original sale row and
+        /// its lots, checking against the sale and earlier credit notes and returns of that sale row. It re-prices every row
+        /// at the original sale price and cost, so this type can only reverse quantities; a price reduction needs
+        /// Kredītrēķins_vienkāršs. Units already given back to a lot by earlier credit notes or returns of the same sale are
+        /// not given back again.
+        /// </summary>
         public static ErrorList ProcessDocRealizacijasKreditrekins(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -801,6 +976,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts a credit note from a supplier: SP_M_MAKELINKS_61B links each row to the original purchase row, checking
+        /// against the quantity received and already used.
+        /// </summary>
         public static ErrorList ProcessDocPiegadatajaKreditrekins(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -808,6 +987,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts a return to a supplier: SP_M_MAKELINKS_21B links each row to that supplier's purchase lots, newest first,
+        /// and sets the row's cost from them.
+        /// </summary>
         public static ErrorList ProcessDocAtgrieztsPiegadatajam(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -815,6 +998,9 @@ namespace KlonsM.Classes
             return ret;
         }
         
+        /// <summary>
+        /// Posts a return from a customer: SP_M_MAKELINKS_31B links each (negative) row to earlier sales to that customer.
+        /// </summary>
         public static ErrorList ProcessDocAtgrieztsNoPirceja(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -822,6 +1008,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts a transfer between our stores: SP_M_MAKELINKS_41 moves the per-store amounts (SP_M_CALC_DOC_AMOUNTS, which
+        /// refuses a shortage in the issuing store), renumbers and sets the state. Lots are company-wide, so no links.
+        /// </summary>
         public static ErrorList ProcessDocPārvietots(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -829,6 +1019,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts a write-on: SP_M_MAKELINKS_13 prices each row at the last price of a purchase, opening balance or production
+        /// (CheckDocForPierakstīts has made sure there is one) and makes it a lot.
+        /// </summary>
         public static ErrorList ProcessDocPierakstīts(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -836,6 +1030,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Posts produced goods like a purchase (SP_M_MAKELINKS_11): rows become lots at their entered cost.
+        /// </summary>
         public static ErrorList ProcessDocSaražots(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = ProcessDocXXX(dr_doc,
@@ -843,6 +1040,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Reads the number in a "name:[123]" marker that the procedures put into their exception texts (item, store,
+        /// idrow). Null if absent.
+        /// </summary>
         public static int? GetIdFromErrorMessage(string msg, string idname)
         {
             if (msg.IsNOE()) return null;
@@ -857,6 +1058,11 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Turns a procedure exception into one Latvian message with store code and item name (for FormM_SPRunner). Some
+        /// prefixes are shortened to also match the procedures' misspelt texts ("reveived", "Amount mus be negative").
+        /// Firebird puts the exception name ("EX_FAILURE") on the first line and the text on the second.
+        /// </summary>
         public static string GetErrorInfoFromMessage(string msg)
         {
             var ret = msg;
@@ -911,7 +1117,7 @@ namespace KlonsM.Classes
                 "Kredītrēķinos norādītais daudzums lielāks kā sākotnējā rēķinā."))
                 return ret;
 
-            if (TestErrorA("Credited amount greater than reveived",
+            if (TestErrorA("Credited amount greater than re",  // "received" (61A, 62) and "reveived" (RECALCITEM_06)
                 "Kredītrēķinā daudzums lielāks kā sākotnējā rēķinā."))
                 return ret;
 
@@ -927,12 +1133,16 @@ namespace KlonsM.Classes
                 "Kredītrēķina datums vecāks kā originālā dokumenta datums."))
                 return ret;
             
-            if (TestErrorA("Amount must be negative",
+            if (TestErrorA("Amount mus",  // "Amount must be negative" (31A, 51A), "Amount mus be negative" (52)
                 "Realizācijas kredītrēķinā norādītajiem daudzumiem jābūt negatīviem."))
                 return ret;
             return ret;
         }
 
+        /// <summary>
+        /// Like GetErrorInfoFromMessage, but returns an ErrorList with the error attached to the item, so the document form
+        /// can mark the row. Unknown messages are passed through unchanged.
+        /// </summary>
         public static ErrorList GetErrorListFromMessage(string msg)
         {
             var ret = new ErrorList();
@@ -992,7 +1202,7 @@ namespace KlonsM.Classes
                 "\nNoliktava: {0}"))
                 return ret;
 
-            if (TestErrorA("Credited amount greater than reveived",
+            if (TestErrorA("Credited amount greater than re",
                 "Kredītrēķinā daudzums lielāks kā sākotnējā rēķinā.", 
                 "\nNoliktava: {0}"))
                 return ret;
@@ -1010,7 +1220,7 @@ namespace KlonsM.Classes
                 "Kredītrēķina datums vecāks kā originālā dokumenta datums.", ""))
                 return ret;
             
-            if (TestErrorA("Amount must be negative",
+            if (TestErrorA("Amount mus",
                 "Realizācijas kredītrēķinā norādītajiem daudzumiem jābūt negatīviem.", ""))
                 return ret;
 
@@ -1018,6 +1228,43 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Validation for a transfer: header, accounts, no repeated items, quantities against the issuing store's stock
+        /// (CheckRowForRealizacija).
+        /// </summary>
+        public static ErrorList CheckDocForPārvietots(KlonsMDataSet.M_DOCSRow dr_doc)
+        {
+            var ret = new ErrorList();
+            var drs_rows = dr_doc.GetM_ROWSRows().ToList();
+            if (drs_rows.Count == 0)
+            {
+                ret.AddError("dokuments", "Dokuments nesatur rindas.");
+                return ret;
+            }
+
+            ret += CheckDocHeader(dr_doc);
+            ret += CheckRowsForBadAcc(dr_doc);
+            ret += CheckRowsForRepeatingItems(dr_doc);
+            if (ret.HasErrors) return ret;
+
+            foreach (var dr_row in drs_rows)
+                ret += CheckRowForRealizacija(dr_row);
+
+            return ret;
+        }
+
+        /// <summary>
+        /// Posting to stock ("Iegrāmatot"). Dispatches by type to a check and a posting procedure:
+        /// - purchase, opening balance, from outside warehouse: CheckDocForIepirkums + SP_M_MAKELINKS_11;
+        /// - sale, write-off, consumption, to outside warehouse: CheckDocForRealizacija + SP_M_MAKELINKS_01B (FIFO links);
+        /// - credit notes, returns, write-on: their own check and procedure; production: own check, posted like a
+        ///   purchase (SP_M_MAKELINKS_11);
+        /// - transfer: CheckDocForPārvietots + SP_M_MAKELINKS_41 (amounts only, no links).
+        /// Service and invoice-only types (14, 15, 18..21) match no branch and return no errors without posting anything;
+        /// FormM_Doc handles their state itself (SomeDataDefs.SkipIegrāmatotOp).
+        /// The procedures recalculate amounts, write links and costs, renumber IDSEQ and set the state; the document, its rows
+        /// and the items' stock are then reloaded (ProcessDocXXX). Finance postings are made separately (FormM_DocFin).
+        /// </summary>
         public static ErrorList ProcessDoc(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var err = CheckDocHeader(dr_doc);
@@ -1076,7 +1323,9 @@ namespace KlonsM.Classes
             }
             if (dr_doc.XDocType == EDocType.Pārvietots)
             {
-                err = ProcessDocAtgrieztsNoPirceja(dr_doc);
+                err = CheckDocForPārvietots(dr_doc);
+                if (err.HasErrors) return err;
+                err += ProcessDocPārvietots(dr_doc);
                 return err;
             }
             if (dr_doc.XDocType == EDocType.Pierakstīts)
@@ -1098,12 +1347,22 @@ namespace KlonsM.Classes
             return err;
         }
 
+        /// <summary>
+        /// Removes the finance document of a warehouse document: drops it from the loaded finance data, then deletes it in
+        /// the database (SP_M_DEL_FINDOC).
+        /// </summary>
         public static void DoDeleteFinDocByDocM(int iddocm)
         {
             DataTasks.DetachFinDocByIdDocM(iddocm);
             MyData.KlonsMQueriesTableAdapter.SP_M_DEL_FINDOC(iddocm);
         }
 
+        /// <summary>
+        /// "Open for correction": SP_M_REMOVELINKS_01 refuses if another document already consumed any of this
+        /// document's rows (they are someone's lot), otherwise deletes this document's links, marks the lots it had used up as
+        /// available again, reverses its stock amounts, sets the state and deletes the finance document. The finance document
+        /// is then deleted again client-side (harmless repeat).
+        /// </summary>
         public static ErrorList OpenDoc(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -1125,6 +1384,10 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Post or open a document "with full recalculation" (FormM_Doc): re-links the document's items from its date on,
+        /// via FullRecalcDocA. A cancelled or failed run is returned as an error.
+        /// </summary>
         public static ErrorList RecalcDoc(KlonsMDataSet.M_DOCSRow dr_doc, EDocState newstate) 
         {
             var ret = new ErrorList();
@@ -1132,7 +1395,16 @@ namespace KlonsM.Classes
             {
                 //MyData.KlonsMQueriesTableAdapter.SP_M_RECALCITEM_01C(dr_doc.ID, (int)newstate, 0);
                 var rt = FullRecalcDocA(dr_doc.ID, newstate);
-                if (rt != "OK") return ret;
+                if (rt == "Canceled")
+                {
+                    ret.AddError("dokuments", "Pārrēķins tika pārtraukts.");
+                    return ret;
+                }
+                if (rt != "OK")
+                {
+                    ret.AddError("dokuments", "Pārrēķins neizdevās.");
+                    return ret;
+                }
                 DataMLoader.LoadDocAndRowsByFilter(dr_doc.ID, false);
                 DataMLoader.LoadLatestAmountsByDoc(dr_doc.ID);
                 return ret;
@@ -1144,6 +1416,11 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Copies a document as a new draft dated today: same type, number, stores, VAT type, "we are a VAT payer", "include in
+        /// cost calculation" and rows (list price, discount and price as they are; IDSEQ renewed). This is the simple copy (same type and direction);
+        /// returns and credit notes have their own functions.
+        /// </summary>
         public static string CopyDoc(KlonsMDataSet.M_DOCSRow dr_doc,
             out KlonsMDataSet.M_DOCSRow new_dr_doc)
         {
@@ -1159,7 +1436,7 @@ namespace KlonsM.Classes
             new_dr_doc.BeginEdit();
             new_dr_doc.DT = DateTime.Today;
             new_dr_doc.XDocType = dr_doc.XDocType;
-            new_dr_doc.XDocType2 = dr_doc.XDocType2;
+            new_dr_doc["IDTRANSACTIONTYPE"] = dr_doc["IDTRANSACTIONTYPE"];
             new_dr_doc.XState = EDocState.Melnraksts;
             new_dr_doc.SR = dr_doc.SR;
             new_dr_doc.NR = dr_doc.NR;
@@ -1175,13 +1452,15 @@ namespace KlonsM.Classes
 
             new_dr_doc.PVNTYPE = dr_doc.PVNTYPE;
             new_dr_doc.SUMM = dr_doc.SUMM;
-            new_dr_doc.ACCIN = dr_doc.ACCOUT;
-            new_dr_doc.ACCOUT = dr_doc.ACCIN;
+            new_dr_doc.ACCIN = dr_doc.ACCIN;
+            new_dr_doc.ACCOUT = dr_doc.ACCOUT;
             new_dr_doc.IDSEQ = GetNextIdSeq();
             //new_dr_doc["IDCREDDOC"] = dr_doc["IDCREDDOC"];
             //new_dr_doc["CREDDOCDT"] = dr_doc["CREDDOCDT"];
             //new_dr_doc.CREDDOCSR = dr_doc.SR;
             //new_dr_doc.CREDDOCNR = dr_doc.NR;
+            new_dr_doc.WEVATPAYER = dr_doc.WEVATPAYER;
+            new_dr_doc.ACCTP2 = dr_doc.ACCTP2;
             new_dr_doc.EndEdit();
             table_docs.AddM_DOCSRow(new_dr_doc);
 
@@ -1198,7 +1477,7 @@ namespace KlonsM.Classes
                 //new_dr_row.IDSEQ = dr_row.IDSEQ;
                 new_dr_row.AMOUNT = dr_row.AMOUNT;
                 new_dr_row.DISCOUNT = dr_row.DISCOUNT;
-                new_dr_row.PRICE0 = dr_row.PRICE;
+                new_dr_row.PRICE0 = dr_row.PRICE0;
                 new_dr_row.PRICE = dr_row.PRICE;
                 new_dr_row.TPRICE = dr_row.TPRICE;
                 new_dr_row.BUYPRICE = dr_row.BUYPRICE;
@@ -1214,6 +1493,12 @@ namespace KlonsM.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Creates a draft credit note for a posted sale or purchase with all its rows, referencing the original
+        /// (IDCREDDOC, CREDDOC*, row IDCREDROW). Sale → credit note to customer: same direction, negated quantities and totals,
+        /// original prices kept in OLDPRICE. Purchase → credit note from supplier: stores and accounts swapped (goods go back
+        /// to the supplier), quantities positive. The rows can then be edited down to what is actually credited.
+        /// </summary>
         public static string MakeCreditDoc(KlonsMDataSet.M_DOCSRow dr_doc,
             out KlonsMDataSet.M_DOCSRow new_dr_doc)
         {
@@ -1238,7 +1523,7 @@ namespace KlonsM.Classes
             new_dr_doc.IDCREDDOC = dr_doc.ID;
             new_dr_doc.DT = DateTime.Today;
             new_dr_doc.XDocType = new_doctype;
-            new_dr_doc.XDocType2 = dr_doc.XDocType2;
+            new_dr_doc["IDTRANSACTIONTYPE"] = dr_doc["IDTRANSACTIONTYPE"];
             new_dr_doc.XState = EDocState.Melnraksts;
             new_dr_doc.SR = dr_doc.SR;
             new_dr_doc.NR = dr_doc.NR;
@@ -1261,6 +1546,8 @@ namespace KlonsM.Classes
             new_dr_doc.CREDDOCDT = dr_doc.DT;
             new_dr_doc.CREDDOCSR = dr_doc.SR;
             new_dr_doc.CREDDOCNR = dr_doc.NR;
+            new_dr_doc.WEVATPAYER = dr_doc.WEVATPAYER;
+            new_dr_doc.ACCTP2 = dr_doc.ACCTP2;
             new_dr_doc.EndEdit();
             table_docs.AddM_DOCSRow(new_dr_doc);
 
@@ -1306,6 +1593,13 @@ namespace KlonsM.Classes
         }
 
 
+        /// <summary>
+        /// From an unposted return to a supplier, creates one credit note from the supplier per original purchase the
+        /// returned units came from (SP_M_MAKELINKS_23B proposes the purchase rows, newest first). Every row must be fully
+        /// covered, otherwise nothing is created. The proposal takes per purchase row what is left of it. The return document is
+        /// left as it is; posting both it and the credit notes takes the units out twice. Owner: the return is the waybill
+        /// and a credit note with it is the simple credit note, so this function doesn't fit the workflow (ISSUES.md #M-37).
+        /// </summary>
         public static ErrorList MakeCreditDocsFromAtgrieztsPiegadatajam(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -1366,7 +1660,7 @@ namespace KlonsM.Classes
                 new_dr_doc.BeginEdit();
                 new_dr_doc.DT = DateTime.Today;
                 new_dr_doc.XDocType = new_doctype;
-                new_dr_doc.XDocType2 = dr_doc.XDocType2;
+                new_dr_doc["IDTRANSACTIONTYPE"] = dr_doc["IDTRANSACTIONTYPE"];
                 new_dr_doc.XState = EDocState.Melnraksts;
                 new_dr_doc.SR = "?";
                 new_dr_doc.NR = "?";
@@ -1380,6 +1674,8 @@ namespace KlonsM.Classes
                 new_dr_doc.CREDDOCDT = grp_cred_r1.CREDDOCDT;
                 new_dr_doc.CREDDOCSR = grp_cred_r1.CREDDOCSR;
                 new_dr_doc.CREDDOCNR = grp_cred_r1.CREDDOCNR;
+                new_dr_doc.WEVATPAYER = dr_doc.WEVATPAYER;
+                new_dr_doc.ACCTP2 = dr_doc.ACCTP2;
                 new_dr_doc.EndEdit();
                 table_docs.AddM_DOCSRow(new_dr_doc);
 
@@ -1413,6 +1709,12 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// From an unposted return from a customer, creates one credit note to the customer per original sale the returned
+        /// units came from (SP_M_MAKELINKS_32B), with the sale's prices and negated quantities. Every row must be fully
+        /// covered, otherwise nothing is created. The proposal takes per sale row what is left of it (less earlier returns
+        /// and credit notes).
+        /// </summary>
         public static ErrorList MakeCreditDocsFromAtgrieztsNoPirceja(KlonsMDataSet.M_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -1454,7 +1756,7 @@ namespace KlonsM.Classes
             {
                 var drs_usage = table_usedrows.Where(x => x.IDROW == dr_row.ID).ToList();
                 var tamount = drs_usage.Count > 0 ? drs_usage.Sum(x => x.AMOUNT) : 0M;
-                if (tamount != -dr_row.AMOUNT)
+                if (tamount != -dr_row.AMOUNT)  // return rows are negative, the procedure returns positive amounts
                 {
                     ret.AddItemError(dr_row.IDITEM, "Nav atlikuma atgiešanai.");
                 }
@@ -1473,7 +1775,7 @@ namespace KlonsM.Classes
                 new_dr_doc.BeginEdit();
                 new_dr_doc.DT = DateTime.Today;
                 new_dr_doc.XDocType = new_doctype;
-                new_dr_doc.XDocType2 = dr_doc.XDocType2;
+                new_dr_doc["IDTRANSACTIONTYPE"] = dr_doc["IDTRANSACTIONTYPE"];
                 new_dr_doc.XState = EDocState.Melnraksts;
                 new_dr_doc.SR = "?";
                 new_dr_doc.NR = "?";
@@ -1487,6 +1789,8 @@ namespace KlonsM.Classes
                 new_dr_doc.CREDDOCDT = grp_cred_r1.CREDDOCDT;
                 new_dr_doc.CREDDOCSR = grp_cred_r1.CREDDOCSR;
                 new_dr_doc.CREDDOCNR = grp_cred_r1.CREDDOCNR;
+                new_dr_doc.WEVATPAYER = dr_doc.WEVATPAYER;
+                new_dr_doc.ACCTP2 = dr_doc.ACCTP2;
                 new_dr_doc.EndEdit();
                 table_docs.AddM_DOCSRow(new_dr_doc);
 
@@ -1506,7 +1810,7 @@ namespace KlonsM.Classes
                     new_dr_row.PRICE0 = cred_row.PRICE;
                     new_dr_row.PRICE = cred_row.PRICE;
                     new_dr_row.TPRICE = -cred_row.TPRICE;
-                    new_dr_row.BUYPRICE = cred_row.PRICE;
+                    new_dr_row.BUYPRICE = cred_row.PRICE;  // sale price, not cost; overwritten when the credit note is posted
                     new_dr_row.TBUYPRICE = cred_row.TPRICE;
                     new_dr_row.ACC6 = cdr_row.ACC6;
                     new_dr_row.ACC7 = cdr_row.ACC7;
@@ -1520,6 +1824,9 @@ namespace KlonsM.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Marks the loaded finance documents of a warehouse document as deleted (not saved here). Not used.
+        /// </summary>
         public static void DeleteLocalFinDocByIdDocM(int iddocm)
         {
             var table_fdocs = MyData.DataSetKlonsF.OPSd;
@@ -1533,6 +1840,10 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Removes the finance document of a warehouse document and its postings from the loaded finance DataSet without
+        /// marking them deleted, so nothing is sent to the database; used before the database deletes it.
+        /// </summary>
         public static void DetachFinDocByIdDocM(int iddocm)
         {
             var table_fdocs = MyData.DataSetKlonsF.OPSd;
@@ -1553,8 +1864,11 @@ namespace KlonsM.Classes
         }
 
 
-        public static int RowCountForFullRecalcEvents = -1;
+        public static int RowCountForFullRecalcEvents = -1;  // cached row count for progress events; -1 = not counted yet
 
+        /// <summary>
+        /// Menu "full recalculation" of all warehouse data; returns "OK" or a translated error.
+        /// </summary>
         public static string FullRecalc()
         {
             try
@@ -1567,6 +1881,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Menu "recalculate stock amounts"; returns "OK" or a translated error.
+        /// </summary>
         public static string RecalcAmounts()
         {
             try
@@ -1579,6 +1896,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Recalculates the "used up" flag of incoming rows (ISGONE); without prompt when called after loading.
+        /// </summary>
         public static string RecalcIsGone(bool promptforconfirm)
         {
             try
@@ -1591,6 +1911,10 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Command for SP_M_RECALCITEM_01A(start date, progress step), built by hand because FormM_SPRunner needs an
+        /// FbCommand it can cancel.
+        /// </summary>
         static FbCommand Create_CM_SP_M_RECALCITEM_01A()
         {
             var cm = new FbCommand();
@@ -1611,6 +1935,9 @@ namespace KlonsM.Classes
             return cm;
         }
 
+        /// <summary>
+        /// Command for SP_M_RECALCITEM_01C(document, new state, progress step).
+        /// </summary>
         static FbCommand Create_CM_SP_M_RECALCITEM_01C()
         {
             var cm = new FbCommand();
@@ -1628,6 +1955,7 @@ namespace KlonsM.Classes
             param.Size = 4;
             param.IsNullable = true;
             cm.Parameters.Add(param);
+            param = new FbParameter();
             param.ParameterName = "PPROGRESSTEP";
             param.DbType = DbType.Int32;
             param.Size = 4;
@@ -1636,6 +1964,11 @@ namespace KlonsM.Classes
             return cm;
         }
 
+        /// <summary>
+        /// Re-links all documents from scratch (SP_M_RECALCITEM_01A: deletes the links, rebuilds costs and links in
+        /// date order) in FormM_SPRunner. With more than 50000 rows the procedure posts progress events every 15000
+        /// rows. Then reloads item data.
+        /// </summary>
         public static string FullRecalcA()
         {
             int progressstep = 0;
@@ -1671,6 +2004,9 @@ namespace KlonsM.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Like FullRecalcA, from one document on, also setting that document's new state.
+        /// </summary>
         public static string FullRecalcDocA(int iddoc, EDocState newstate)
         {
             int progressstep = 0;
@@ -1688,8 +2024,8 @@ namespace KlonsM.Classes
 
             var cm = Create_CM_SP_M_RECALCITEM_01C();
             cm.Parameters[0].Value = iddoc;
-            cm.Parameters[2].Value = (int)newstate;
-            cm.Parameters[3].Value = progressstep;
+            cm.Parameters[1].Value = (int)newstate;
+            cm.Parameters[2].Value = progressstep;
 
             var frm = new FormsM.FormM_SPRunner();
             frm.SPCommand = cm;
@@ -1711,6 +2047,9 @@ namespace KlonsM.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Recomputes stock amounts per item and store (SP_M_RECALCAMOUNTS_1), then reloads item data.
+        /// </summary>
         public static string RecalcAmountsA()
         {
             Func<object> func = () => MyData.KlonsMRepQueriesTableAdapter.SP_M_RECALCAMOUNTS_1();
@@ -1729,6 +2068,9 @@ namespace KlonsM.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Recomputes ISGONE (SP_M_RECALC_ROWSISGONE_1); with promptforconfirm = false the runner starts and closes by itself.
+        /// </summary>
         public static string RecalcIsGoneA(bool promptforconfirm)
         {
             Func<object> func = () => MyData.KlonsMRepQueriesTableAdapter.SP_M_RECALC_ROWSISGONE_1();
@@ -1751,12 +2093,18 @@ namespace KlonsM.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Replaces temporary negative IDs of new rows with generator values before saving, for all tables of the manager.
+        /// </summary>
         public static void SetNewIDs(MyAdapterManager adaptermanager)
         {
             if (adaptermanager.TableNames == null) return;
             SetNewIDs(adaptermanager.TableNames);
         }
 
+        /// <summary>
+        /// Same, for the named tables; names not in the map are skipped.
+        /// </summary>
         public static void SetNewIDs(params string[] tablenames)
         {
             if (SetNewIds_List == null || SetNewIds_List.Count == 0) Make_SetNewIDs_List();
@@ -1769,6 +2117,9 @@ namespace KlonsM.Classes
             }
         }
 
+        /// <summary>
+        /// Table name → (DataSet table, ID generator procedure) map for SetNewIDs.
+        /// </summary>
         public static void Make_SetNewIDs_List()
         {
             void Add_SetNewIDsItem(
@@ -1818,6 +2169,9 @@ namespace KlonsM.Classes
             Add_SetNewIDsItem("M_STORES_CAT", x => x.M_STORES_CAT, x => x.SP_M_GEN_STORES_CAT_ID);
         }
 
+        /// <summary>
+        /// One table entry of the SetNewIDs map.
+        /// </summary>
         class SetNewIds_ListItemM
         {
             public string Name;
@@ -1829,6 +2183,9 @@ namespace KlonsM.Classes
         static List<SetNewIds_ListItemM> SetNewIds_List = new List<SetNewIds_ListItemM>();
 
 
+        /// <summary>
+        /// Gives every added row with a negative ID a new generator value.
+        /// </summary>
         private static void SetNewIDs(
             Func<KlonsMDataSet, DataTable> func_gettable,
             Func<KlonsF.DataSets.KlonsMDataSetTableAdapters.QueriesTableAdapter, Func<object>> func_getidfunc,

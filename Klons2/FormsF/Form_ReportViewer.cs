@@ -13,6 +13,11 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Hosts the RDLC ReportViewer for every report in the application. A <c>ReportViewerData</c> object carries
+    /// the .rdlc file name, the data sources and the report parameters; sub-reports request their data through
+    /// <see cref="reportViewer1_SubreportProcessing"/>, which the same object answers.
+    /// </summary>
     public partial class Form_ReportViewer : MyFormBaseF
     {
         public Form_ReportViewer()

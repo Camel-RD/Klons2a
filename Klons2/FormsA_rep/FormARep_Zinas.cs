@@ -18,6 +18,7 @@ using System.Globalization;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Report on employees (Ziņas par darba ņēmējiem) for VID, printable and as EDS XML.</summary>
     public partial class FormARep_Zinas : MyFormBaseF
     {
         public FormARep_Zinas()

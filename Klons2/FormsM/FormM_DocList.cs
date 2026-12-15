@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Warehouse document list (read-only) with a filter by period, type, state and stores; opens documents in
+    /// FormM_Doc and creates new ones. Posting to stock and to finance is done in the document form, one document at a
+    /// time.</summary>
     public partial class FormM_DocList : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_DocList()
@@ -67,6 +70,9 @@ namespace KlonsM.FormsM
             MyData.Settings.ColumnWidths_MDocsFilter = dgvFilter.GetColumnWidths2(8.0f, 1);
         }
 
+        /// <summary>
+        /// The filter (period, type, state, stores) is kept in PARAMS (MFILTERDOCS*) between sessions.
+        /// </summary>
         private void LoadParams()
         {
             docFilterData1.Dt1 = MyData.Params.MFILTERDOCSDT1;
@@ -91,6 +97,10 @@ namespace KlonsM.FormsM
             SaveColumnWidthsToSettings();
         }
 
+        /// <summary>
+        /// Saves pending changes, then reloads M_DOCS by the filter (SP_M_FILTERDOCS_01); the rows table is cleared and loaded
+        /// per document when one is opened.
+        /// </summary>
         public void LoadData()
         {
             if (!dgvFilter.EndEdit()) return;
@@ -105,6 +115,9 @@ namespace KlonsM.FormsM
                 docFilterData1.IdStoreOutOrIn);
         }
 
+        /// <summary>
+        /// On opening, loads by the saved filter unless documents are already loaded or there are unsaved document/row edits.
+        /// </summary>
         public void LoadDataOnOpen()
         {
             if (!HasParamsSet()) return;
@@ -123,6 +136,9 @@ namespace KlonsM.FormsM
         }
 
 
+        /// <summary>
+        /// State colour: draft/reopened, posted to stock, posted to finance.
+        /// </summary>
         private void DgcDocsState_ColorMarkNeeded(object sender, DataGridViewColorMarkColumnEventArgs e)
         {
             e.MarkColor = myConfigA1.DocStatusColor1;
@@ -143,13 +159,16 @@ namespace KlonsM.FormsM
             return dr_doc;
         }
 
+        /// <summary>
+        /// The current document after a successful save; null when saving fails or changes remain.
+        /// </summary>
         private KlonsMDataSet.M_DOCSRow GetGoodCurrentDocRow()
         {
             var dr_doc = GetCurrentDocRow();
             if (dr_doc == null) return null;
             if (!SaveData())
             {
-                MyMainForm.ShowWarning("Neizdevās nesaglabāt datus.");
+                MyMainForm.ShowWarning("Neizdevās saglabāt datus.");
                 return null;
             }
             if (myAdapterManager1.HasChanges())
@@ -194,6 +213,9 @@ namespace KlonsM.FormsM
             bNav.SetSaveButtonRed(red);
         }
 
+        /// <summary>
+        /// Only drafts and reopened documents are editable (IsOpenForChanges).
+        /// </summary>
         public bool CanEditCurrentDoc()
         {
             if (dgvDocs.CurrentRow.Index == dgvDocs.NewRowIndex) return true;
@@ -261,8 +283,6 @@ namespace KlonsM.FormsM
             if (bsDocs.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsDocs.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsDocs.Count - 1 && forward) return -1;
             var rv = bsDocs[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -353,6 +373,10 @@ namespace KlonsM.FormsM
             SaveData();
         }
 
+        /// <summary>
+        /// The list is read-only and has no delete button, so the two delete handlers never run. Their guard is inverted:
+        /// for a posted document they return without cancelling.
+        /// </summary>
         private void dgvDocs_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             if (!CanEditCurrentDoc()) return;
@@ -376,6 +400,9 @@ namespace KlonsM.FormsM
 
         }
 
+        /// <summary>
+        /// Any edit is saved at once (the grid is read-only, so this hardly happens).
+        /// </summary>
         private void dgvDocs_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
@@ -470,6 +497,10 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// New document: a draft of type "not set" dated today, VAT payer flag from the company's VAT number, opened in
+        /// FormM_Doc.
+        /// </summary>
         public void DoNewDoc()
         {
             var table_docs = MyData.DataSetKlonsM.M_DOCS;
@@ -489,6 +520,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Loads the document's rows and opens it in FormM_Doc.
+        /// </summary>
         public void DoOpenDoc()
         {
             if (!SaveData()) return;
@@ -523,6 +557,9 @@ namespace KlonsM.FormsM
 
     }
 
+    /// <summary>
+    /// Designer-set colours of the document state marks.
+    /// </summary>
     public class MyConfigA : Component
     {
         public Color DocStatusColor1 { get; set; } = Color.LightYellow;

@@ -83,10 +83,12 @@ namespace KlonsM.FormsM
                 var row = new ImportPricesRow()
                 {
                     Code = s_row[0],
-                    Price = price
+                    Price = price,
+                    HasPrice = true
                 };
 
                 row.ItemFound = dic_itemsbycode.TryGetValue(row.Code, out var dr_item);
+                if (row.ItemFound) ret.Add(row);
 
                 if (row.ItemFound)
                 {
@@ -174,10 +176,12 @@ namespace KlonsM.FormsM
                 {
                     Code = s_row[0],
                     Amount = amount,
-                    Price = price
+                    Price = price,
+                    HasPrice = hasprices
                 };
 
                 row.ItemFound = dic_itemsbycode.TryGetValue(row.Code, out var dr_item);
+                if (row.ItemFound) ret.Add(row);
 
                 if (row.ItemFound)
                 {
@@ -202,6 +206,7 @@ namespace KlonsM.FormsM
             public string Name = null;
             public decimal Amount = 0.0M;
             public decimal Price = 0.0M;
+            public bool HasPrice = false;  // the pasted table had a price column
             public bool ItemFound = false;
             public bool ItemNameMatch = false;
         }

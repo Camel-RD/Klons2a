@@ -8,6 +8,8 @@ namespace KlonsF.Classes
 {
     public static class DataRowExt
     {
+        // DataRow helpers: change detection (Modified rows whose values actually differ from the originals),
+        // committing pending edits and describing changes as text.
         public static bool HasChanges(this DataRow dr, IDataAdapter ad = null)
         {
             if (!dr.HasVersion(DataRowVersion.Original) ||

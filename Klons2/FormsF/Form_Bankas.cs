@@ -12,6 +12,7 @@ using KlonsLIB.Data;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Bank list (F_BANKS: bank code and name) used for partner accounts and the company's payment accounts.</summary>
     public partial class Form_Bankas : MyFormBaseF
     {
         public Form_Bankas()

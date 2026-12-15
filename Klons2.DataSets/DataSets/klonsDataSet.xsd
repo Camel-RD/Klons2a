@@ -408,7 +408,7 @@ ORDER BY IDX</CommandText>
                 </InsertCommand>
                 <SelectCommand>
                   <DbCommand CommandType="Text" ModifiedByUser="false">
-                    <CommandText>SELECT "ID", "NM", "T", "PZ1", "PZ2", "PZ2A", "PZ3", "PZ4", "PZ5" FROM "F_ACPVN"</CommandText>
+                    <CommandText>SELECT "ID", "NM", "T", "PZ1", "PZ2", "PZ2A", "PZ3", "PZ4", "PZ5", "PZ6" FROM "F_ACPVN"</CommandText>
                     <Parameters />
                   </DbCommand>
                 </SelectCommand>
@@ -457,6 +457,7 @@ ORDER BY IDX</CommandText>
               <Mapping SourceColumn="PZ3" DataSetColumn="pz3" />
               <Mapping SourceColumn="PZ4" DataSetColumn="pz4" />
               <Mapping SourceColumn="PZ5" DataSetColumn="pz5" />
+              <Mapping SourceColumn="PZ6" DataSetColumn="pz6" />
             </Mappings>
             <Sources />
           </TableAdapter>
@@ -3312,6 +3313,7 @@ ORDER BY ID1, ID2</CommandText>
               <xs:element name="pz3" msprop:Generator_ColumnPropNameInTable="pz3Column" msprop:Generator_ColumnPropNameInRow="pz3" msprop:Generator_UserColumnName="pz3" msprop:Generator_ColumnVarNameInTable="columnpz3" type="xs:int" minOccurs="0" />
               <xs:element name="pz4" msprop:Generator_ColumnPropNameInTable="pz4Column" msprop:Generator_ColumnPropNameInRow="pz4" msprop:Generator_UserColumnName="pz4" msprop:Generator_ColumnVarNameInTable="columnpz4" type="xs:int" minOccurs="0" />
               <xs:element name="pz5" msprop:Generator_ColumnPropNameInTable="pz5Column" msprop:Generator_ColumnPropNameInRow="pz5" msprop:Generator_UserColumnName="pz5" msprop:Generator_ColumnVarNameInTable="columnpz5" type="xs:int" minOccurs="0" />
+              <xs:element name="pz6" msprop:Generator_ColumnPropNameInTable="pz6Column" msprop:Generator_ColumnPropNameInRow="pz6" msprop:Generator_UserColumnName="pz6" msprop:Generator_ColumnVarNameInTable="columnpz6" type="xs:int" minOccurs="0" />
             </xs:sequence>
           </xs:complexType>
         </xs:element>

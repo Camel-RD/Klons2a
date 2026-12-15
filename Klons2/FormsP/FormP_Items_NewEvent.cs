@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// "New event" dialog (FormP_Items.AddEvent): kind and date only; the event's other fields are filled by the asset's
+    /// recalculation.
+    /// </summary>
     public partial class FormP_Items_NewEvent : MyFormBaseF
     {
         public FormP_Items_NewEvent()
@@ -31,6 +35,9 @@ namespace KlonsP.Forms
             tbDate.Text = Utils.DateToString(DateTime.Today);
         }
 
+        /// <summary>
+        /// A valid date and an event kind are required; the results go to Date and EventId.
+        /// </summary>
         private string Check()
         {
             if (string.IsNullOrEmpty(tbDate.Text))

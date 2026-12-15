@@ -16,6 +16,12 @@ using FirebirdSql.Data.FirebirdClient;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Imports finance data from an Excel workbook in the Form_Export layout (e.g. transferring documents
+    /// between company databases). A test run first classifies each code-list row as new / already present /
+    /// different and counts errors; the import then adds new code-list rows and all documents with their
+    /// postings as new documents, assigns IDs and posting numbers in blocks, and saves everything at once.
+    /// </summary>
     public partial class Form_Import : MyFormBaseF
     {
         public Form_Import()
@@ -151,6 +157,7 @@ namespace KlonsF.Forms
                 {
                     er = WorkBookConfig.ImportXLS();
                     if (er != "OK") return;
+                    if (WorkBookConfig.Cancel) return;  // cancelled while reading: save nothing
 
                     fmpr.Message = "Numurējam ierakstus ...";
                     SetNewIDs(myAdapterManager1);
@@ -249,6 +256,14 @@ namespace KlonsF.Forms
 
         private void Adapter_RowUpdated(object sender, FbRowUpdatedEventArgs e)
         {
+            // Cancelled while saving: fail this row, so UpdateAll throws and the adapter manager's transaction is
+            // rolled back; DoImport then reports the cancel and rejects the read rows.
+            if (WorkBookConfig.Cancel && e.Status == UpdateStatus.Continue)
+            {
+                e.Status = UpdateStatus.ErrorsOccurred;
+                e.Errors = new OperationCanceledException("Datu imports pātraukts.");
+                return;
+            }
             if (ActOnRowUpdated == null) return;
             ActOnRowUpdated();
         }
@@ -259,6 +274,10 @@ namespace KlonsF.Forms
             SetNewIDs(adaptermanager.TableNames);
         }
 
+        /// <summary>
+        /// Like DataTasksF.SetNewIDs but reserves a whole block of generator values per table in one call
+        /// (SP_*_IDK(count)), and posting numbers per year (SP_F_OPSD_GETNEXTNRFORYEARA_K), for speed.
+        /// </summary>
         public void SetNewIDs(params string[] tablenames)
         {
             DataRow[] drs;

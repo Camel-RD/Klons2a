@@ -19,6 +19,22 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// VAT return (PVN deklarācija) for a month, quarter, half-year or year, with its annexes and the EDS XML file.
+    /// <para>
+    /// Pipeline: SP_F_REP_PVN_10 sums postings per VAT code for the period – debit side (AC15) and credit side
+    /// (AC25) separately – into ROps2a. <see cref="DoCalc2018"/> then maps VAT codes to return lines (ax[40..80]
+    /// = lines 40..70 plus sub-lines 411, 421, 451, 481/482, 511, 531, 561 stored at indexes 71..78; ax[80] = tax
+    /// payable). Only the VAT code decides where an amount goes; the balance account is irrelevant.
+    /// </para>
+    /// <para>
+    /// Annexes list documents per partner: PVN1-I domestic purchases (SP_F_REP_PVN_22), PVN1-II EU acquisitions
+    /// (_52), PVN1-III supplies (_32), PVN2 EU supplies (_42, by documents _41); documents below the threshold <c>xsumma</c> (normally
+    /// 150 EUR) are aggregated instead of listed individually. Periods before 2018 use the old form
+    /// (<see cref="DoCalc"/>, Report_PVN_dekl_1); from Oct 2022 the XML root is DokPVNv7.
+    /// </para>
+    /// Rates 21/12/5% are hard-coded in DoCalc2018 – a statutory rate change needs a code change.
+    /// </summary>
     public partial class FormRep_PVNDekl : MyFormBaseF
     {
         public FormRep_PVNDekl()
@@ -28,6 +44,9 @@ namespace KlonsF.FormsReportParams
             CheckMyFontAndColors();
         }
 
+        // Period and form fields set by Check(): imenesis / iceturksnis / ipusgads = month 1–12 / quarter 1–4 /
+        // half-year 1–2 (-1 = not that kind; a whole year has all three -1). xsumma = itemisation threshold for
+        // the annexes (PARAMS RpvnRG1, normally 150 EUR).
         private DateTime startDate = DateTime.MinValue;
         private DateTime endDate = DateTime.MinValue;
         private DateTime datenow = DateTime.MinValue;
@@ -39,10 +58,14 @@ namespace KlonsF.FormsReportParams
         private string speriods = "";
         private decimal xsumma = 0.00M;
 
+        // Return lines by number: ax[40..70] = lines 40–70, ax[80] = line 80; sub-lines in free slots: 71 = 481,
+        // 72 = 482, 73 = 411, 74 = 421, 75 = 451, 76 = 511, 77 = 531, 78 = 561. ax[58] and ax[68] are never set (codes
+        // 251/351 are not reported).
         private decimal[] ax = new decimal[100];
 
         XmlDocument xdoc = null;
 
+        // Restores the last parameters and sets today as the signing date.
         private void FormRepApgr1_Load(object sender, EventArgs e)
         {
             LoadParams();
@@ -60,6 +83,7 @@ namespace KlonsF.FormsReportParams
         }
 
 
+        // Period, signatory and threshold are kept in PARAMS (R* keys), shared with other report forms for RSD/RED.
         private void LoadParams()
         {
             tbSD.Text = MyData.Params.RSD;
@@ -80,6 +104,11 @@ namespace KlonsF.FormsReportParams
             MyData.Params.RpvnRG1 = tbXSumma.Text;
         }
 
+        /// <summary>
+        /// Validates the period (whole months within one year) and works out the period kind required by the form:
+        /// one month → ParskMen; Jan–Jun / Jul–Dec → half-year; a calendar quarter → ParskCeturksnis; Jan–Dec → year.
+        /// speriods is the fixed-width 'X' marker for the printed form's period boxes.
+        /// </summary>
         private string Check()
         {
             if (tbSD.Text == "" || tbED.Text == "")
@@ -90,7 +119,7 @@ namespace KlonsF.FormsReportParams
                 startDate > endDate ||
                 startDate.Year != endDate.Year ||
                 startDate.Year < 2000 || startDate.Year > 3000 ||
-                startDate.Day != 1 ||
+                startDate.Day != 1 ||  // whole months only
                 endDate.AddDays(1).Day != 1)
             {
                 return "Nekorekts datums.";
@@ -142,6 +171,8 @@ namespace KlonsF.FormsReportParams
                 }
                 else
                 {
+                    // Any other multi-month range is reported as the end month (the error return below is disabled), although
+                    // the amounts cover the whole range – see ISSUES.md #F-19.
                     imenesis = endDate.Month;
                     if (endDate.Month < 10)
                         smenesis = "0" + endDate.Month;
@@ -163,6 +194,8 @@ namespace KlonsF.FormsReportParams
         private Dictionary<string, decimal> sdeb = new Dictionary<string, decimal>();
         private Dictionary<string, decimal> skred = new Dictionary<string, decimal>();
         private string[] rdata = null;
+        // Turnover per VAT code in the period: sd = debit-side total (input VAT / purchases), sc = credit-side total
+        // (output VAT / supplies). Missing codes count as zero.
         private decimal sd(string id)
         {
             decimal d;
@@ -177,6 +210,7 @@ namespace KlonsF.FormsReportParams
             return d;
         }
 
+        // Resets all lines; rdata (the printed form's array) is rebuilt by DoCalc / DoCalc2018.
         private void ClearA()
         {
             for (int i = 0; i < ax.Length; i++)
@@ -185,11 +219,19 @@ namespace KlonsF.FormsReportParams
             }
         }
 
+        // Rounds half away from zero, as on invoices and tax forms.
         private decimal MRound(decimal value)
         {
-            return Math.Round(value, 2);
+            return KlonsData.RoundA(value, 2);
         }
 
+        /// <summary>
+        /// Return lines for periods before 2018 (old PVN declaration layout), same principle as DoCalc2018. Main
+        /// differences: no sub-lines 421, 451, 511, 531, 561 (5 % codes are in lines 42/51/56); line 66 is debit side
+        /// only, stored negative and added in line 69; line 40
+        /// also includes 50 and 51. The code lists are older too: no B03, D03, G01 (411), B14, D14, G12 (52/57/62), 119
+        /// (482), 138 (51), 1121 (451).
+        /// </summary>
         private void DoCalc()
         {
             sdeb.Clear();
@@ -203,19 +245,19 @@ namespace KlonsF.FormsReportParams
             }
 
             ax[41] = sc("101") + sc("104") + sc("107") +
-                sc("K042") + sc("K043") + sc("K042") + sc("K052");
+                sc("K042") + sc("K043") + sc("K052");
 
             ax[42] = sc("102") + sc("105") + sc("108");
             //rinda 411
             ax[73] = sc("K041") + sc("K051") + sc("B01") + sc("D01") + sc("M01");
             ax[44] = sc("111");
             ax[45] = sc("112") + sc("K044") + sc("K053");
-            ax[46] = sc("113");
+            ax[46] = sc("117");  // 117 = customs warehouses and free zones outside the EU (owner)
             ax[47] = sc("114");
             ax[48] = sc("115");
             //rinda 481 482
-            ax[71] = sc("117") + sc("K046") + sc("K055");
-            ax[72] = sc("118");
+            ax[71] = sc("116") + sc("K046") + sc("K055");  // 116 = exports (owner)
+            ax[72] = sc("113") + sc("118");  // 113 = goods installed in another EU state (owner)
             ax[43] = ax[44] + ax[45] + ax[46] + ax[47] + ax[48] + ax[71];
 
             ax[49] = sc("121");
@@ -232,7 +274,7 @@ namespace KlonsF.FormsReportParams
 
             axt1 = sc("201") + sc("202") + sc("204") +
                    sc("205") + sc("206") + sc("207") +
-                   sc("K102") + sc("K103") + sc("K106") + sc("K111");
+                   sc("K102") + sc("K103") + sc("K106");
 
             axt2 = Math.Abs(axt1 - ax[52] - ax[53]);
             if (axt2 > 0)
@@ -248,7 +290,7 @@ namespace KlonsF.FormsReportParams
                 if (MyMessageBox.Show(ms, "", MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question) == DialogResult.No)
                 {
-                    ax[52] = sc("201") + sc("204") + sc("206");
+                    ax[52] = sc("201") + sc("204") + sc("206") + sc("K102") + sc("K103") + sc("K106");
                     ax[53] = sc("202") + sc("205") + sc("207");
                 }
             }
@@ -264,7 +306,7 @@ namespace KlonsF.FormsReportParams
                      sc("304") + sc("305") + sc("306") + sc("307") + sc("308") +
                      sc("361");
             
-            ax[57] = ax[57] + sc("K101") + sc("K105") + sc("B12") + sc("D12") + sd("M12");
+            ax[57] = ax[57] + sc("K101") + sc("K105") + sc("B12") + sc("D12") + sc("M12");
 
             //ax[58] = sc("251")
 
@@ -301,6 +343,25 @@ namespace KlonsF.FormsReportParams
                 rdata[i] = ax[i + 40].ToString();
         }
 
+        /// <summary>
+        /// Maps VAT-code totals to the lines of the VAT return valid from 2018 and computes the tax.
+        /// <list type="bullet">
+        /// <item>Supplies (credit side): 41 standard rate, 42 12%, 421 5%, 411 reverse-charge supplies (timber,
+        /// construction, electronics, metal, grain), 43 = 0% supplies (44–48, 451, 481), 49 exempt, 50/51/511 EU
+        /// acquisitions, 482 supplies taxed elsewhere; 40 = total.</item>
+        /// <item>Output VAT 52/53/531 is <i>computed</i> from the bases (21/12/5%). If it differs from the VAT actually
+        /// booked with 2xx codes the user chooses which one to report.</item>
+        /// <item>54 VAT on received services, 55/56/561 VAT on EU acquisitions, 57 corrections (3xx on the credit
+        /// side); 59 = total output VAT.</item>
+        /// <item>Input VAT (debit side): 61 imports, 62 domestic, 63 art.92(1)4, 64 EU acquisitions, 65 farmer
+        /// compensation; 66 non-deductible; 67 corrections (2xx on the debit side); 60 = total, 69 = deductible.</item>
+        /// <item>80 = payable (59 &gt; 69), 70 = refundable.</item>
+        /// </list>
+        /// Reverse-charge purchase VAT (K101, K105, B12, D12, B14, D14, M12, G12) is booked D 5731 code M12 … /
+        /// K 5731 code "0" (owner): the debit amount is added both to output VAT (52) and to input VAT (62), so it nets
+        /// to zero. The same codes on the credit side would go only into line 57, with no input counterpart
+        /// (ISSUES.md #F-27).
+        /// </summary>
         private void DoCalc2018()
         {
             sdeb.Clear();
@@ -313,8 +374,13 @@ namespace KlonsF.FormsReportParams
                 skred[dr.Ac] = dr.TCr;
             }
 
+            // Section I – values of transactions (credit side = supplies). The return is built from these code lists by
+            // design; F_ACPVN.PZ1 maps only the annexes (owner). Line 46 (customs warehouses and free zones outside the EU)
+            // gets 117; line 481 the export code 116; line 482 (transactions in other countries) also 113, goods installed
+            // in another EU state (ISSUES.md #F-22).
             ax[41] = sc("101") + sc("104") + sc("107") +
-                sc("K042") + sc("K043") + sc("K042") + sc("K052");
+                // Legacy 18%/22% codes 101/107 are also taxed at 21% in line 52 (only matters for 2009–2012 periods).
+                sc("K042") + sc("K043") + sc("K052");
 
             ax[42] = sc("105") + sc("108");
             //rinda 421
@@ -326,12 +392,12 @@ namespace KlonsF.FormsReportParams
             ax[45] = sc("112") + sc("K044") + sc("K053");
             //rinda 451
             ax[75] = sc("1121");
-            ax[46] = sc("113");
+            ax[46] = sc("117");  // 117 = customs warehouses and free zones outside the EU (owner)
             ax[47] = sc("114");
             ax[48] = sc("115");
             //rinda 481 482
-            ax[71] = sc("117") + sc("K046") + sc("K055");
-            ax[72] = sc("118") + sc("119");
+            ax[71] = sc("116") + sc("K046") + sc("K055");  // 116 = exports (owner)
+            ax[72] = sc("113") + sc("118") + sc("119");  // 113 = goods installed in another EU state (owner)
             ax[43] = ax[44] + ax[45] + ax[75] + ax[46] + ax[47] + ax[48] + ax[71];
 
             ax[49] = sc("121");
@@ -350,9 +416,11 @@ namespace KlonsF.FormsReportParams
 
             decimal axt1, axt2;
 
+            // Booked output VAT for the comparison; if the user keeps the booked figures ("Nē"), the same codes make up
+            // lines 52/53/531 (timber and services VAT K102/K103/K106 in line 52).
             axt1 = sc("201") + sc("202") + sc("204") +
                    sc("205") + sc("206") + sc("207") +
-                   sc("K102") + sc("K103") + sc("K106") + sc("K111");
+                   sc("K102") + sc("K103") + sc("K106");
 
             axt2 = Math.Abs(axt1 - ax[52] - ax[53] - ax[77]);
             if (axt2 > 0)
@@ -368,11 +436,14 @@ namespace KlonsF.FormsReportParams
                 if (MyMessageBox.Show(ms, "", MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question) == DialogResult.No)
                 {
-                    ax[52] = sc("201") + sc("204") + sc("206");
+                    ax[52] = sc("201") + sc("204") + sc("206") + sc("K102") + sc("K103") + sc("K106");
                     ax[53] = sc("205") + sc("207");
                     ax[77] = sc("202");
                 }
             }
+            // Reverse-charge purchases: the VAT comes only from the VAT codes (K101 … G12) on the debit side; the net base
+            // codes (B02, M02 …) are not used for it, so a purchase needs its VAT line (warehouse postings have it since
+            // the M-22 fix).
             ax[52] = ax[52] + sd("K101") + sd("K105") + sd("B12") + sd("D12") + 
                 sd("B14") + sd("D14") + sd("M12") + sd("G12");
             ax[53] = ax[53];
@@ -389,7 +460,7 @@ namespace KlonsF.FormsReportParams
                      sc("361");
 
             ax[57] = ax[57] + sc("K101") + sc("K105") + sc("B12") + sc("D12") + 
-                sc("B14") + sc("D14") + sc("M12") + sc("G12");
+                sc("B14") + sc("D14") + sc("M12") + sc("G12");  // credit side: only here, no input counterpart – see ISSUES.md #F-27
 
             //ax[58] = sc("251")
 
@@ -404,7 +475,7 @@ namespace KlonsF.FormsReportParams
             ax[63] = sd("321");
             ax[64] = sd("331") + sd("332");
             ax[65] = sd("304");
-            ax[66] = sd("341") + sc("341");
+            ax[66] = sd("341") + sc("341");  // non-deductible VAT, whichever side it was booked on; subtracted in line 69
             ax[67] = sd("201") + sd("202") + sd("203") +
                      sd("204") + sd("205") + sd("206") + sd("207") + sd("211");
 
@@ -428,6 +499,7 @@ namespace KlonsF.FormsReportParams
         }
 
 
+        /// <summary>Prints the pre-2018 VAT return form (Report_PVN_dekl_1) from DoCalc.</summary>
         private void DoPVNDekl()
         {
             ROps2aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps2a") as ROps2aTableAdapter;
@@ -463,6 +535,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Prints the 2018+ VAT return form (Report_PVN_dekl_2): line values are passed as the RDATA array.</summary>
         private void DoPVNDekl2018()
         {
             ROps2aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps2a") as ROps2aTableAdapter;
@@ -498,6 +571,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        // Annex PVN1-I (input VAT on domestic purchases) shown as a grid; documents ≥ xsumma listed individually.
         private void DoPVNPiel11T()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -509,6 +583,16 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowForm(typeof (Form_PVN_Piel));
         }
 
+        /// <summary>
+        /// Prints annex PVN1-I (input VAT on domestic purchases), old layout. SP_F_REP_PVN_22: purchase documents of
+        /// the period (by document date; the VAT date DT2 is shown when set) with input-VAT codes (groups 4/5) and their
+        /// net codes (group 8). Documents under xsumma are summed: per partner ("V") if that partner's small
+        /// documents reach xsumma together, otherwise into one total row ("T", also documents without a partner);
+        /// codes with pz4 = 1 are always itemised, except documents without a partner, which always go to "T". The
+        /// threshold applies to summdoc: all journal documents with the same date, partner, type and number together.
+        /// SP_F_REP_PVN_21 also counts untagged postings of documents with an input-VAT code, credit-side reversals
+        /// and returned supplies (type 'A', from supply codes of lines 41/42 on the debit side).
+        /// </summary>
         private void DoPVNPiel11()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -538,6 +622,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Annex PVN1-I, 2018 layout (Report_PVN_piel1_2); same data as DoPVNPiel11.</summary>
         private void DoPVNPiel11_2018()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -567,6 +652,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        // Annex PVN1-II (EU acquisitions, SP_F_REP_PVN_52) shown as a grid.
         private void DoPVNPiel12T()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -578,6 +664,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowForm(typeof(Form_PVN_Piel));
         }
 
+        /// <summary>Prints annex PVN1-II (goods and services received from the EU), old layout.</summary>
         private void DoPVNPiel12()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -607,6 +694,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Annex PVN1-II, 2018 layout.</summary>
         private void DoPVNPiel12_2018()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -636,6 +724,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        // Annex PVN1-III (output VAT on supplies, SP_F_REP_PVN_32) shown as a grid.
         private void DoPVNPiel13T()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -647,6 +736,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowForm(typeof (Form_PVN_Piel));
         }
 
+        /// <summary>Prints annex PVN1-III (supplies and output VAT), old layout.</summary>
         private void DoPVNPiel13()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -676,6 +766,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>Annex PVN1-III, 2018 layout.</summary>
         private void DoPVNPiel13_2018()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -705,6 +796,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        // Report PVN2 (supplies to EU VAT payers, SP_F_REP_PVN_42, per partner and kind) shown as a grid.
         private void DoPVNPiel2T()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -716,6 +808,7 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowForm(typeof (Form_PVN_Piel));
         }
 
+        // PVN2 by documents (SP_F_REP_PVN_41), to check the PVN2 totals.
         private void DoPVNPiel2Ta()
         {
             ROps1aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps1a") as ROps1aTableAdapter;
@@ -729,6 +822,9 @@ namespace KlonsF.FormsReportParams
 
 
         // PVN deklarācijas tabula
+        /// <summary>
+        /// Row layout of the on-screen VAT return table ("Tabula"): Nr is the ax index, TextNr the printed line number.
+        /// </summary>
         private List<PVNRepRow> MakeTableRows()
         {
             var rows = new List<PVNRepRow>();
@@ -749,7 +845,7 @@ namespace KlonsF.FormsReportParams
             AddRow(41, false, false, "41", "Ar PVN standartlikmi apliekamie darījumi");
             AddRow(73, false, false, "411", "Iekšzemē veiktie darījumi, par kuriem nodokli maksā preču vai pakalpojumu saņēmējs");
             AddRow(42, false, false, "42", "Ar PVN samazināto likmi apliekamie darījumi");
-            AddRow(73, false, false, "421", "Ar PVN samazināto likmi 5 procentu apmērā apliekamie darījumi");
+            AddRow(74, false, false, "421", "Ar PVN samazināto likmi 5 procentu apmērā apliekamie darījumi");
             AddRow(43, false, false, "43", "Ar PVN 0 % likmi apliekamie darījumi, tai skaitā:");
             AddRow(44, true, false, "44", "darījumi, kas veikti brīvostās un SEZ");
             AddRow(45, true, false, "45", "uz ES dalībvalstīm piegādātās preces");
@@ -791,6 +887,7 @@ namespace KlonsF.FormsReportParams
             return rows;
         }
 
+        /// <summary>Runs SP_F_REP_PVN_10 and DoCalc2018 and puts the non-zero lines into the first row with that Nr.</summary>
         private void FillTableRows(List<PVNRepRow> rows)
         {
             ROps2aTableAdapter ad = MyData.GetKlonsFRepAdapter("ROps2a") as ROps2aTableAdapter;
@@ -810,6 +907,7 @@ namespace KlonsF.FormsReportParams
             }
         }
 
+        /// <summary>Shows the 2018 VAT return as a table (Form_PVN_Dekl).</summary>
         private void DoPVNdeklT()
         {
             var rows = MakeTableRows();
@@ -820,6 +918,8 @@ namespace KlonsF.FormsReportParams
 
         #region ========== XE functions ==========
 
+        // XML helpers: XE always writes the element (decimals as 0.00, dates as yyyy-MM-dd), XEB only when the
+        // condition holds, XER only for a non-empty text or a non-zero value (empty return lines are left out).
         private XmlElement XE(string name, string text)
         {
             XmlElement el = xdoc.CreateElement(name);
@@ -902,6 +1002,11 @@ namespace KlonsF.FormsReportParams
         }
         #endregion
 
+        /// <summary>
+        /// EDS XML (DokPVNv4) for periods before 2018: return lines from DoCalc, then annexes PVN1-I, PVN1-II, PVN1-III
+        /// and, if <paramref name="pvn2"/>, PVN2. Partner VAT numbers are split into a 2-letter country prefix and the
+        /// rest. Lines 40, 59, 60, 69, 70 and 80 are not written.
+        /// </summary>
         private bool DoXML(bool pvn2 = true)
         {
             string s,s1;
@@ -967,6 +1072,7 @@ namespace KlonsF.FormsReportParams
             XER(PVN, "R411", ax[73]);
             XER(PVN, "R42", ax[42]);
             XER(PVN, "R43", ax[43]);
+            XER(PVN, "R44", ax[44]);
             XER(PVN, "R45", ax[45]);
             XER(PVN, "R46", ax[46]);
             XER(PVN, "R47", ax[47]);
@@ -1098,12 +1204,12 @@ namespace KlonsF.FormsReportParams
                         if (s == "482") s = "48.2";
                     }
                     
-                    if (row.DocTyp1 != "T")
+                    if (row.DocTyp1 != "T")  // PVN1-III total row "T" (small documents summed) has no transaction kind
                         XE(R, "DarVeids", s);
 
                     XE(R, "VertibaBezPvn", row.Summ);
 
-                    if (row.DocTyp2 == null || (row.DocTyp2 != "411" && row.DocTyp2 != "41.1"))
+                    if (row.DocTyp2 == null || (row.DocTyp2 != "411" && row.DocTyp2 != "41.1"))  // reverse-charge supplies (41.1): the seller states no VAT
                         XE(R, "PvnVertiba", row.PVN);
 
                     XER(R, "DokVeids", row.DocTyp1);
@@ -1144,6 +1250,11 @@ namespace KlonsF.FormsReportParams
             return true;
         }
 
+        /// <summary>
+        /// Builds the EDS XML of the VAT return with its annexes (and optionally PVN2). Root element DokPVNv6, or
+        /// DokPVNv7 for periods from 1 Oct 2022; returns false (after a message) if validation fails, e.g. a VAT
+        /// number that is not 11 characters without its 'LV' prefix.
+        /// </summary>
         private bool DoXML_2018(bool pvn2 = true)
         {
             string s, s1;
@@ -1347,12 +1458,12 @@ namespace KlonsF.FormsReportParams
                         if (s == "482") s = "48.2";
                     }
 
-                    if (row.DocTyp1 != "T")
+                    if (row.DocTyp1 != "T")  // PVN1-III total row "T" (small documents summed) has no transaction kind
                         XE(R, "DarVeids", s);
 
                     XE(R, "VertibaBezPvn", row.Summ);
 
-                    if (row.DocTyp2 == null || (row.DocTyp2 != "411" && row.DocTyp2 != "41.1"))
+                    if (row.DocTyp2 == null || (row.DocTyp2 != "411" && row.DocTyp2 != "41.1"))  // reverse-charge supplies (41.1): the seller states no VAT
                         XE(R, "PvnVertiba", row.PVN);
 
                     XER(R, "DokVeids", row.DocTyp1);
@@ -1394,6 +1505,7 @@ namespace KlonsF.FormsReportParams
         }
 
 
+        // Runs a report; procedure errors are shown by ReportHelperF.CheckForErrors.
         private void DoIt(int selectedreport)
         {
             MyData.ReportHelperF.CheckForErrors(() =>
@@ -1402,6 +1514,7 @@ namespace KlonsF.FormsReportParams
             });
         }
 
+        /// <summary>Dispatches to the old (before 2018) or current form/annex builders by the period's year.</summary>
         private void DoIta(int selectedreport)
         {
             string rt = Check();
@@ -1486,6 +1599,10 @@ namespace KlonsF.FormsReportParams
 
         }
 
+        /// <summary>
+        /// Validates the period, builds the XML (old or 2018 layout by the year) and asks where to save it. The
+        /// return and annexes are computed again here, so the VAT mismatch question (DoCalc2018) may come up again.
+        /// </summary>
         private void DoItXML(bool pvn2 = true)
         {
             string rt = Check();
@@ -1495,6 +1612,7 @@ namespace KlonsF.FormsReportParams
                 return;
             }
 
+            // 150 EUR is the statutory threshold above which documents must be itemised in the annexes.
             if (xsumma != 150.0M)
                 MyMainForm.ShowWarning("Vai summu robežas lauka vērtībai nevajadzētu būt 150.00 eiro?");
 
@@ -1598,6 +1716,7 @@ namespace KlonsF.FormsReportParams
 
     }
 
+    /// <summary>One line of the on-screen VAT return table (Form_PVN_Dekl).</summary>
     public class PVNRepRow
     {
         public int Nr { get; set; } = 0;

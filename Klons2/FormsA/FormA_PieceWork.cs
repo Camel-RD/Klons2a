@@ -16,6 +16,8 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Piecework entries (A_PIECEWORK): quantity × price from the catalogue, per position and date; summed
+    /// into the position's pay by WorkPayCalcInfo.CalcPieceWorkPay.</summary>
     public partial class FormA_PieceWork : MyFormBaseF
     {
         public FormA_PieceWork()
@@ -45,6 +47,11 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.PIECEWORK.ColumnChanged -= PIECEWORK_ColumnChanged;
         }
 
+        /// <summary>
+        /// DataTable rule while the form is open: a catalogue item sets unit, price and time norm (quantity reset); a
+        /// position sets the person; pay = quantity × price × (1 + bonus %), rounded to 4 decimals; time in hours = quantity
+        /// × time norm (min/sec converted).
+        /// </summary>
         private void PIECEWORK_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             var dr = e.Row as KlonsADataSet.PIECEWORKRow;
@@ -105,10 +112,11 @@ namespace KlonsA.Forms
         private DateTime FilterDt2 = DateTime.MaxValue;
         private int FilterIDA = int.MinValue;
 
+        /// <summary>Filter by date range and position; new rows must fall inside it (dgvSar_RowValidating).</summary>
         private string DoFilter()
         {
             string sdt1 = tbDT1.Text.Zn();
-            string sdt2 = tbDT1.Text.Zn();
+            string sdt2 = tbDT2.Text.Zn();
             bool isidamset = false;
             FilterIDA = int.MinValue;
 
@@ -354,6 +362,7 @@ namespace KlonsA.Forms
 
         private DateTime lastDate = DateTime.MinValue;
 
+        /// <summary>Date input shortcuts: "dd" or "dd.mm" complete from the last entered date.</summary>
         private void dgvSar_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex == dgcDT.Index)

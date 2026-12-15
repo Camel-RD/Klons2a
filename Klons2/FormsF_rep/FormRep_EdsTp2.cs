@@ -11,6 +11,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.FormsF_rep
 {
+    /// <summary>Modal list of the EDS transactions that make up one total in FormRep_EdsTp.</summary>
     public partial class FormRep_EdsTp2 : MyFormBaseF
     {
         public FormRep_EdsTp2()

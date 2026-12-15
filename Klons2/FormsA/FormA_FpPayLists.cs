@@ -16,6 +16,7 @@ using DataObjectsA;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Payout lists for natural persons who are not employees (royalties, services) with their own tax calculation.</summary>
     public partial class FormA_FpPayLists : MyFormBaseF
     {
         public FormA_FpPayLists()
@@ -63,6 +64,7 @@ namespace KlonsA.Forms
         private bool ignoreColumnChangeEvent = false;
         private bool InPAYLISTS_R_ColumnChanged = false;
 
+        /// <summary>DataTable rule while the form is open (re-entry guarded): see FP_PAYLISTS_R_ColumnChangedA.</summary>
         private void FP_PAYLISTS_R_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (ignoreColumnChangeEvent) return;
@@ -73,6 +75,8 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>IIN rate and employer/employee social insurance rates from A_RATES on the date, by insurance type
+        /// (0 standard, 1 pensioner, 2 service pension / disability, 3 prisoner, 4 prisoner pensioner).</summary>
         public void GetRates(DateTime dt, int rtp, out decimal riin,
             out decimal rsidd, out decimal rsidn)
         {
@@ -109,6 +113,11 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Taxes of a payment: social insurance only for TAX_TP 0 (rates by pay date), IIN unless TAX_TP 2: base = pay −
+        /// employee insurance − expenses (fixed IINEX, or IINEX_PERC % of pay), at the row's IIN rate if set, otherwise
+        /// the rates table's; cash = pay − employee insurance − IIN.
+        /// </summary>
         public void FullRecalc(KlonsADataSet.FP_PAYLISTS_RRow dr, bool useiinrate = false)
         {
             decimal riin = 0M, rsidd = 0M, rsidn = 0M;
@@ -121,17 +130,17 @@ namespace KlonsA.Forms
             pay = dr.PAY0;
             if (dr.TAX_TP == 0)
             {
-                sidd = Math.Round(pay * rsidd / 100.0M, 2);
-                sidn = Math.Round(pay * rsidn / 100.0M, 2);
+                sidd = KlonsData.RoundA(pay * rsidd / 100.0M, 2);
+                sidn = KlonsData.RoundA(pay * rsidn / 100.0M, 2);
             }
             if (dr.TAX_TP != 2)
             {
                 if (dr.IINEX_PERC == 0.0M)
                     iinex = dr.IINEX;
                 else
-                    iinex = Math.Round(dr.IINEX_PERC / 100.0M * pay, 2);
+                    iinex = KlonsData.RoundA(dr.IINEX_PERC / 100.0M * pay, 2);
                 iinfrom = pay - sidn - iinex;
-                iin = Math.Round(iinfrom * riin / 100.0M, 2);
+                iin = KlonsData.RoundA(iinfrom * riin / 100.0M, 2);
             }
             cash = pay - sidn - iin;
 
@@ -143,7 +152,7 @@ namespace KlonsA.Forms
             if (dr.SIRATEDN != rsidn) dr.SIRATEDN = rsidn;
             if (dr.IIN_RATE != riin) dr.IIN_RATE = riin;
             if (dr.SIDD != sidd) dr.SIDD = sidd;
-            if (dr.SIDN != sidd) dr.SIDN = sidn;
+            if (dr.SIDN != sidn) dr.SIDN = sidn;
             if (dr.IINEX != iinex) dr.IINEX = iinex;
             if (dr.IIN_FROM != iinfrom) dr.IIN_FROM = iinfrom;
             if (dr.IIN != iin) dr.IIN = iin;
@@ -152,6 +161,12 @@ namespace KlonsA.Forms
             dgvList.RefreshCurrent();
         }
 
+        /// <summary>
+        /// Defaults by income code, by the pay date's year: 1003 (royalties) 25 % deemed expenses (15 % before 2025; the 50 %
+        /// norm for some kinds of works is entered by hand), codes 3xxx untaxed, 1010 50 % expenses at 10 %, others no
+        /// expenses; the IIN rate 25.5 % (23 % before 2025) unless stated. Recalculates on
+        /// changes of amount, dates (also PAYDATE: the rates are taken by it), insurance type, tax type or expenses.
+        /// </summary>
         private void FP_PAYLISTS_R_ColumnChangedA(DataColumnChangeEventArgs e)
         {
             var dr = e.Row as KlonsADataSet.FP_PAYLISTS_RRow;
@@ -160,13 +175,14 @@ namespace KlonsA.Forms
             bool dorecalc = false;
             bool userate = false;
             decimal iinexperc = 0.0M;
-            decimal iinrate = 23.0M;
+            bool from2025 = dr.PAYDATE.Year >= 2025;
+            decimal iinrate = from2025 ? 25.5M : 23.0M;
 
             if (e.Column == table.INCOME_IDColumn)
             {
                 if (dr.INCOME_ID == "1003")
                 {
-                    iinexperc = 15.0M;
+                    iinexperc = from2025 ? 25.0M : 15.0M;
                 }
                 else if (!string.IsNullOrEmpty(dr.INCOME_ID) && dr.INCOME_ID.StartsWith("3"))
                 {
@@ -216,6 +232,7 @@ namespace KlonsA.Forms
             if (dorecalc ||
                 e.Column == table.PAY0Column ||
                 e.Column == table.DATE1Column ||
+                e.Column == table.PAYDATEColumn ||
                 e.Column == table.SIRATETPColumn ||
                 e.Column == table.TAX_TPColumn ||
                 e.Column == table.IINEX_PERCColumn ||

@@ -15,6 +15,11 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// VAT codes in use (5th posting dimension, F_ACP25). A code is added by choosing it from the full VAT
+    /// catalogue F_ACPVN, whose rows define where amounts go in the VAT return; the description is copied
+    /// from the catalogue. Editor and picker.
+    /// </summary>
     public partial class Form_AcPVN : MyFormBaseF
     {
         public Form_AcPVN()
@@ -35,6 +40,7 @@ namespace KlonsF.Forms
             MyData.DataSetKlonsF.Acp25.ColumnChanged -= Acp25_ColumnChanged;
         }
 
+        // Typing or picking a code fills its description from the full catalogue (max 150 chars).
         private void Acp25_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             var dr = e.Row as klonsDataSet.Acp25Row;

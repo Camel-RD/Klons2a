@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Unused vacation days per employee at a date.</summary>
     public partial class FormARep_VacDays : MyFormBaseF
     {
         public FormARep_VacDays()

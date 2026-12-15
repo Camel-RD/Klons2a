@@ -8,6 +8,9 @@ using KlonsP.Classes;
 
 namespace KlonsP.Classes
 {
+    /// <summary>
+    /// An asset with display texts ("code: description") for the asset card and list reports (FormP_Items print menus).
+    /// </summary>
     public class ItemRepInfo : ItemInfo
     {
         public string SCat1 { get; set; } = null;
@@ -16,6 +19,9 @@ namespace KlonsP.Classes
         public string SDepartment { get; set; } = null;
         public string SPlace { get; set; } = null;
 
+        /// <summary>
+        /// Disposal date as text; empty while the asset is not disposed (DateLiq = DateTime.MaxValue).
+        /// </summary>
         public string SDateLiq
         {
             get
@@ -25,6 +31,9 @@ namespace KlonsP.Classes
             }
         }
 
+        /// <summary>
+        /// Fills the display texts of category, depreciation and tax categories, department and place from their IDs.
+        /// </summary>
         public void SetSFields()
         {
             var drcat1 = MyData.DataSetKlonsP.CAT1.FindByID(Cat1);
@@ -47,7 +56,7 @@ namespace KlonsP.Classes
         {
             foreach(var ev in Events2)
             {
-                Descr = Descr.Nz();
+                ev.Descr = ev.Descr.Nz();
             }
         }
     }

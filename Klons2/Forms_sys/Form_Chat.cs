@@ -14,6 +14,7 @@ using System.Windows.Forms;
 
 namespace KlonsF.Forms_sys
 {
+    /// <summary>Support chat with the developer (KlonsChat API via ClassesChat): send messages, check for replies, auto-check schedule.</summary>
     public partial class Form_Chat : MyFormBaseF
     {
         public Form_Chat()

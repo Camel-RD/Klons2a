@@ -16,6 +16,12 @@ using static KlonsF.Forms.Form_FbUsers;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Start-up / login window: choose the company database from the MasterList, enter user and password,
+    /// connect. <see cref="DoConnect"/> runs the whole sequence – pre-check of user and DB version on a side
+    /// connection, backup if due, connect all DataSets, password check against USERS, load the user's PARAMS,
+    /// schema upgrade if needed, then load the finance master data.
+    /// </summary>
     public partial class Form_StartUp : MyFormBaseF
     {
         public Form_StartUp()
@@ -59,14 +65,23 @@ namespace KlonsF.Forms
         }
 
         private bool IsBackupDone = false;
+        /// <summary>
+        /// Connects unless already connected to the same database (switching users on the open database only
+        /// re-checks the password). Before connecting, the DB version is read; if an upgrade is pending the file is
+        /// backed up first, independently of the normal backup plan.
+        /// </summary>
         private bool CheckUserAndConnect()
         {
             IsBackupDone = false;
+            // Embedded: the USERS password is the login check. Server: Firebird authenticates the typed user and
+            // password, so a different user on the open database must reconnect, and USERS gives only the type.
+            bool embedded = MyData.IsEmbeddedServer(MyData.Settings.MasterEntry);
             if (MyData.CurrentDBTag == null ||
-                !MyData.CurrentDBTag.Equals(MyData.Settings.MasterEntry))
+                !MyData.CurrentDBTag.Equals(MyData.Settings.MasterEntry) ||
+                (!embedded && !string.Equals(MyData.CurrentUserName, tbUser.Text, StringComparison.OrdinalIgnoreCase)))
             {
                 string usertp = null, dbver = null;
-                if (CheckUser2(out usertp, out dbver))
+                if (CheckUser2(embedded, out usertp, out dbver))
                 {
                     if (!usertp.IsNOE() && !dbver.IsNOE())
                     {
@@ -91,7 +106,7 @@ namespace KlonsF.Forms
                 MyData.SetUpTableManagerForUsersTable();
             }
 
-            if (!MyData.TestUserPassword(tbUser.Text, tbPSW.Text))
+            if (embedded ? !MyData.TestUserPassword(tbUser.Text, tbPSW.Text) : !MyData.UserExists(tbUser.Text))
             {
                 MyMainForm.ShowWarning("Nepareizs lietotāja vārds vai parole", "");
                 return false;
@@ -99,7 +114,7 @@ namespace KlonsF.Forms
             return true;
         }
 
-        private bool CheckUser2(out string usertp, out string dbver)
+        private bool CheckUser2(bool embedded, out string usertp, out string dbver)
         {
             usertp = null;
             dbver = null;
@@ -113,7 +128,9 @@ namespace KlonsF.Forms
                 return false;
             }
 
-            if (usertp == "X")
+            // 'X' = no USERS row with this password. With a server connection the password is Firebird's, not
+            // necessarily the one in USERS, so don't block here; the user's row is checked after connecting.
+            if (usertp == "X" && embedded)
             {
                 MyMainForm.ShowWarning("Nepareizs lietotāja vārds vai parole", "");
                 return false;
@@ -129,6 +146,11 @@ namespace KlonsF.Forms
             return MyData.ConnectTo(me, username, userpsw);
         }
 
+        /// <summary>
+        /// Applies the backup plan: Never; WhenUpgrading (only before a schema upgrade); Daily (first connect of the
+        /// day); WhenConnecting (every connect, but not twice within 30 seconds). Must run before the connection is
+        /// opened, because the backup needs exclusive access to the file.
+        /// </summary>
         private bool DoBackUpIfNeeded(string dbfilename, bool beforeupgrade)
         {
             if (dbfilename.IsNOE()) return false;
@@ -155,6 +177,10 @@ namespace KlonsF.Forms
             return UpgradeHelper.HasUpgrade(dbver, MyData.Version);
         }
 
+        /// <summary>
+        /// Refuses a database newer than the program; otherwise runs pending upgrade scripts, asking first unless all
+        /// of them are "silent". Returns whether an upgrade was needed and whether the DB is now usable.
+        /// </summary>
         private (bool needed, bool ok) CheckForUpgrades(string dbver, bool skipbackup)
         {
             if (!UpgradeHelper.CanUseVeriom(dbver, MyData.Version))

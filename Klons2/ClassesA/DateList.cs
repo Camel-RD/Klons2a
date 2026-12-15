@@ -6,12 +6,22 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Set of dates / date ranges with filtering, subtraction and inversion – used to intersect employment, events and calendar.</summary>
     public class DateList
     {
+        /// <summary>
+        /// The ranges (both ends inclusive). "Good" lists are sorted and don't overlap.
+        /// </summary>
         public List<DatesFromTo> List = new List<DatesFromTo>();
 
+        /// <summary>
+        /// Empty list.
+        /// </summary>
         public DateList() { }
 
+        /// <summary>
+        /// Ranges of the given periods.
+        /// </summary>
         public DateList(IEnumerable<PeriodInfo> ie)
         {
             List.Clear();
@@ -19,6 +29,9 @@ namespace KlonsA.Classes
                 List.Add(new DatesFromTo(pi));
         }
 
+        /// <summary>
+        /// Copy.
+        /// </summary>
         public DateList(DateList dl)
         {
             List.Clear();
@@ -26,13 +39,22 @@ namespace KlonsA.Classes
                 List.Add(new DatesFromTo(d));
         }
 
+        /// <summary>
+        /// Appends a range (no sorting or merging).
+        /// </summary>
         public void Add(DateTime dt1, DateTime dt2)
         {
             List.Add(new DatesFromTo(dt1, dt2));
         }
 
+        /// <summary>
+        /// No ranges.
+        /// </summary>
         public bool IsEmpty { get { return List.Count == 0; } }
 
+        /// <summary>
+        /// Some range contains the date.
+        /// </summary>
         public bool HasDate(DateTime dt)
         {
             foreach (var d in List)
@@ -42,6 +64,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Ranges overlapping [dt1, dt2], clipped to it.
+        /// </summary>
         public DateList FilterWithDates(DateTime dt1, DateTime dt2)
         {
             var ret = new DateList();
@@ -56,6 +81,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Intersection with another list.
+        /// </summary>
         public DateList FilterWithList(DateList dl)
         {
             var ret = new DateList();
@@ -73,6 +101,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Removes [dt1, dt2] from every range (a range may split in two).
+        /// </summary>
         public DateList SubtractDates(DateTime dt1, DateTime dt2)
         {
             var ret = new DateList();
@@ -105,6 +136,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Sorted and not overlapping.
+        /// </summary>
         public bool IsGoodList()
         {
             if (List.Count < 2) return true;
@@ -119,22 +153,34 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// All dates not in the list. Not called anywhere.
+        /// </summary>
         public DateList InvertList()
         {
             return SubtractFromDates(DateTime.MinValue, DateTime.MaxValue);
         }
 
+        /// <summary>
+        /// All dates not in a good list (see SubtractFromDatesGoodList). Not called from outside.
+        /// </summary>
         public DateList InvertGoodList()
         {
             return SubtractFromDatesGoodList(DateTime.MinValue, DateTime.MaxValue);
         }
 
+        /// <summary>
+        /// [dt1, dt2] minus the list. Not called anywhere.
+        /// </summary>
         public DateList SubtractFromDates(DateTime dt1, DateTime dt2)
         {
             if (IsGoodList()) return SubtractFromDatesGoodList(dt1, dt2);
             return SubtractFromDatesSimple(dt1, dt2);
         }
 
+        /// <summary>
+        /// [dt1, dt2] minus the list, one range at a time (works for any list).
+        /// </summary>
         public DateList SubtractFromDatesSimple(DateTime dt1, DateTime dt2)
         {
             var ret = new DateList();
@@ -147,6 +193,11 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Meant as [dt1, dt2] minus a good list, but every branch ends with break, so only the first overlapping
+        /// range is removed: [1–31] minus {5–6, 10–11} gives {1–4, 7–31}. Also AddDays(1) on an open end (MaxValue) throws.
+        /// Only reached through unused methods (InvertGoodList, SubtractFromDates, AddMerge_ForGoodLists).
+        /// </summary>
         public DateList SubtractFromDatesGoodList(DateTime dt1, DateTime dt2)
         {
             var ret = new DateList();
@@ -185,6 +236,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// This list minus another, range by range.
+        /// </summary>
         public DateList SubtractList_Simple(DateList dl)
         {
             var ret = this;
@@ -194,6 +248,10 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// This list minus another, both good lists, in one merge pass. Used by PeriodInfo.SubtractList (employment minus
+        /// sick-leave B days for reliefs); replaying it on split, overlap, full and edge cases gave the right results.
+        /// </summary>
         public DateList SubtractList_ForGoodLists(DateList dl)
         {
             if (dl.List.Count == 0 || List.Count == 0)
@@ -263,6 +321,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Union of two good lists via inversion. Not called anywhere; relies on the broken SubtractFromDatesGoodList.
+        /// </summary>
         public DateList AddMerge_ForGoodLists(DateList dl)
         {
             var ret = SubtractFromDatesGoodList(DateTime.MinValue, DateTime.MaxValue);
@@ -273,31 +334,49 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// A date range, both ends inclusive.
+    /// </summary>
     public class DatesFromTo
     {
         public DateTime DateFrom;
         public DateTime DateTo;
 
+        /// <summary>
+        /// Empty range.
+        /// </summary>
         public DatesFromTo() { }
 
+        /// <summary>
+        /// Range [dt1, dt2].
+        /// </summary>
         public DatesFromTo(DateTime dt1, DateTime dt2)
         {
             DateFrom = dt1;
             DateTo = dt2;
         }
 
+        /// <summary>
+        /// Copy.
+        /// </summary>
         public DatesFromTo(DatesFromTo d)
         {
             DateFrom = d.DateFrom;
             DateTo = d.DateTo;
         }
 
+        /// <summary>
+        /// The period's dates.
+        /// </summary>
         public DatesFromTo(PeriodInfo pi)
         {
             DateFrom = pi.DateFirst;
             DateTo = pi.DateLast;
         }
 
+        /// <summary>
+        /// Copies the dates.
+        /// </summary>
         public void SetFrom(DatesFromTo d)
         {
             DateFrom = d.DateFrom;

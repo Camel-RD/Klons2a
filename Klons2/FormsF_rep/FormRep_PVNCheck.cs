@@ -15,6 +15,10 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// VAT sanity check: lists documents whose booked VAT differs from net amount × rate by more than a threshold
+    /// (SP_F_REP_PVN_CHECK_01/02), to catch wrong VAT codes or split errors before filing the return.
+    /// </summary>
     public partial class FormRep_PVNCheck : MyFormBaseF
     {
         public FormRep_PVNCheck()
@@ -60,6 +64,10 @@ namespace KlonsF.FormsReportParams
             MyData.Params.RpvnCHRG1 = tbSlieksnis.Text;
         }
 
+        /// <summary>
+        /// Period, rate in percent (converted to a fraction here) and the error threshold in euros. One rate is applied
+        /// to every document, so documents at another rate (reduced, 0 %, exempt) are listed too: check one rate at a time.
+        /// </summary>
         private string Check()
         {
             if (tbSD.Text == "" || tbED.Text == "")
@@ -76,6 +84,11 @@ namespace KlonsF.FormsReportParams
             return "OK";
         }
 
+        /// <summary>
+        /// 1 = "Pārbaudīt ieņēmumus": sales from the VAT return sales data (SP_F_REP_PVN_CHECK_02 over SP_F_REP_PVN_31);
+        /// 2 = "Pārbaudīt izmaksas": purchases (SP_F_REP_PVN_CHECK_01 over SP_F_REP_PVN_21). A document is listed when
+        /// | |net × rate| − |VAT| | ≥ threshold. The result opens in the VAT annex list form (Form_PVN_Piel).
+        /// </summary>
         private void DoIt(int repid)
         {
             string rt = Check();

@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Month overview: checks that new employees are in sheets, timesheets, pay lists and templates, and whether calculations are fully paid.</summary>
     public partial class FormA_Stats : MyFormBaseF
     {
         public FormA_Stats()

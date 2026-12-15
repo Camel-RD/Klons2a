@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Unused vacation days per person on a date.</summary>
     public class Report_VacDays
     {
         private KlonsData MyData => KlonsData.St;
@@ -38,6 +39,12 @@ namespace KlonsA.Classes
             return er;
         }
 
+        /// <summary>
+        /// Earned: 28 days a year for the days of the current employment (plus the person's opening balance VACATION_DAYS
+        /// if there was only one employment). Used: the DAYS of vacation events (code 101) overlapping that employment, as
+        /// entered by hand; so the balance is right only if DAYS are entered in the same unit (calendar days). Compensated:
+        /// the dismissal event's DAYS when dismissed on the date.
+        /// </summary>
         public static string GetVacDaysNotUsed(KlonsADataSet.PERSONSRow dr_person, DateTime dt, RepRowVacDays rrvd)
         {
             rrvd.Clear();

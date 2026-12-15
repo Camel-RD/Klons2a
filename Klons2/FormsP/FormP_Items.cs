@@ -16,6 +16,13 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Fixed-asset register: assets with their events. Values shown for an asset are its recalculated state at the
+    /// chosen date (ItemInfo.UpdateItemToDate); editing events triggers recalculation of that asset. The list date and
+    /// the filter panel give the register as of a date. Menus: new asset (with its acquisition), new event, depreciated
+    /// replacement cost; per asset the monthly / yearly statement, the asset card (table or print) and the tax card;
+    /// cards and tax cards for the whole filtered list.
+    /// </summary>
     public partial class FormP_Items : MyFormBaseF
     {
         public FormP_Items()
@@ -43,8 +50,9 @@ namespace KlonsP.Forms
             LoadColumnWidthsFromSettings();
         }
 
-        public DateTime CurrentDate { get; private set; } = DateTime.MinValue;
+        public DateTime CurrentDate { get; private set; } = DateTime.MinValue;  // the list date: all assets are recalculated as of it (SetDate) and the T* columns show that state
 
+        /// <summary>Hooks the event-table handler, then sets the list date (saved param), which recalculates all assets.</summary>
         private void Form_Items_Load(object sender, EventArgs e)
         {
             InsertInToolStrip(bnNav, tbDate, -1);
@@ -59,10 +67,20 @@ namespace KlonsP.Forms
             CheckSave();
         }
 
+        /// <summary>Unhooks the handlers.</summary>
         private void Form_Items_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsP.ITEMS_EVENTS.ColumnChanged -= ITEMS_EVENTS_ColumnChanged;
             bsRows.CurrentChanged -= bsRows_CurrentChanged;
+        }
+
+        /// <summary>
+        /// DataGridView quirk: closing the form while a grid has the focus threw "reentrant call to
+        /// SetCurrentCellAddressCore". Taking the focus off it first avoids it (tested by the owner).
+        /// </summary>
+        private void FormP_Items_FormClosing(object sender, System.Windows.Forms.FormClosingEventArgs e)
+        {
+            ActiveControl = null;
         }
 
         private void MakeGrid()
@@ -91,12 +109,14 @@ namespace KlonsP.Forms
         }
 
 
+        /// <summary>Remembers the list date and the column widths.</summary>
         public override void SaveParams()
         {
             MyData.Params.ActiveDate = CurrentDate;
             SaveColumnWidthsToSettings();
         }
 
+        /// <summary>Deletes the current asset or event (with confirmation), recalculates the asset after an event delete, and saves.</summary>
         public void DeleteCurrent()
         {
             bnNav.DeleteCurrent();
@@ -112,23 +132,38 @@ namespace KlonsP.Forms
         }
 
 
+        // > 0 while the form itself changes event rows (adding events, recalculation writing snapshots back), so the
+        // table handler below doesn't recalculate again. Always decremented in a finally block.
         private int Ignore_ITEMS_EVENTS_ColumnChanged = 0;
 
+        /// <summary>
+        /// DataTable handler on P_ITEMS_EVENTS (the TAX_VAL_C sync and the recalculation trigger; which columns may be
+        /// edited is checked in the grid, dgvEvents_CellBeginEdit): runs ITEMS_EVENTS_ColumnChangedA once, ignoring the
+        /// changes that it causes itself.
+        /// </summary>
         private void ITEMS_EVENTS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (Ignore_ITEMS_EVENTS_ColumnChanged > 0) return;
-            Ignore_ITEMS_EVENTS_ColumnChanged ++;
-            ITEMS_EVENTS_ColumnChangedA(sender, e);
-            Ignore_ITEMS_EVENTS_ColumnChanged --;
+            Ignore_ITEMS_EVENTS_ColumnChanged++;
+            try
+            {
+                ITEMS_EVENTS_ColumnChangedA(sender, e);
+            }
+            finally
+            {
+                Ignore_ITEMS_EVENTS_ColumnChanged--;
+            }
         }
 
+        /// <summary>
+        /// An edited value change also becomes the tax value change (TAX_VAL_C = VALUE_C; FullCalc recomputes it for every kind
+        /// whose VALUE_C can be edited). A change of date, kind, depreciation category, MT_TOTAL or a value column (not TAX_VAL_C, MT_USED) recalculates the
+        /// current asset at once.
+        /// </summary>
         private void ITEMS_EVENTS_ColumnChangedA(object sender, DataColumnChangeEventArgs e)
         {
             var table_itemsevents = MyData.DataSetKlonsP.ITEMS_EVENTS;
             var dr = e.Row as KlonsPDataSet.ITEMS_EVENTSRow;
-
-            //var dr_prev = GetPrevRow(dr);
-            //if (dr_prev != null) CheckChangedColumns(dr, dr_prev);
 
             if (dr.RowState == DataRowState.Detached)
             {
@@ -143,6 +178,11 @@ namespace KlonsP.Forms
             if (e.Column == table_itemsevents.DTColumn ||
                 e.Column == table_itemsevents.EVENTColumn ||
                 e.Column == table_itemsevents.CATDColumn ||
+                e.Column == table_itemsevents.CAT1Column ||
+                e.Column == table_itemsevents.CATTColumn ||
+                e.Column == table_itemsevents.PLACEColumn ||
+                e.Column == table_itemsevents.DEPARTMENTColumn ||
+                e.Column == table_itemsevents.TAX_EACHColumn ||
                 e.Column == table_itemsevents.MT_TOTALColumn ||
                 e.Column == table_itemsevents.VALUE_0Column ||
                 e.Column == table_itemsevents.VALUE_CColumn ||
@@ -158,6 +198,7 @@ namespace KlonsP.Forms
 
         }
 
+        /// <summary>Position of the asset with this ID in the (filtered) list, or -1.</summary>
         public int FindItem(int id)
         {
             for (int i = 0; i < bsItems.Count; i++)
@@ -169,6 +210,7 @@ namespace KlonsP.Forms
             return -1;
         }
 
+        /// <summary>Makes the asset with this ID current, if it is in the list.</summary>
         public void SelectItem(int id)
         {
             int pos = FindItem(id);
@@ -177,6 +219,9 @@ namespace KlonsP.Forms
         }
 
 
+        /// <summary>The event before <paramref name="dr"/> in date and catalogue order (P_EVENTS.SNR), for marking changed cells.</summary>
+        // Note: orders same-day events by P_EVENTS.SNR, the replay (ItemInfo.SetFromRow) by P_EVENTS.ID (the kind); the seeded catalogue
+        // gives the same order.
         private KlonsPDataSet.ITEMS_EVENTSRow GetPrevRow(KlonsPDataSet.ITEMS_EVENTSRow dr)
         {
             var drs = bsRows.Cast<DataRowView>()
@@ -189,6 +234,7 @@ namespace KlonsP.Forms
             return drs[k - 1];
         }
 
+        /// <summary>The asset's last event other than <paramref name="dr_excl"/>; a new grid row copies it.</summary>
         private KlonsPDataSet.ITEMS_EVENTSRow GetLastRow(KlonsPDataSet.ITEMS_EVENTSRow dr_excl)
         {
             return bsRows.Cast<DataRowView>()
@@ -197,34 +243,6 @@ namespace KlonsP.Forms
                 .OrderBy(d => d.DT)
                 .ThenBy(d => d.EVENTSRow.SNR)
                 .LastOrDefault();
-        }
-
-        private void CheckChangedColumns(KlonsPDataSet.ITEMS_EVENTSRow dr_cur, KlonsPDataSet.ITEMS_EVENTSRow dr_prev)
-        {
-            EChColInd ch = EChColInd.none;
-            if(dr_prev == null)
-            {
-                if (dr_cur.VALUE_0 != 0.0M) ch |= EChColInd.value0;
-                if (dr_cur.DEPREC_0 != 0.0M) ch |= EChColInd.deprec0;
-                if (dr_cur.VALUE_C != 0.0M) ch |= EChColInd.valuec;
-                if (dr_cur.DEPREC_C != 0.0M) ch |= EChColInd.deprecc;
-                if (dr_cur.TAX_VAL != 0.0M) ch |= EChColInd.taxvalue;
-                if (dr_cur.TAX_VAL_C != 0.0M) ch |= EChColInd.taxvaluec;
-                dr_cur.XChColSet = ch;
-                return;
-            }
-            if (dr_cur.CAT1 != dr_prev.CAT1) ch |= EChColInd.cat1;
-            if (dr_cur.CATD != dr_prev.CATD) ch |= EChColInd.catd;
-            if (dr_cur.CATT != dr_prev.CATT) ch |= EChColInd.catt;
-            if (dr_cur.PLACE != dr_prev.PLACE) ch |= EChColInd.place;
-            if (dr_cur.DEPARTMENT != dr_prev.DEPARTMENT) ch |= EChColInd.department;
-            if (dr_cur.VALUE_C != 0.0M) ch |= EChColInd.valuec;
-            if (dr_cur.DEPREC_C != 0.0M) ch |= EChColInd.deprecc;
-            if (dr_cur.SELL_VALUE != dr_prev.SELL_VALUE) ch |= EChColInd.sellvalue;
-            if (dr_cur.MT_TOTAL != dr_prev.MT_TOTAL) ch |= EChColInd.mttotal;
-            if (dr_cur.TAX_VAL != dr_prev.MT_TOTAL) ch |= EChColInd.taxvalue;
-            if (dr_cur.TAX_VAL_C != 0.0M) ch |= EChColInd.taxvaluec;
-            dr_cur.XChColSet = ch;
         }
 
 
@@ -257,6 +275,7 @@ namespace KlonsP.Forms
             tslActiveTable.Text = "Notikumi:";
         }
 
+        /// <summary>Ctrl+Del deletes. Shift+Ins (go to the new row) does nothing: the grids don't allow adding rows (Designer).</summary>
         private void dgvItems_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvItems.CurrentCell == null) return;
@@ -275,6 +294,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Ctrl+Del deletes, F5 opens the picker of a code column; Shift+Ins does nothing (no new row in this grid).</summary>
         private void dgvEvents_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvEvents.CurrentCell == null) return;
@@ -306,6 +326,7 @@ namespace KlonsP.Forms
             SetEventsCellFromDialog();
         }
 
+        /// <summary>Code columns of the event grid (categories, department, place): pick the value in the code list form.</summary>
         private bool SetEventsCellFromDialog()
         {
             if (bsEvents.Count == 0 || bsEvents.Current == null) return false;
@@ -313,7 +334,9 @@ namespace KlonsP.Forms
                 dgvEvents.CurrentCell == null) return false;
             int colnr = dgvEvents.CurrentCell.ColumnIndex;
 
-            //var dr = (dgvEvents.CurrentRow.DataBoundItem as DataRowView).Row as KlonsPDataSet.ITEMS_EVENTSRow;
+            // only a column the event kind owns (as dgvEvents_CellBeginEdit), so the picker doesn't open for nothing
+            var dr = dgvEvents.GetDataRow(dgvEvents.CurrentRow.Index) as KlonsPDataSet.ITEMS_EVENTSRow;
+            if (dr == null || !SomeDataDefs.GetEditableFields(dr.XEvent).HasFlag(GetEventColInd(colnr))) return false;
             int id = int.MinValue;
 
             if (colnr == dgcEventsCat1.Index)
@@ -356,6 +379,7 @@ namespace KlonsP.Forms
             SetFilterCellFromDialog();
         }
 
+        /// <summary>The same for the filter panel.</summary>
         private bool SetFilterCellFromDialog()
         {
             if (bsFilter.Count == 0 || bsFilter.Current == null) return false;
@@ -402,6 +426,7 @@ namespace KlonsP.Forms
         }
 
 
+        /// <summary>Code list pickers: true and the chosen ID if the user confirmed.</summary>
         public bool GetCat1FromDialog(out int id)
         {
             id = int.MinValue;
@@ -412,6 +437,7 @@ namespace KlonsP.Forms
             return true;
         }
 
+        /// <summary>Picker for the depreciation category.</summary>
         public bool GetCatDFromDialog(out int id)
         {
             id = int.MinValue;
@@ -422,6 +448,7 @@ namespace KlonsP.Forms
             return true;
         }
 
+        /// <summary>Picker for the tax category.</summary>
         public bool GetCatTFromDialog(out int id)
         {
             id = int.MinValue;
@@ -432,6 +459,7 @@ namespace KlonsP.Forms
             return true;
         }
 
+        /// <summary>Picker for the department.</summary>
         public bool GetDepFromDialog(out int id)
         {
             id = int.MinValue;
@@ -442,6 +470,7 @@ namespace KlonsP.Forms
             return true;
         }
 
+        /// <summary>Picker for the place.</summary>
         public bool GetPlaceFromDialog(out int id)
         {
             id = int.MinValue;
@@ -468,6 +497,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>The event grid is enabled only for a saved asset row.</summary>
         private void CheckEnableEvents()
         {
             dgvEvents.Enabled = dgvItems.RowCount > 0 && dgvItems.CurrentRow != null &&
@@ -492,6 +522,7 @@ namespace KlonsP.Forms
             CheckEnableSGR();
         }
 
+        /// <summary>Ends editing, assigns IDs to new rows and saves assets and events.</summary>
         public override bool SaveData()
         {
             if (!dgvItems.EndEditX()) return false;
@@ -533,6 +564,7 @@ namespace KlonsP.Forms
             SaveData();
         }
 
+        /// <summary>Leaving a changed asset row saves at once.</summary>
         private void dgvItems_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
@@ -552,32 +584,13 @@ namespace KlonsP.Forms
             CheckSave();
         }
 
-        private void SetItemEventRowFrom(KlonsPDataSet.ITEMS_EVENTSRow dr, KlonsPDataSet.ITEMS_EVENTSRow dr_from)
-        {
-            dr.BeginEdit();
-
-            dr.CAT1 = dr_from.CAT1;
-            dr.CATD = dr_from.CATD;
-            dr.CATT = dr_from.CATT;
-            dr.PLACE = dr_from.PLACE;
-            dr.DEPARTMENT = dr_from.DEPARTMENT;
-
-            dr.VALUE_0 = dr_from.VALUE_0;
-            dr.DEPREC_0 = dr_from.DEPREC_0;
-            dr.SELL_VALUE = dr_from.SELL_VALUE;
-            dr.RATE_D = dr_from.RATE_D;
-            dr.RATE_D_MT = dr_from.RATE_D_MT;
-
-            dr.MT_TOTAL = dr_from.MT_TOTAL;
-
-            dr.TAX_VAL = dr_from.TAX_VAL;
-            dr.TAX_VAL = dr_from.TAX_VAL;
-            dr.TAX_RATE = dr_from.TAX_RATE;
-            dr.TAX_EACH = dr_from.TAX_EACH;
-
-            dr.EndEdit();
-        }
-
+        /// <summary>
+        /// Not reachable: the event grid has AllowUserToAddRows = false, so DefaultValuesNeeded never fires.
+        /// Fills a new grid row from the asset's last event: codes, sale value, rates, months, and the values after that
+        /// event (VALUE_0 = value + change, DEPREC_0, TAX_VAL likewise). On recalculation FullCalc overwrites VALUE_0,
+        /// DEPREC_0 and TAX_VAL (except for pienuzsk) and the codes / sale value the kind doesn't own; TAX_EACH stays
+        /// and becomes the asset's.
+        /// </summary>
         private void SetItemEventRowFrom(DataGridViewRow dr, KlonsPDataSet.ITEMS_EVENTSRow dr_from)
         {
             dr.Cells[dgcEventsCat1.Index].Value = dr_from.CAT1;
@@ -599,6 +612,7 @@ namespace KlonsP.Forms
             dr.Cells[dgcEventsTaxEach.Index].Value = dr_from.TAX_EACH;
         }
 
+        /// <summary>Defaults for a row added in the event grid (today's dates, user, next number, last event's values). Not reachable: adding rows is off; events are added with AddEvent.</summary>
         private void dgvEvents_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             e.Row.Cells[dgcEventsDT.Index].Value = DateTime.Today;
@@ -615,6 +629,11 @@ namespace KlonsP.Forms
             SetItemEventRowFrom(e.Row, dr_last);
         }
 
+        /// <summary>
+        /// Recalculates the current asset as of the list date; <paramref name="drtoinit"/> = a just-added event whose
+        /// fields are filled from the asset's state (EventInfo.InitFields). Shows the error text if the events are
+        /// inconsistent (the asset is then marked Error).
+        /// </summary>
         public void RecalcCurrent(KlonsPDataSet.ITEMS_EVENTSRow drtoinit = null)
         {
             if (bsItems.Count == 0 || bsItems.Current == null) return;
@@ -628,6 +647,10 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>
+        /// Recalculates every asset as of the list date (T* columns and event snapshots) and reports how many have
+        /// errors. The changed rows are not saved here; the form's save button shows them.
+        /// </summary>
         public void RecalcAll()
         {
             if (bsItems.Count == 0) return;
@@ -647,6 +670,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Recalculates one asset (ItemInfo.UpdateItemToDate) with the table handler switched off; "OK" or the error text.</summary>
         public string RecalcItem(KlonsPDataSet.ITEMSRow dritem, KlonsPDataSet.ITEMS_EVENTSRow drtoinit = null)
         {
             var it = new ItemInfo();
@@ -654,18 +678,22 @@ namespace KlonsP.Forms
             it.SetEventToInit(drtoinit);
 
             Ignore_ITEMS_EVENTS_ColumnChanged++;
-
-            var rt = it.UpdateItemToDate(CurrentDate);
-            if (rt != "OK")
+            try
+            {
+                return it.UpdateItemToDate(CurrentDate);
+            }
+            finally
             {
                 Ignore_ITEMS_EVENTS_ColumnChanged--;
-                return rt;
             }
-
-            Ignore_ITEMS_EVENTS_ColumnChanged--;
-            return "OK";
         }
 
+        /// <summary>
+        /// "New asset": number and name, and optionally its acquisition as an iegeks event (acquired and put into use)
+        /// with date, document, value (VALUE_C and TAX_VAL_C), categories, department and place; then recalculates,
+        /// saves and selects it. There is no field for accumulated depreciation: for an asset taken over, enter it as
+        /// DEPREC_C of the iegeks in the grid, or use a pienuzsk event (opening values; only as the first event).
+        /// </summary>
         public void AddItem()
         {
             var fm = new FormP_Items_New();
@@ -675,31 +703,36 @@ namespace KlonsP.Forms
             var dr_new_item = table_items.NewITEMSRow();
 
             Ignore_ITEMS_EVENTS_ColumnChanged++;
-
-            dr_new_item.REG_NR = fm.itemsEventsData1.fITEM_REG_NR;
-            dr_new_item.NAME = fm.itemsEventsData1.fITEM_NAME;
-            table_items.AddITEMSRow(dr_new_item);
-            if (fm.AddEvent)
+            try
             {
-                var dr_new_event = table_events.NewITEMS_EVENTSRow();
+                dr_new_item.REG_NR = fm.itemsEventsData1.fITEM_REG_NR;
+                dr_new_item.NAME = fm.itemsEventsData1.fITEM_NAME;
+                table_items.AddITEMSRow(dr_new_item);
+                if (fm.AddEvent)
+                {
+                    var dr_new_event = table_events.NewITEMS_EVENTSRow();
 
-                dr_new_event.IDIT = dr_new_item.ID;
-                dr_new_event.ITEMSRow = dr_new_item;
-                dr_new_event.XEvent = EEvent.iegeks;
-                dr_new_event.DT = fm.itemsEventsData1.fDT;
-                dr_new_event.DTREG = fm.itemsEventsData1.fDT;
-                dr_new_event.DOCNR = fm.itemsEventsData1.fDOCNR;
-                dr_new_event.VALUE_C = fm.itemsEventsData1.fVALUE_0;
-                dr_new_event.TAX_VAL_C = fm.itemsEventsData1.fVALUE_0;
-                dr_new_event.CAT1 = fm.itemsEventsData1.fCAT1;
-                dr_new_event.CATD = fm.itemsEventsData1.fCATD;
-                dr_new_event.CATT = fm.itemsEventsData1.fCATT;
-                dr_new_event.DEPARTMENT = fm.itemsEventsData1.fDEPARTMENT;
-                dr_new_event.PLACE = fm.itemsEventsData1.fPLACE;
+                    dr_new_event.IDIT = dr_new_item.ID;
+                    dr_new_event.ITEMSRow = dr_new_item;
+                    dr_new_event.XEvent = EEvent.iegeks;
+                    dr_new_event.DT = fm.itemsEventsData1.fDT;
+                    dr_new_event.DTREG = fm.itemsEventsData1.fDT;
+                    dr_new_event.DOCNR = fm.itemsEventsData1.fDOCNR;
+                    dr_new_event.VALUE_C = fm.itemsEventsData1.fVALUE_0;
+                    dr_new_event.TAX_VAL_C = fm.itemsEventsData1.fVALUE_0;
+                    dr_new_event.CAT1 = fm.itemsEventsData1.fCAT1;
+                    dr_new_event.CATD = fm.itemsEventsData1.fCATD;
+                    dr_new_event.CATT = fm.itemsEventsData1.fCATT;
+                    dr_new_event.DEPARTMENT = fm.itemsEventsData1.fDEPARTMENT;
+                    dr_new_event.PLACE = fm.itemsEventsData1.fPLACE;
 
-                table_events.AddITEMS_EVENTSRow(dr_new_event);
+                    table_events.AddITEMS_EVENTSRow(dr_new_event);
+                }
             }
-            Ignore_ITEMS_EVENTS_ColumnChanged--;
+            finally
+            {
+                Ignore_ITEMS_EVENTS_ColumnChanged--;
+            }
             RecalcItem(dr_new_item);
             SaveData();
             SelectItem(dr_new_item.ID);
@@ -707,6 +740,10 @@ namespace KlonsP.Forms
                 CheckChildGrid();
         }
 
+        /// <summary>
+        /// "New event": kind and date from the dialog; the new row's categories, place, values etc. are filled from the
+        /// asset's state at that date by the recalculation (InitFields). Not saved here.
+        /// </summary>
         public void AddEvent()
         {
             if (bsItems.Current == null) return;
@@ -719,16 +756,27 @@ namespace KlonsP.Forms
             var table = MyData.DataSetKlonsP.ITEMS_EVENTS;
             var dr_new = table.NewITEMS_EVENTSRow();
             Ignore_ITEMS_EVENTS_ColumnChanged++;
-            dr_new.IDIT = dr_item.ID;
-            dr_new.DT = dt;
-            dr_new.DTREG = dt;
-            dr_new.EVENT = evid;
-            dr_new.DESCR = dr_new.XEvent.ToMyStringFull();
-            table.AddITEMS_EVENTSRow(dr_new);
-            Ignore_ITEMS_EVENTS_ColumnChanged--;
+            try
+            {
+                dr_new.IDIT = dr_item.ID;
+                dr_new.DT = dt;
+                dr_new.DTREG = dt;
+                dr_new.EVENT = evid;
+                dr_new.DESCR = dr_new.XEvent.ToMyStringFull();
+                table.AddITEMS_EVENTSRow(dr_new);
+            }
+            finally
+            {
+                Ignore_ITEMS_EVENTS_ColumnChanged--;
+            }
             RecalcCurrent(dr_new);
         }
 
+        /// <summary>
+        /// "Amortizētās aizstāšanas izmaksas" (depreciated replacement cost): a capital expenditure event (kapit) from
+        /// FormP_ReplacePart with VALUE_C = 0, DEPREC_C = −(part value × annual rate × months used / 12) and TAX_VAL_C =
+        /// +the same: the replaced part's depreciation is written back, so the net value rises; then recalculates.
+        /// </summary>
         public void ReplacePart()
         {
             if (bsItems.Current == null) return;
@@ -742,24 +790,29 @@ namespace KlonsP.Forms
             var table = MyData.DataSetKlonsP.ITEMS_EVENTS;
 
             Ignore_ITEMS_EVENTS_ColumnChanged++;
-
-            var dr_new = table.NewITEMS_EVENTSRow();
-            dr_new.IDIT = dr_item.ID;
-            dr_new.DT = dt;
-            dr_new.DTREG = dt;
-            dr_new.XEvent = EEvent.kapit;
-            dr_new.DESCR = fm.replacePartData1.fDescr;
-            dr_new.DOCNR = fm.replacePartData1.fDoc;
-            dr_new.VALUE_C = fm.replacePartData1.fValueC;
-            dr_new.DEPREC_C = fm.replacePartData1.fDeprecC;
-            dr_new.TAX_VAL_C = fm.replacePartData1.fTaxValueC;
-            table.AddITEMS_EVENTSRow(dr_new);
-            RecalcCurrent(dr_new);
-
-            Ignore_ITEMS_EVENTS_ColumnChanged--;
+            try
+            {
+                var dr_new = table.NewITEMS_EVENTSRow();
+                dr_new.IDIT = dr_item.ID;
+                dr_new.DT = dt;
+                dr_new.DTREG = dt;
+                dr_new.XEvent = EEvent.kapit;
+                dr_new.DESCR = fm.replacePartData1.fDescr;
+                dr_new.DOCNR = fm.replacePartData1.fDoc;
+                dr_new.VALUE_C = fm.replacePartData1.fValueC;
+                dr_new.DEPREC_C = fm.replacePartData1.fDeprecC;
+                dr_new.TAX_VAL_C = fm.replacePartData1.fTaxValueC;
+                table.AddITEMS_EVENTSRow(dr_new);
+                RecalcCurrent(dr_new);
+            }
+            finally
+            {
+                Ignore_ITEMS_EVENTS_ColumnChanged--;
+            }
         }
 
 
+        /// <summary>Event grid column → its EChColInd flag (none for columns without an editing rule).</summary>
         private EChColInd GetEventColInd(int ind)
         {
             if (ind == dgcEventsCat1.Index) return EChColInd.cat1;
@@ -780,6 +833,7 @@ namespace KlonsP.Forms
             return EChColInd.none;
         }
 
+        /// <summary>Data panel row → its EChColInd flag.</summary>
         private EChColInd GetEventColInd(MyGridRowBase row)
         {
             if (row == grCat1) return EChColInd.cat1;
@@ -800,6 +854,7 @@ namespace KlonsP.Forms
             return EChColInd.none;
         }
 
+        /// <summary>Refuses editing a code or value column the event kind doesn't own (SomeDataDefs.GetEditableFields).</summary>
         private void dgvEvents_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             var dr = dgvEvents.GetDataRow(e.RowIndex) as KlonsPDataSet.ITEMS_EVENTSRow;
@@ -814,6 +869,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>The same rule for the data panel (sgrEvents).</summary>
         private void sgrEvents_EditStarting(object sender, CancelEventArgs e)
         {
             if(bsItems.Current == null || bsRows.Current == null)
@@ -834,6 +890,7 @@ namespace KlonsP.Forms
 
         }
 
+        /// <summary>Colors a cell as "changed by this event" or resets it.</summary>
         private void MarkEventRowCell(int rownr, int colnr, bool red)
         {
             var cell = dgvEvents[colnr, rownr];
@@ -848,6 +905,10 @@ namespace KlonsP.Forms
             cell.Style = cell_style;
         }
 
+        /// <summary>
+        /// Shows the rates (stored as fractions) in %, and marks what an event changes: non-zero change columns
+        /// (VALUE_C, DEPREC_C, TAX_VAL_C), and codes, sale value and months that differ from the previous event.
+        /// </summary>
         private void dgvEvents_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
@@ -898,9 +959,12 @@ namespace KlonsP.Forms
             }
         }
 
+        // data panel rows that are marked: checkRedRows when different from the previous event, checkRedRows2 (the change
+        // rows) when not zero
         private MyGridRowPropEditorBase[] checkRedRows = null;
         private MyGridRowPropEditorBase[] checkRedRows2 = null;
 
+        /// <summary>Fills the two lists above (on first use).</summary>
         private void SetCheckRedRows()
         {
             checkRedRows = new MyGridRowPropEditorBase[] {grCat1, grCatD, grCatT, grPlace, grDepartment
@@ -908,6 +972,7 @@ namespace KlonsP.Forms
             checkRedRows2 = new MyGridRowPropEditorBase[] {grValueC ,grDeprecC, grTaxValC};
         }
 
+        /// <summary>The same marking for the data panel, against the previous event in the grid.</summary>
         public void CheckEventRedRows()
         {
             if (checkRedRows == null) SetCheckRedRows();
@@ -932,17 +997,19 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Re-marks one data panel row after editing.</summary>
         public void CheckEventRedRows(KlonsLIB.MySourceGrid.GridRows.MyGridRowPropEditorBase row)
         {
             if (row == null || !row.CheckRed) return;
             var dr = bsRows.CurrentDataRow as KlonsPDataSet.ITEMS_EVENTSRow;
             if (dr == null) return;
-            if (bsRows.Position == bsRows.Count - 1) return;
-            var dr_prev = (bsRows[bsRows.Position + 1] as DataRowView)?.Row as KlonsPDataSet.ITEMS_EVENTSRow;
+            if (bsRows.Position <= 0) return;
+            var dr_prev = (bsRows[bsRows.Position - 1] as DataRowView)?.Row as KlonsPDataSet.ITEMS_EVENTSRow;
             if (dr_prev == null) return;
             row.CheckRedRow(new[] { dr_prev }, new[] { dr }, new[] { bsRows });
         }
 
+        /// <summary>Shows or hides the event data panel (Ctrl+D); remembered in the params.</summary>
         public void ShowDataPanel(bool b)
         {
             sgrEvents.Visible = b;
@@ -950,6 +1017,7 @@ namespace KlonsP.Forms
             rādītPaslēptDatuPaneliToolStripMenuItem.Checked = b;
         }
 
+        /// <summary>Shows or hides the filter panel (Ctrl+G); remembered in the params.</summary>
         public void ShowFilterPanel(bool b)
         {
             pnFilter.Visible = b;
@@ -975,7 +1043,9 @@ namespace KlonsP.Forms
             CheckEventRedRows(row);
         }
 
+        // false = the event grid is not rebound when the current asset changes (EnableDetailUpdate)
         private bool detail_update_enabled = true;
+        /// <summary>Binds the event grid to the current asset's events (an empty view when there is none).</summary>
         public void CheckChildGrid(bool setnull = false)
         {
             DataRowView dv = bsItems.Current as DataRowView;
@@ -998,20 +1068,25 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Switches the rebinding of the event grid on or off (off: the grid is emptied).</summary>
         public void EnableDetailUpdate(bool b)
         {
             detail_update_enabled = b;
             CheckChildGrid(!b);
         }
 
+        /// <summary>
+        /// Sets the list date: saves, then recalculates all assets as of <paramref name="dt"/>, so the list (T* columns),
+        /// its filter and the event snapshots show the state at that date.
+        /// </summary>
         public void SetDate(DateTime dt)
         {
             if (!SaveData()) return;
-            if (bsItems.Count == 0) return;
             CurrentDate = dt;
             filterData1.fDATE1 = dt;
             var dts = Utils.DateToString(dt);
             if (tbDate.Text != dts) tbDate.Text = dts;
+            if (bsItems.Count == 0) return;
             RecalcAll();
             CheckChildGrid();
         }
@@ -1111,6 +1186,12 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>
+        /// Applies the filter panel: the date (recalculates if changed), state (active = TSTATE OK or NotUsed, i.e. not
+        /// disposed, no error, not before the first event; errors), and codes. Filters work on the T* columns, i.e. on the
+        /// state at the list date. For category, department and place a "group" code (GROUP = 1) matches all codes
+        /// starting with it; depreciation and tax categories are compared exactly.
+        /// </summary>
         public void DoFilter()
         {
             if (!filterData1.fDATE1.HasValue) return;
@@ -1187,6 +1268,7 @@ namespace KlonsP.Forms
             CheckChildGrid();
         }
 
+        /// <summary>Applies the filter after each edit; the date is required.</summary>
         private void dgvFilter_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (!filterData1.fDATE1.HasValue)
@@ -1197,6 +1279,7 @@ namespace KlonsP.Forms
             DoFilter();
         }
 
+        /// <summary>The filter date can't be cleared.</summary>
         private void dgvFilter_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
             if (e.ColumnIndex == dgcFilterDate.Index)
@@ -1209,6 +1292,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Enter in the date box sets the list date (years 1900–2100 only).</summary>
         private void tbDate_KeyDown(object sender, KeyEventArgs e)
         {
             if(e.KeyCode == Keys.Return)
@@ -1225,6 +1309,7 @@ namespace KlonsP.Forms
             }
         }
 
+        /// <summary>Ctrl+D data panel, Ctrl+G filter panel, Ctrl+F search.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.D))
@@ -1251,11 +1336,12 @@ namespace KlonsP.Forms
             FormP_Search.Show(DoSearch, this);
         }
 
+        /// <summary>Ctrl+F search: next asset whose number equals the text or whose name contains it (name case-insensitive, number exact).</summary>
         public void DoSearch(string text, FormP_Search.ESerchDirection dir)
         {
             if (bsItems.Count == 0 || bsItems.Current == null) return;
             var stext = text.ToLower();
-            int pos = dir == FormP_Search.ESerchDirection.FromTop ? 0 : bsItems.Position;
+            int pos = dir == FormP_Search.ESerchDirection.FromTop ? -1 : bsItems.Position;
             int step = dir == FormP_Search.ESerchDirection.Up ? -1 : 1;
             pos += step;
             while(pos >= 0 && pos < bsItems.Count)
@@ -1302,6 +1388,7 @@ namespace KlonsP.Forms
             */
         }
 
+        /// <summary>Monthly statement of the current asset up to the list date (FormP_RepMT).</summary>
         private void MakeReportMT()
         {
             if (!SaveData()) return;
@@ -1319,6 +1406,7 @@ namespace KlonsP.Forms
             fm.SetItemDataMt(it, CurrentDate);
         }
 
+        /// <summary>Yearly statement of the current asset (FormP_RepMT): rows on 31 December up to the list date's year, as the header says.</summary>
         private void MakeReportYR()
         {
             if (!SaveData()) return;
@@ -1336,6 +1424,7 @@ namespace KlonsP.Forms
             fm.SetItemDataYr(it, new DateTime(CurrentDate.Year, 12, 31));
         }
 
+        /// <summary>Asset card as a table: events with yearly depreciation rows (FormPRep_ItemMovement).</summary>
         private void MakeReportYRMergedTable()
         {
             if (!SaveData()) return;
@@ -1353,6 +1442,7 @@ namespace KlonsP.Forms
             fm.SetItemDataYr(it, new DateTime(CurrentDate.Year, 12, 31));
         }
 
+        /// <summary>Printed asset card of the current asset: menu "Izdruka 1" = ReportP_Kartina_2, "Izdruka 2" = _1, "Izdruka 3" (with tax) = _4.</summary>
         private void MakeReportYRMergedPrint(int repnr)
         {
             if (!SaveData()) return;
@@ -1389,6 +1479,7 @@ namespace KlonsP.Forms
 
         }
 
+        /// <summary>Printed cards (ReportP_Kartina_2x) for all assets in the filtered list; stops at the first asset with errors.</summary>
         private void MakeReportYRMergedPrintSelected()
         {
             if (!SaveData()) return;
@@ -1437,6 +1528,7 @@ namespace KlonsP.Forms
 
         }
 
+        /// <summary>Per-asset tax depreciation by years for the current asset (ReportP_NodNolPL_1).</summary>
         private void MakeReportTaxDeprec()
         {
             if (!SaveData()) return;
@@ -1463,6 +1555,7 @@ namespace KlonsP.Forms
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>The same for all assets in the filtered list (ReportP_NodNolPL_1x).</summary>
         private void MakeReportTaxDeprecSelected()
         {
             if (!SaveData()) return;
@@ -1553,6 +1646,7 @@ namespace KlonsP.Forms
             MakeReportYRMergedTable();
         }
 
+        // Print menus run inside ReportHelperF.CheckForErrors (errors shown instead of thrown).
         private void izdruka1ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MyData.ReportHelperF.CheckForErrors(() =>

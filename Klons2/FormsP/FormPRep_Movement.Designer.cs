@@ -48,6 +48,7 @@
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle16 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle17 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle18 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle19 = new System.Windows.Forms.DataGridViewCellStyle();
             panel1 = new System.Windows.Forms.Panel();
             toolStrip2 = new System.Windows.Forms.ToolStrip();
             tsbPrevMonth = new System.Windows.Forms.ToolStripButton();
@@ -78,6 +79,7 @@
             tbDate2 = new KlonsLIB.Components.MyTextBox();
             tbDate1 = new KlonsLIB.Components.MyTextBox();
             dgvRows = new KlonsLIB.Components.MyDataGridView();
+            bsRows = new KlonsLIB.Data.MyBindingSource2(components);
             dgcRegNr = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcName = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcCat1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -94,6 +96,7 @@
             dgcDeprec0 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcDeprecCalc = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcDeprecRevalue = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcDeprecRekat = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcDeprecExclude = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcDeprec1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcValueLeft0 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -102,7 +105,6 @@
             dgcTaxValLeftC = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcTaxValDeprec = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcTaxValLeft1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            bsRows = new KlonsLIB.Data.MyBindingSource2(components);
             panel1.SuspendLayout();
             toolStrip2.SuspendLayout();
             toolStrip1.SuspendLayout();
@@ -150,12 +152,11 @@
             toolStrip2.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F);
             toolStrip2.GripMargin = new System.Windows.Forms.Padding(0);
             toolStrip2.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-            toolStrip2.ImageScalingSize = new System.Drawing.Size(16, 16);
             toolStrip2.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbPrevMonth, tsbNextMonth });
             toolStrip2.Location = new System.Drawing.Point(284, 3);
             toolStrip2.Name = "toolStrip2";
             toolStrip2.Padding = new System.Windows.Forms.Padding(0);
-            toolStrip2.Size = new System.Drawing.Size(54, 26);
+            toolStrip2.Size = new System.Drawing.Size(48, 25);
             toolStrip2.TabIndex = 17;
             toolStrip2.Text = "toolStrip2";
             // 
@@ -166,7 +167,7 @@
             tsbPrevMonth.Margin = new System.Windows.Forms.Padding(0);
             tsbPrevMonth.Name = "tsbPrevMonth";
             tsbPrevMonth.RightToLeftAutoMirrorImage = true;
-            tsbPrevMonth.Size = new System.Drawing.Size(26, 26);
+            tsbPrevMonth.Size = new System.Drawing.Size(23, 25);
             tsbPrevMonth.Text = "iepriekšējais mēnesis";
             tsbPrevMonth.Click += tsbPrevMonth_Click;
             // 
@@ -177,7 +178,7 @@
             tsbNextMonth.Margin = new System.Windows.Forms.Padding(0);
             tsbNextMonth.Name = "tsbNextMonth";
             tsbNextMonth.RightToLeftAutoMirrorImage = true;
-            tsbNextMonth.Size = new System.Drawing.Size(26, 26);
+            tsbNextMonth.Size = new System.Drawing.Size(23, 25);
             tsbNextMonth.Text = "nākošais mēnesis";
             tsbNextMonth.Click += tsbNextMonth_Click;
             // 
@@ -528,7 +529,7 @@
             dataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
             dgvRows.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             dgvRows.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvRows.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { dgcRegNr, dgcName, dgcCat1, dgcCatD, dgcCatT, dgcDep, dgcPlace, dgcValue0, dgcValueNew, dgcValueRevalue, dgcValueRecat, dgcValueExclude, dgcValue1, dgcDeprec0, dgcDeprecCalc, dgcDeprecRevalue, dgcDeprecExclude, dgcDeprec1, dgcValueLeft0, dgcValueLeft1, dgcTaxValLeft0, dgcTaxValLeftC, dgcTaxValDeprec, dgcTaxValLeft1 });
+            dgvRows.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { dgcRegNr, dgcName, dgcCat1, dgcCatD, dgcCatT, dgcDep, dgcPlace, dgcValue0, dgcValueNew, dgcValueRevalue, dgcValueRecat, dgcValueExclude, dgcValue1, dgcDeprec0, dgcDeprecCalc, dgcDeprecRevalue, dgcDeprecRekat, dgcDeprecExclude, dgcDeprec1, dgcValueLeft0, dgcValueLeft1, dgcTaxValLeft0, dgcTaxValLeftC, dgcTaxValDeprec, dgcTaxValLeft1 });
             dgvRows.DataSource = bsRows;
             dgvRows.Dock = System.Windows.Forms.DockStyle.Fill;
             dgvRows.Location = new System.Drawing.Point(0, 110);
@@ -745,12 +746,24 @@
             dgcDeprecRevalue.ToolTipText = "Uzkrātā nolietojuma korektūras un pārvietošana +/-";
             dgcDeprecRevalue.Width = 77;
             // 
+            // dgcDeprecRekat
+            // 
+            dgcDeprecRekat.DataPropertyName = "DeprecRecat";
+            dataGridViewCellStyle11.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle11.Format = "# ##0.00;-# ##0.00;\"\"";
+            dgcDeprecRekat.DefaultCellStyle = dataGridViewCellStyle11;
+            dgcDeprecRekat.HeaderText = "Uzkr.nol. pārvietoš.";
+            dgcDeprecRekat.Name = "dgcDeprecRekat";
+            dgcDeprecRekat.ReadOnly = true;
+            dgcDeprecRekat.ToolTipText = "pārvietošana +/-";
+            dgcDeprecRekat.Width = 77;
+            // 
             // dgcDeprecExclude
             // 
             dgcDeprecExclude.DataPropertyName = "DeprecExclude";
-            dataGridViewCellStyle11.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle11.Format = "# ##0.00;-# ##0.00;\"\"";
-            dgcDeprecExclude.DefaultCellStyle = dataGridViewCellStyle11;
+            dataGridViewCellStyle12.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle12.Format = "# ##0.00;-# ##0.00;\"\"";
+            dgcDeprecExclude.DefaultCellStyle = dataGridViewCellStyle12;
             dgcDeprecExclude.HeaderText = "Uzkr.nol. izslēgts";
             dgcDeprecExclude.MinimumWidth = 7;
             dgcDeprecExclude.Name = "dgcDeprecExclude";
@@ -761,9 +774,9 @@
             // dgcDeprec1
             // 
             dgcDeprec1.DataPropertyName = "Deprec1";
-            dataGridViewCellStyle12.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle12.Format = "N2";
-            dgcDeprec1.DefaultCellStyle = dataGridViewCellStyle12;
+            dataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle13.Format = "N2";
+            dgcDeprec1.DefaultCellStyle = dataGridViewCellStyle13;
             dgcDeprec1.HeaderText = "Uzkr.nol. beigās";
             dgcDeprec1.MinimumWidth = 7;
             dgcDeprec1.Name = "dgcDeprec1";
@@ -774,9 +787,9 @@
             // dgcValueLeft0
             // 
             dgcValueLeft0.DataPropertyName = "ValueLeft0";
-            dataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle13.Format = "N2";
-            dgcValueLeft0.DefaultCellStyle = dataGridViewCellStyle13;
+            dataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle14.Format = "N2";
+            dgcValueLeft0.DefaultCellStyle = dataGridViewCellStyle14;
             dgcValueLeft0.HeaderText = "Atl.v. sākumā";
             dgcValueLeft0.MinimumWidth = 7;
             dgcValueLeft0.Name = "dgcValueLeft0";
@@ -788,9 +801,9 @@
             // dgcValueLeft1
             // 
             dgcValueLeft1.DataPropertyName = "ValueLeft1";
-            dataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle14.Format = "N2";
-            dgcValueLeft1.DefaultCellStyle = dataGridViewCellStyle14;
+            dataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle15.Format = "N2";
+            dgcValueLeft1.DefaultCellStyle = dataGridViewCellStyle15;
             dgcValueLeft1.HeaderText = "Atl.v. beigās";
             dgcValueLeft1.MinimumWidth = 7;
             dgcValueLeft1.Name = "dgcValueLeft1";
@@ -801,9 +814,9 @@
             // dgcTaxValLeft0
             // 
             dgcTaxValLeft0.DataPropertyName = "TaxValLeft0";
-            dataGridViewCellStyle15.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle15.Format = "N2";
-            dgcTaxValLeft0.DefaultCellStyle = dataGridViewCellStyle15;
+            dataGridViewCellStyle16.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle16.Format = "N2";
+            dgcTaxValLeft0.DefaultCellStyle = dataGridViewCellStyle16;
             dgcTaxValLeft0.HeaderText = "Nod.nol.v. sākumā";
             dgcTaxValLeft0.MinimumWidth = 7;
             dgcTaxValLeft0.Name = "dgcTaxValLeft0";
@@ -814,9 +827,9 @@
             // dgcTaxValLeftC
             // 
             dgcTaxValLeftC.DataPropertyName = "TaxValC";
-            dataGridViewCellStyle16.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle16.Format = "# ##0.00;-# ##0.00;\"\"";
-            dgcTaxValLeftC.DefaultCellStyle = dataGridViewCellStyle16;
+            dataGridViewCellStyle17.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle17.Format = "# ##0.00;-# ##0.00;\"\"";
+            dgcTaxValLeftC.DefaultCellStyle = dataGridViewCellStyle17;
             dgcTaxValLeftC.HeaderText = "Nod.nol.v. +/-";
             dgcTaxValLeftC.MinimumWidth = 7;
             dgcTaxValLeftC.Name = "dgcTaxValLeftC";
@@ -827,9 +840,9 @@
             // dgcTaxValDeprec
             // 
             dgcTaxValDeprec.DataPropertyName = "TaxDeprecCalc";
-            dataGridViewCellStyle17.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle17.Format = "N2";
-            dgcTaxValDeprec.DefaultCellStyle = dataGridViewCellStyle17;
+            dataGridViewCellStyle18.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle18.Format = "N2";
+            dgcTaxValDeprec.DefaultCellStyle = dataGridViewCellStyle18;
             dgcTaxValDeprec.HeaderText = "Nod.nol. apr.";
             dgcTaxValDeprec.MinimumWidth = 7;
             dgcTaxValDeprec.Name = "dgcTaxValDeprec";
@@ -840,9 +853,9 @@
             // dgcTaxValLeft1
             // 
             dgcTaxValLeft1.DataPropertyName = "TaxValLeft1";
-            dataGridViewCellStyle18.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle18.Format = "N2";
-            dgcTaxValLeft1.DefaultCellStyle = dataGridViewCellStyle18;
+            dataGridViewCellStyle19.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle19.Format = "N2";
+            dgcTaxValLeft1.DefaultCellStyle = dataGridViewCellStyle19;
             dgcTaxValLeft1.HeaderText = "Nod.nol.v. beigās";
             dgcTaxValLeft1.MinimumWidth = 7;
             dgcTaxValLeft1.Name = "dgcTaxValLeft1";
@@ -907,6 +920,9 @@
         private System.Windows.Forms.Label label6;
         private System.Windows.Forms.Button cmReport;
         private KlonsLIB.Components.MyCheckBox chOrderByRegNr;
+        private System.Windows.Forms.ToolStrip toolStrip2;
+        private System.Windows.Forms.ToolStripButton tsbPrevMonth;
+        private System.Windows.Forms.ToolStripButton tsbNextMonth;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcRegNr;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcName;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcCat1;
@@ -923,6 +939,7 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprec0;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprecCalc;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprecRevalue;
+        private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprecRekat;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprecExclude;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcDeprec1;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcValueLeft0;
@@ -931,8 +948,5 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcTaxValLeftC;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcTaxValDeprec;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcTaxValLeft1;
-        private System.Windows.Forms.ToolStrip toolStrip2;
-        private System.Windows.Forms.ToolStripButton tsbPrevMonth;
-        private System.Windows.Forms.ToolStripButton tsbNextMonth;
     }
 }

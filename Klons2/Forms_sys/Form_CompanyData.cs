@@ -12,6 +12,7 @@ using KlonsF.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Company details (name, registration and VAT numbers, address, bank, contacts) stored in PARAMS Comp* and printed on reports and declarations.</summary>
     public partial class Form_CompanyData : MyFormBaseF
     {
         public Form_CompanyData()

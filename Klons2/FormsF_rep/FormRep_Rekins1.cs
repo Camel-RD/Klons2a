@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Prints a simple invoice from one journal document (opened from Form_Docs).</summary>
     public partial class FormRep_Rekins1 : MyFormBaseF
     {
         public FormRep_Rekins1()

@@ -19,8 +19,19 @@ using System.Threading.Tasks;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary calculation sheet (Algu aprēķins): rows per person/position for one sheet, with the calculation
+    /// detail panel. Recalculates single rows or the whole sheet (DataTasks.CalcSalarySheetRow/CalcSalarySheet),
+    /// shows the calculation breakdown report, and keeps history snapshots of recalculated rows
+    /// (A_SALARY_SHEETS_R_HIST, at most one per KlonsData.SalaryCalcHistoryInterval days).
+    /// </summary>
     public partial class FormA_SalarySheet : MyFormBaseF
     {
+        /// <summary>
+        /// Builds the form; with the HideTotalSheets setting only ordinary sheets (KIND 0) of the work
+        /// period are listed: ISFIRSTMT marks sheets of the extra month before the period, loaded for reference
+        /// (DataLoader.MarkFirstMonth).
+        /// </summary>
         public FormA_SalarySheet()
         {
             //var sw = new Stopwatch();
@@ -65,8 +76,14 @@ namespace KlonsA.Forms
             //MessageBox.Show("" + sw.ElapsedMilliseconds);
         }
 
+        /// <summary>
+        /// Which list the New/Delete buttons act on: 0 = sheet rows, 1 = additions/deductions.
+        /// </summary>
         public int ActiveList = 0;
 
+        /// <summary>
+        /// Hooks SALARY_PLUSMINUS column changes and shows the current sheet and row.
+        /// </summary>
         private void Form_SalarySheet_Load(object sender, EventArgs e)
         {
             SetupToolStrips();
@@ -84,6 +101,9 @@ namespace KlonsA.Forms
             dgvLapa.Select();
         }
 
+        /// <summary>
+        /// Column widths of both grids from the user settings.
+        /// </summary>
         private void LoadColumnWidthsFromSettings()
         {
             string scw = MyData.Settings.ColumnWidths_SalarySheet;
@@ -97,23 +117,34 @@ namespace KlonsA.Forms
                 dgvPapildsummas.SetColumnWidths(cw);
         }
 
+        /// <summary>
+        /// Stores the column widths of both grids.
+        /// </summary>
         private void SaveColumnWidthsToSettings()
         {
             MyData.Settings.ColumnWidths_SalarySheet = dgvLapa.GetColumnWidths2(10f, 1);
             MyData.Settings.ColumnWidths_SalaryBonus = dgvPapildsummas.GetColumnWidths2(10f, 1);
         }
 
+        /// <summary>Stores the column widths when the settings are saved.</summary>
         public override void SaveParams()
         {
             SaveColumnWidthsToSettings();
         }
 
+        /// <summary>
+        /// Unhooks the SALARY_PLUSMINUS handler.
+        /// </summary>
         private void Form_SalarySheet_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsA.SALARY_PLUSMINUS.ColumnChanged -= SALARY_PLUSMINUS_ColumnChanged;
         }
 
 
+        /// <summary>
+        /// When an addition's type (IDSV) changes, keeps its base (IDNO) valid: cleared if the type has no base,
+        /// set to the first allowed one if the current one isn't allowed.
+        /// </summary>
         private void SALARY_PLUSMINUS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column == MyData.DataSetKlonsA.SALARY_PLUSMINUS.IDSVColumn)
@@ -144,12 +175,16 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Puts the sheet picker and the position picker into the toolbars.</summary>
         private void SetupToolStrips()
         {
             InsertInToolStrip(toolStrip1, cbLapas, 1);
             InsertInToolStrip(toolStrip2, cbAmati, -1);
         }
 
+        /// <summary>
+        /// Builds the detail grids (calculation, addition).
+        /// </summary>
         private void MakeGrid()
         {
             sgrAprekins.MakeGrid();
@@ -163,6 +198,9 @@ namespace KlonsA.Forms
             //sgrAprekins.ArrangeLinkedControls();
         }
 
+        /// <summary>
+        /// Collapses the groups of the calculation detail grid.
+        /// </summary>
         private void ColapseGrid()
         {
             grPlanTitle.Expanded = false;
@@ -179,6 +217,9 @@ namespace KlonsA.Forms
             grIINTitle.Expanded = false;
         }
 
+        /// <summary>
+        /// Moves to the sheet with this ID.
+        /// </summary>
         public void SelectSheet(int id)
         {
             for(int i = 0; i < bsLapas.Count; i++)
@@ -192,6 +233,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Ordinary sheet: rows by IDS; total sheet (KIND ≠ 0): rows by IDST, without the number column.
+        /// </summary>
         private void OnSheetsCurrentChanged()
         {
             if (bsLapas.Current == null) return;
@@ -208,6 +252,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// For the current row: the person's rows (IDSX) for the position picker, shown when there are several, and the
+        /// person's positions for the additions' position column.
+        /// </summary>
         private void OnSheetRowCurrentChanged()
         {
             DataView drv;
@@ -261,24 +309,30 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Another sheet: rebinds the rows.</summary>
         private void bsLapas_CurrentChanged(object sender, EventArgs e)
         {
             if (IsLoading) return;
             OnSheetsCurrentChanged();
         }
 
+        /// <summary>Another row: rebinds the detail panel and the position lists.</summary>
         private void bsSarR_CurrentChanged(object sender, EventArgs e)
         {
             if (IsLoading) return;
             OnSheetRowCurrentChanged();
         }
 
+        /// <summary>Another addition: enables or disables the addition detail grid.</summary>
         private void bsAlgasPapildsummas_CurrentChanged(object sender, EventArgs e)
         {
             if (IsLoading) return;
             CheckEnableSGR();
         }
 
+        /// <summary>
+        /// Detail grids enabled only with a current row (additions grid: with a current addition).
+        /// </summary>
         private void CheckEnableSGR()
         {
             bool b1 = bsSarR.Count > 0 && bsSarR.Current != null;
@@ -287,6 +341,9 @@ namespace KlonsA.Forms
             SetControlEnabled(sgrBonus, b2);
         }
 
+        /// <summary>
+        /// Sheet picker text: "YYYY.MM nr. description".
+        /// </summary>
         private void cbLapas_Format(object sender, ListControlConvertEventArgs e)
         {
             var drv = e.ListItem as DataRowView;
@@ -299,6 +356,9 @@ namespace KlonsA.Forms
                 e.Value = string.Format("{0}.{1:00} {2}. {3}", dr.YR, dr.MT, dr.SNR, dr.DESCR.Nz());
         }
 
+        /// <summary>
+        /// Rows list active; saves pending changes.
+        /// </summary>
         private void dgvLapa_Enter(object sender, EventArgs e)
         {
             ActiveList = 0;
@@ -309,6 +369,7 @@ namespace KlonsA.Forms
             if (!IsLoading && CheckSave()) SaveData();
         }
 
+        /// <summary>Additions list active (for New/Delete); shows the addition tab.</summary>
         private void dgvPapildsummas_Enter(object sender, EventArgs e)
         {
             dgvPapildsummas.Focus();
@@ -319,18 +380,21 @@ namespace KlonsA.Forms
             CheckEnableSGR();
         }
 
+        /// <summary>Rows list active (for New/Delete). Not hooked up in the designer.</summary>
         private void sgrAprekins_Enter(object sender, EventArgs e)
         {
             ActiveList = 0;
             tslLabel.Text = "Aprēķins:";
         }
 
+        /// <summary>Rows area entered: calculation tab.</summary>
         private void splitContainer2_Panel1_Enter(object sender, EventArgs e)
         {
             if(tabControl1.SelectedIndex != 0)
                 tabControl1.SelectedIndex = 0;
         }
 
+        /// <summary>Additions area entered: addition tab.</summary>
         private void splitContainer2_Panel2_Enter(object sender, EventArgs e)
         {
             if (tabControl1.SelectedIndex != 1)
@@ -338,6 +402,9 @@ namespace KlonsA.Forms
         }
 
         private int IsSaveButtonRed = -1;
+        /// <summary>
+        /// Red save icon while there are unsaved changes.
+        /// </summary>
         private void SetSaveButton(bool red)
         {
             int isred = red ? 1 : 0;
@@ -351,6 +418,9 @@ namespace KlonsA.Forms
             tsbSave.Image = im;
         }
 
+        /// <summary>
+        /// Ends edits, assigns real IDs to new rows (DataTasks.SetNewIDs) and saves all tables.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvLapa.EndEditX()) return false;
@@ -372,6 +442,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Unsaved changes? Updates the save icon.
+        /// </summary>
         private bool CheckSave()
         {
             bool ret = myAdapterManager1.HasChanges();
@@ -379,6 +452,7 @@ namespace KlonsA.Forms
             return ret;
         }
 
+        /// <summary>Nothing: saving happens when the rows grid is entered.</summary>
         private void dgvLapa_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
@@ -386,12 +460,14 @@ namespace KlonsA.Forms
             //if (CheckSave()) SaveData();
         }
 
+        /// <summary>Saves if there are changes.</summary>
         private void tsbSave_Click(object sender, EventArgs e)
         {
             if (CheckSave()) SaveData();
             CheckSave();
         }
 
+        /// <summary>Rows changed: updates the save icon.</summary>
         private void bsSarR_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -399,6 +475,7 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>Additions changed: updates the save icon.</summary>
         private void bsAlgasPapildsummas_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -406,6 +483,10 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>
+        /// Adds a person-position to the sheet (not a total sheet): dialog, check that the person-position has no row
+        /// for the same dates, DataTasks.MakeSalarySheetRow, save.
+        /// </summary>
         public void AddNew()
         {
             if (bsLapas.Current == null) return;
@@ -439,6 +520,10 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Deletes the current row (DataTasks.DeleteSalarySheetRow) and saves. For a person with several positions it
+        /// asks first (Yes deletes).
+        /// </summary>
         public void DeleteAlgasR()
         {
             if (bsSarR.Current == null) return;
@@ -446,19 +531,22 @@ namespace KlonsA.Forms
             if (dr_lapas_r.XType == ESalarySheetRowType.OneOfMany)
             {
                 var rt = MyMessageBox.Show(
-                    "Šim darbiniekam ir algas aprēķini vairākiem amatiem." +
+                    "Šim darbiniekam ir algas aprēķini vairākiem amatiem. " +
                     "Dzēšot šo aprēķinu, pārējie var mainīties." +
                     "\nVai dzēst šo aprēķinu?",
                     "",
                     MessageBoxButtons.YesNoCancel,
                     MessageBoxIcon.Warning);
-                if (rt != DialogResult.OK)
+                if (rt != DialogResult.Yes)
                     return;
             }
             DataTasks.DeleteSalarySheetRow(dr_lapas_r);
             SaveData();
         }
 
+        /// <summary>
+        /// New sheet row or new addition, by the active list; not in a total sheet.
+        /// </summary>
         private void tsbNew_Click(object sender, EventArgs e)
         {
             if (!Validate()) return;
@@ -482,6 +570,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// New addition/deduction for the current row: its person, position, and IDSX = the row's ID.
+        /// </summary>
         public void AddNewBonusRow()
         {
             var drv = bsSarR.Current as DataRowView;
@@ -497,6 +588,9 @@ namespace KlonsA.Forms
             bsAlgasPapildsummas.Position = bsAlgasPapildsummas.Count - 1;
         }
 
+        /// <summary>
+        /// Deletes the current addition or sheet row, by the active list; not in a total sheet.
+        /// </summary>
         private void tsbDelete_Click(object sender, EventArgs e)
         {
             if (!Validate()) return;
@@ -515,6 +609,9 @@ namespace KlonsA.Forms
             DeleteAlgasR();
         }
 
+        /// <summary>
+        /// Base column (IDNO): the list is narrowed to the bases allowed for the addition's type; no edit if none.
+        /// </summary>
         private void dgvPapildsummas_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (e.ColumnIndex == dgcPsIDNO.Index)
@@ -541,6 +638,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Restores the base column's full list (for display).
+        /// </summary>
         private void dgvPapildsummas_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcPsIDNO.Index)
@@ -552,6 +652,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// As dgvPapildsummas_CellBeginEdit, for the addition detail grid.
+        /// </summary>
         private void sgrBonus_EditStarting(object sender, CancelEventArgs e)
         {
             var gridrow = sender as MyGridRowComboBoxB;
@@ -571,6 +674,9 @@ namespace KlonsA.Forms
             c.SetListBinding(list, "Val", "Key", new[] { "Key", "Val" });
         }
 
+        /// <summary>
+        /// As dgvPapildsummas_CellEndEdit, for the addition detail grid.
+        /// </summary>
         private void sgrBonus_EditEnded(object sender, EventArgs e)
         {
             var gridrow = sender as MyGridRowComboBoxB;
@@ -579,6 +685,9 @@ namespace KlonsA.Forms
             c.SetListBinding(bsPapildsummaNo, "DESCR", "ID", new[] { "ID", "DESCR" });
         }
 
+        /// <summary>
+        /// A new addition typed into the grid gets the current row's person.
+        /// </summary>
         private void dgvPapildsummas_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             var drv = bsSarR.Current as DataRowView;
@@ -604,6 +713,9 @@ namespace KlonsA.Forms
         private decimal titleReverseIIN = decimal.MinValue;
         private decimal titleIIN = decimal.MinValue;
 
+        /// <summary>
+        /// Totals in the group headers of the detail grid (days/hours, pay parts, taxes), updated only when changed.
+        /// </summary>
         private void UpdateTitleData()
         {
             if (titlePlanDays != salaryData1._PLAN_DAYS ||
@@ -710,11 +822,15 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Detail value changed: updates the group header totals.</summary>
         private void sgrAprekins_ValueChanged(object sender, EventArgs e)
         {
             UpdateTitleData();
         }
 
+        /// <summary>
+        /// Computed columns: average-pay part of the salary, all additions, all fact hours.
+        /// </summary>
         private void dgvLapa_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex > bsSarR.Count) return;
@@ -765,6 +881,16 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// <para>History snapshots before saving a recalculation or restore (A_SALARY_SHEETS_R_HIST, SP_MAKE_SALARY_SHEET_R_HIST,
+        /// which copies the row as stored in the database). Deleted rows are always offered (their ID read from the original
+        /// version). Changed rows: DT_EDITED is set to
+        /// now, and the stored version is offered only if it was calculated at least SalaryCalcHistoryInterval days ago,
+        /// so a version that stood for a while is kept, quick recalculations are not. A person with several positions is
+        /// snapshotted as a whole (_2 procedure). The procedure also skips it if the last snapshot is newer than the
+        /// interval.</para>
+        /// <para>A row whose stored DT_EDITED is empty (never calculated) has no earlier version worth keeping: skipped.</para>
+        /// </summary>
         private void SaveHistory()
         {
             var table = MyData.DataSetKlonsA.SALARY_SHEETS_R;
@@ -773,7 +899,8 @@ namespace KlonsA.Forms
             var rows = table.Select(null, null, DataViewRowState.Deleted) as KlonsADataSet.SALARY_SHEETS_RRow[];
             foreach (var row in rows)
             {
-                MyData.KlonsAQueriesTableAdapter.SP_MAKE_SALARY_SHEET_R_HIST(row.ID, dt, MyData.SalaryCalcHistoryInterval);
+                var id = (int)row["ID", DataRowVersion.Original];
+                MyData.KlonsAQueriesTableAdapter.SP_MAKE_SALARY_SHEET_R_HIST(id, dt, MyData.SalaryCalcHistoryInterval);
             }
             rows = table.Select(null, null, DataViewRowState.ModifiedCurrent) as KlonsADataSet.SALARY_SHEETS_RRow[];
             rows = rows
@@ -788,7 +915,7 @@ namespace KlonsA.Forms
                     row.HasVersion(DataRowVersion.Original))) continue;
                 row.DT_EDITED = dt;
                 var old_dt = row[dt_fieldnr, DataRowVersion.Original];
-                if (old_dt == null) continue;
+                if (old_dt == null || old_dt == DBNull.Value) continue;
                 if (dt > (DateTime)old_dt &&
                     dt < ((DateTime)old_dt).AddDays(MyData.SalaryCalcHistoryInterval)) continue;
                 if(row.XType == ESalarySheetRowType.OnlyOne)
@@ -804,6 +931,11 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Asks before overwriting a calculation. The callers ask only for rows calculated longer ago than the history
+        /// interval, which are exactly the ones SaveHistory snapshots; a recent calculation (not snapshotted, so really
+        /// not restorable) is overwritten without asking. The message text suggests the opposite; intent not confirmed.
+        /// </summary>
         private bool ConfirmRecalc()
         {
             var rt = MyMessageBox.Show(
@@ -813,6 +945,10 @@ namespace KlonsA.Forms
             return rt == DialogResult.Yes;
         }
 
+        /// <summary>
+        /// Recalculates the current row (DataTasks.CalcSalarySheetRow; asks first if it is older than the history
+        /// interval), saves history and data.
+        /// </summary>
         private void pārrēķinātDarbiniekamToolStripMenuItem1_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -830,6 +966,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Any row of the sheet calculated longer ago than the history interval?
+        /// </summary>
         private bool RecalcPossible()
         {
             foreach(DataRowView drv in bsSarR)
@@ -844,9 +983,19 @@ namespace KlonsA.Forms
             return false;
         }
 
+        /// <summary>
+        /// Recalculates the sheet of the current row (DataTasks.CalcSalarySheet(row.IDS)). Refused on a total sheet (owner):
+        /// its rows belong to several sheets, which are recalculated each on their own.
+        /// </summary>
         private void pārrēķinātVisiemToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (bsSarR.Current == null) return;
+            if (bsLapas.Current == null || bsSarR.Current == null) return;
+            var dr_lapa = (bsLapas.Current as DataRowView).Row as KlonsADataSet.SALARY_SHEETSRow;
+            if (dr_lapa.XKind == ESalarySheetKind.Total)
+            {
+                MyMainForm.ShowWarning("Koplapa nav rediģējama.");
+                return;
+            }
             var dr_lapas_r = (bsSarR.Current as DataRowView)?.Row as KlonsADataSet.SALARY_SHEETS_RRow;
             if (dr_lapas_r == null) return;
             if (RecalcPossible())
@@ -860,6 +1009,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Copies all columns of a history snapshot into the row (except IDH); false if that fails.
+        /// </summary>
         public bool RestoreRow(KlonsADataSet.SALARY_SHEETS_RRow row_cur, 
             KlonsADataSet.SALARY_SHEETS_R_HISTRow row_hist)
         {
@@ -881,6 +1033,9 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// The amounts compared by TestHistSum, in a fixed order.
+        /// </summary>
         private IEnumerable<decimal> GetEnumetatedHistRowData(KlonsADataSet.SALARY_SHEETS_R_HISTRow row)
         {
             yield return row.SALARY;
@@ -928,6 +1083,9 @@ namespace KlonsA.Forms
             yield return row.PAYT;
         }
 
+        /// <summary>
+        /// Do the snapshots of the positions add up to the total row's snapshot (amounts of GetEnumetatedHistRowData)?
+        /// </summary>
         private bool TestHistSum(KlonsADataSet.SALARY_SHEETS_R_HISTRow row_total,
             KlonsADataSet.SALARY_SHEETS_R_HISTRow[] rows_linked)
         {
@@ -948,6 +1106,10 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// Restore for a person with several positions: for each row of the person the snapshot nearest to the current
+        /// row's DT_EDITED; restored only if the positions add up to the total.
+        /// </summary>
         private bool RestoreRowsX(KlonsADataSet.SALARY_SHEETS_RRow row_cur,
             KlonsADataSet.SALARY_SHEETS_R_HISTDataTable table_hist)
         {
@@ -1023,13 +1185,17 @@ namespace KlonsA.Forms
             for (int i = 0; i < drs_lapas_r.Length; i++)
             {
                 var dr = drs_lapas_r[i];
-                var hist_r = hist_rs[i];
-                if (!RestoreRow(dr, hist_r)) return false;
+                var hist_r = hist_rs[i];  // snapshots picked near the current row's DT_EDITED, not the chosen snapshot's time
+                if (!RestoreRow(dr, hist_r)) return false;  // rows restored before a failure stay changed in memory
             }
 
             return true;
         }
 
+        /// <summary>
+        /// History of the current row: pick a snapshot, confirm, restore it (several positions: the snapshots within ±5 s
+        /// of the chosen one), then save history and data.
+        /// </summary>
         private void RādītAprēķinaIzmaiņuVēsturiToolStripMenuItem_Click(object sender, EventArgs e)
         {  
             if (bsSarR.Current == null) return;
@@ -1077,6 +1243,12 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Average-pay breakdown: recalculates the person in report mode and shows the AvPayCalcInfo with this month's pay
+        /// added: the position's for a single-position person, the person's otherwise. The calculation isn't saved, but
+        /// sr.CheckLinkedRows first may create or delete KOPĀ rows and change IDSX/row types in the dataset, which the next
+        /// save stores (also in the other breakdown menus); additions are moved, not deleted.
+        /// </summary>
         private void vidējāsIzpeļņasAprēķinsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1139,6 +1311,10 @@ namespace KlonsA.Forms
         }
         */
 
+        /// <summary>
+        /// Sick-pay breakdown: recalculates in report mode and shows the SickDayCalcInfo of the row (single position,
+        /// person total or one position). CheckLinkedRows runs first, as in the average-pay breakdown.
+        /// </summary>
         private void slimībasNaudasAprēķinsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1177,6 +1353,9 @@ namespace KlonsA.Forms
             FormA_SickDaysCalc.Show(sdc, person, period);
         }
 
+        /// <summary>
+        /// Vacation-pay breakdown, as the sick-pay one.
+        /// </summary>
         private void atvaļinājumaNaudasAprēķinsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1215,6 +1394,9 @@ namespace KlonsA.Forms
             FormA_VacationCalc.Show(vc, person, period);
         }
 
+        /// <summary>
+        /// Work-pay breakdown, as the sick-pay one.
+        /// </summary>
         private void darbaSamaksasAprēķinsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1299,6 +1481,9 @@ namespace KlonsA.Forms
             Form_WorkPayCalc.Show(wc, person, period);
         }*/
 
+        /// <summary>
+        /// Tax-split breakdown (PayFxA of the position, PFxB of the person total), as the sick-pay one.
+        /// </summary>
         private void miAprekinaSeciba_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1338,6 +1523,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Pay slip of the current row (Report_SalaryCalc1).
+        /// </summary>
         private void aprēķinaIzklāstsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsSarR.Current == null) return;
@@ -1347,6 +1535,9 @@ namespace KlonsA.Forms
             Report_SalaryCalc1.MakeReport1(dr_lapas_r);
         }
         
+        /// <summary>
+        /// Asks for the PDF folder (default: last used, else Documents) and remembers it.
+        /// </summary>
         private string GetAprekinaIzklastsPdfFolder()
         {
             string sf = MyData.Params.SalPDFFolder;
@@ -1362,17 +1553,27 @@ namespace KlonsA.Forms
             return sf;
         }
 
+        /// <summary>
+        /// Saves one pay slip as "YYYY.M First Last.pdf"; for a person with several positions the position title is added,
+        /// so the positions' slips don't overwrite each other.
+        /// </summary>
         private void AprekinaIzklastsToPdf(KlonsADataSet.SALARY_SHEETS_RRow dr_lapas_r, string foldername)
         {
             if (dr_lapas_r == null) return;
             if (bsLapas.Current == null) return;
             var dr_lapa = (bsLapas.Current as DataRowView).Row as KlonsADataSet.SALARY_SHEETSRow;
 
-            string filename = $"{dr_lapa.YR}.{dr_lapa.MT} {dr_lapas_r.FNAME} {dr_lapas_r.LNAME}.pdf";
+            string filename = $"{dr_lapa.YR}.{dr_lapa.MT} {dr_lapas_r.FNAME} {dr_lapas_r.LNAME}";
+            if (dr_lapas_r.XType == ESalarySheetRowType.OneOfMany && !dr_lapas_r.IsPOSITION_TITLENull())
+                filename += " " + dr_lapas_r.POSITION_TITLE;
+            filename = string.Concat(filename.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".pdf";
             filename = Path.Combine(foldername, filename);
             Report_SalaryCalc1.SaveReportToPdf(dr_lapas_r, filename);
         }
 
+        /// <summary>
+        /// Pay slips of all rows of the sheet as PDF; stops when cancelled.
+        /// </summary>
         private void AprekinaIzklastsAllToPdf(Form_Progress fpr, string foldername)
         {
             if (bsLapas.Current == null) return;
@@ -1393,8 +1594,13 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Set by the progress window's cancel; reset at the start of every run.</summary>
         private bool Cancel_AprekinaIzklastsAllToPdf = false;
 
+        /// <summary>
+        /// All pay slips to PDF; with more than 2 rows on a background task with a progress window (the task reads the
+        /// form's binding sources; Task.Delay is not awaited, so it doesn't wait).
+        /// </summary>
         private void aprēķinaIzklāstsSaglabātVisiemUzPDFToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsLapas.Current == null) return;
@@ -1403,6 +1609,7 @@ namespace KlonsA.Forms
             var foldername = GetAprekinaIzklastsPdfFolder();
             if (string.IsNullOrEmpty(foldername)) return;
 
+            Cancel_AprekinaIzklastsAllToPdf = false;
             Form_Progress fpr = null;
             if(bsSarR.Count > 2)
             {
@@ -1431,6 +1638,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Shows/hides the additions list and remembers it.
+        /// </summary>
         public void ShowBonusList(bool b)
         {
             splitContainer2.Panel2Collapsed = !b;
@@ -1438,6 +1648,9 @@ namespace KlonsA.Forms
             MyData.Params.HideBonusList = !b;
         }
 
+        /// <summary>
+        /// Shows/hides the position column and remembers it.
+        /// </summary>
         public void ShowPositionTitleColumn(bool b)
         {
             dgcSarPositionTitle.Visible = b;
@@ -1445,6 +1658,9 @@ namespace KlonsA.Forms
             MyData.Params.SalarySheetShowPositionTitle = b;
         }
 
+        /// <summary>
+        /// Shows/hides the detail panel and remembers it (also Ctrl+D).
+        /// </summary>
         public void ShowDataPanel(bool b)
         {
             tabControl1.Visible = b;
@@ -1452,21 +1668,27 @@ namespace KlonsA.Forms
             MyData.Params.SalarySheetHideDetailPanel = !b;
         }
 
+        /// <summary>Toggles the additions list.</summary>
         private void miShoeBonusList_Click(object sender, EventArgs e)
         {
             ShowBonusList(splitContainer2.Panel2Collapsed);
         }
 
+        /// <summary>Toggles the position column.</summary>
         private void miRādītDarbiniekuAmatus_Click(object sender, EventArgs e)
         {
             ShowPositionTitleColumn(!dgcSarPositionTitle.Visible);
         }
 
+        /// <summary>Toggles the detail panel.</summary>
         private void MiShowDataPanel_Click(object sender, EventArgs e)
         {
             ShowDataPanel(!tabControl1.Visible);
         }
 
+        /// <summary>
+        /// Sheet report with positions, without signatures (Report_Salary2).
+        /// </summary>
         private void arAmatiemBezParakstiemToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsLapas.Count == 0 || bsLapas.Current == null) return;
@@ -1474,6 +1696,9 @@ namespace KlonsA.Forms
             Report_Salary2.MakeReport(dr, Report_Salary2.ERepType.WithPosNoSign);
         }
 
+        /// <summary>
+        /// Sheet report without positions, with signatures.
+        /// </summary>
         private void bezAmatiemArParakstiemToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (bsLapas.Count == 0 || bsLapas.Current == null) return;
@@ -1481,6 +1706,7 @@ namespace KlonsA.Forms
             Report_Salary2.MakeReport(dr, Report_Salary2.ERepType.NoPosWithSign);
         }
 
+        /// <summary>Ctrl+D toggles the detail panel.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.D))

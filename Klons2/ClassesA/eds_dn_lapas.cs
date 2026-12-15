@@ -2,6 +2,7 @@
 
 namespace KlonsA.Classes
 {
+    /// <summary>XML model of the EDS export of sick-leave certificates (darbnespējas lapas) of the employer's staff.</summary>
     public partial class NM_dn_dnl
     {
         public NM_dn_dnlPamatdati pamatdati;

@@ -11,6 +11,11 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Change log of postings (F_LOPS): old values of postings that were changed or deleted more than an hour
+    /// after their previous change (see SP_F_OPS_UPDATE_LOG). Read-only; "document log" opens Form_LogDoc
+    /// with the full history of the posting's document.
+    /// </summary>
     public partial class Form_LOPS : MyFormBaseF
     {
         public Form_LOPS()
@@ -36,8 +41,6 @@ namespace KlonsF.Forms
             if (bsLOPS.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsLOPS.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsLOPS.Count - 1 && forward) return -1;
             var rv = bsLOPS[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);

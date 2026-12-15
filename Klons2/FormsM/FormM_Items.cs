@@ -17,6 +17,7 @@ using Cyotek.Windows.Forms;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Items (articles): category, unit, VAT rate, prices, stock per store, texts; filterable by category.</summary>
     public partial class FormM_Items : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_Items()
@@ -65,6 +66,12 @@ namespace KlonsM.FormsM
             SaveColumnWidthsToSettings();
         }
 
+        /// <summary>
+        /// DataTable rule (hooked in Load, unhooked on close): choosing a category copies its "services" and "produced"
+        /// flags to the item. The copies are only shown and used by the item filter (SP_M_FILTER_ITEMS_01); the posting
+        /// checks read the category's flags (M_ITEMSRow.XIsServices), so a later change of a category's flags is not
+        /// copied to its items and doesn't need to be.
+        /// </summary>
         private void M_ITEMS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             var table = MyData.DataSetKlonsM.M_ITEMS;
@@ -84,6 +91,9 @@ namespace KlonsM.FormsM
         private int FilterItemsCat = -1;
         private string FilterText = null;
 
+        /// <summary>
+        /// Picker positioned on an item code (BARCODE); returns the chosen code, or null on cancel.
+        /// </summary>
         public static string GetItemCode(string code)
         {
             var fm = new FormM_Items();
@@ -94,6 +104,9 @@ namespace KlonsM.FormsM
             return fm.SelectedCode;
         }
 
+        /// <summary>
+        /// Picker positioned on an item code; returns the chosen item's ID.
+        /// </summary>
         public static int? GetItemId(string code)
         {
             var fm = new FormM_Items();
@@ -104,6 +117,9 @@ namespace KlonsM.FormsM
             return fm.SelectedValueInt;
         }
 
+        /// <summary>
+        /// Saves pending edits first (a new item gets its ID on save), then returns the current item as the dialog result.
+        /// </summary>
         private void SelectCurrent()
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow) return;
@@ -117,6 +133,10 @@ namespace KlonsM.FormsM
             SetSelectedValue(id);
         }
 
+        /// <summary>
+        /// Category filter covers the chosen category and its sub-categories (codes starting with its code); text filter
+        /// on the name.
+        /// </summary>
         public void DoFilter()
         {
             int filteritemscat = tbItemsCatFilter.SelectedIndex;
@@ -152,8 +172,6 @@ namespace KlonsM.FormsM
             if (bsItems.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsItems.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsItems.Count - 1 && forward) return -1;
             var rv = bsItems[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -233,6 +251,9 @@ namespace KlonsM.FormsM
             return FormM_ItemsCat.GetItemsCatId(code);
         }
 
+        /// <summary>
+        /// STORE1 (default warehouse) picker, limited to warehouses.
+        /// </summary>
         public int? GetStoreId(string code)
         {
             return FormM_Stores.GetStoreId(code, EStoreType.Noliktava);
@@ -335,6 +356,9 @@ namespace KlonsM.FormsM
         }
 
 
+        /// <summary>
+        /// Saves the list: new rows get IDs from the generators first (DataTasks.SetNewIDs).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRows.EndEditX()) return false;
@@ -371,6 +395,9 @@ namespace KlonsM.FormsM
             SaveData();
         }
 
+        /// <summary>
+        /// Row ID 1 is the "not set" placeholder item; it can't be edited or deleted.
+        /// </summary>
         private bool IsRow0(int rownr)
         {
             if (rownr == dgvRows.NewRowIndex) return false;
@@ -401,7 +428,7 @@ namespace KlonsM.FormsM
             if (dgvRows.CurrentCell == null) return;
             if (e.KeyCode == Keys.F4)
             {
-                if (IsRow0(dgvRows.CurrentCell.ColumnIndex)) return;
+                if (IsRow0(dgvRows.CurrentCell.ColumnIndex)) return;  // passes the column index as a row number; harmless, the pickers go through BeginEdit, which CellBeginEdit refuses on the placeholder row
                 var rt = GetRowCellValue(dgvRows, dgvRows.CurrentCell.ColumnIndex);
                 e.Handled = rt;
                 return;
@@ -610,6 +637,9 @@ namespace KlonsM.FormsM
             //fm.ShowDialog(this);
         }
 
+        /// <summary>
+        /// Menu "Importēt cenu lapu": sets the items' sale price (SELLPRICE) from a pasted code/price table.
+        /// </summary>
         public void DoImportSellPriceData()
         {
             if (bsItems.Count == 0) return;
@@ -634,6 +664,10 @@ namespace KlonsM.FormsM
         }
 
 
+        /// <summary>
+        /// Menu "Importēt pašizmaksas datus": sets the production cost (PRODCOST, the default price on production documents)
+        /// from a pasted code/price table.
+        /// </summary>
         public void DoImportCostData()
         {
             if (bsItems.Count == 0) return;
@@ -679,6 +713,10 @@ namespace KlonsM.FormsM
             DoImportCostData();
         }
 
+        /// <summary>
+        /// Reloads items and per-store stock from the database. The fill merges by key and overwrites rows, so unsaved
+        /// edits in the item list are lost.
+        /// </summary>
         private void miReloadFromDB_Click(object sender, EventArgs e)
         {
             DataMLoader.LoadLatestItemsData();

@@ -13,6 +13,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Accounting depreciation categories (P_CATD) with annual straight-line rate.</summary>
     public partial class FormP_CatD : MyFormBaseF
     {
         public FormP_CatD()

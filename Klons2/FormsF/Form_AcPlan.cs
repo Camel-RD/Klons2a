@@ -16,6 +16,13 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Chart of accounts (F_ACP21). Attribute 1 (id1) marks money accounts KA/BA/CN, which drives the
+    /// automatic cash-flow and IIN rules in Form_Docs; attribute 2 marks debtor/creditor accounts.
+    /// Also used as a modal picker (ShowFormAcplanDialog / <see cref="GetAcP1"/>): choosing an account saves
+    /// pending edits first and returns the code. Codes that are referenced by postings cannot be changed or
+    /// deleted (foreign keys).
+    /// </summary>
     public partial class Form_AcPlan : MyFormBaseF
     {
         public Form_AcPlan()
@@ -30,6 +37,7 @@ namespace KlonsF.Forms
             CheckSave();
         }
 
+        /// <summary>Opens the chart as a modal picker positioned on <paramref name="acp1"/>; returns the chosen code or null.</summary>
         public static string GetAcP1(string acp1)
         {
             var fm = new Form_AcPlan();

@@ -16,6 +16,12 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Balance sheet and P&amp;L from the layouts edited in Form_BilancesFormula: SP_F_REP_BAL_12 computes each S-line
+    /// from account balances (sign by Db/Kr), ReportHelperF.FillBalA2FromBalA21 adds K-line totals, then the
+    /// statement is printed for the chosen period. Also offers the account turnover grouped by statement line
+    /// (Report_Apgr_BilFormula).
+    /// </summary>
     public partial class FormRep_Bilance : MyFormBaseF
     {
         public FormRep_Bilance()
@@ -84,6 +90,11 @@ namespace KlonsF.Forms
             return "OK";
         }
 
+        /// <summary>
+        /// Print. List index: 0 statement with non-empty lines only, 1 full statement (both from SP_F_REP_BAL_12 and
+        /// ReportHelperF.FillBalA2FromBalA21), 2 by month - movement, 3 by month - balance (SP_REP_BAL_22), 4 the accounts
+        /// behind each statement line (DoIt3).
+        /// </summary>
         private void DoIt()
         {
             string rt = Check();
@@ -115,6 +126,9 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>
+        /// The same as DoIt as an on-screen table; index 4 has no table view.
+        /// </summary>
         private void DoItT()
         {
             string rt = Check();
@@ -244,7 +258,7 @@ namespace KlonsF.Forms
                     reprows2.Add(reprowpa);
                     bpa = true;
                 }
-                if (!(selectedreport == 0 && row.S1 == 0M && row.S1 == 0M && row.S3 == 0M))
+                if (!(selectedreport == 0 && row.S1 == 0M && row.S1 == 0M && row.S3 == 0M))  // S1 is tested twice; S3 = S1 + S2 (RepRowBilance1.MakeFrom), so this still means "all zero"
                 {
                     reprows2.Add(row);
                 }
@@ -255,6 +269,10 @@ namespace KlonsF.Forms
             frm.SetRowSource(reprows2, MyData.Params.RSD, MyData.Params.RED);
         }
 
+        /// <summary>
+        /// Monthly statement (SP_REP_BAL_22: opening M0 and months M1..M12 per line), with the layout tables refreshed
+        /// by ReloadLayoutTables.
+        /// </summary>
         private void DoIt2(int selectedreport)
         {
             var ad = MyData.GetKlonsFAdapter("BalA2") as BalA2TableAdapter;
@@ -263,11 +281,9 @@ namespace KlonsF.Forms
 
             try
             {
-                MyData.DataSetKlonsF.BalA3.Clear();
-                MyData.DataSetKlonsF.BalA2.Clear();
+                ReloadLayoutTables();
                 MyData.DataSetKlonsF.BalA22.Clear();
                 MyData.DataSetKlonsFRep.SP_REP_BAL_22.Clear();
-                ad.Fill(MyData.DataSetKlonsF.BalA2);
                 ad2.Fill(MyData.DataSetKlonsFRep.SP_REP_BAL_22, startDate, endDate, balid);
             }
             catch (Exception)
@@ -315,11 +331,9 @@ namespace KlonsF.Forms
 
             try
             {
-                MyData.DataSetKlonsF.BalA3.Clear();
-                MyData.DataSetKlonsF.BalA2.Clear();
+                ReloadLayoutTables();
                 MyData.DataSetKlonsF.BalA22.Clear();
                 MyData.DataSetKlonsFRep.SP_REP_BAL_22.Clear();
-                ad.Fill(MyData.DataSetKlonsF.BalA2);
                 ad2.Fill(MyData.DataSetKlonsFRep.SP_REP_BAL_22, startDate, endDate, balid);
             }
             catch (Exception ex)
@@ -367,6 +381,9 @@ namespace KlonsF.Forms
             frm.SetRowSource(reprows);
         }
 
+        /// <summary>
+        /// Account mask match: exact, "*" for all, or a prefix ending in "*".
+        /// </summary>
         private bool WCompare(string s, string pattern)
         {
             if (s == pattern) return true;
@@ -381,15 +398,28 @@ namespace KlonsF.Forms
             return false;
         }
 
+        /// <summary>
+        /// Reloads the statement layout tables BalA2/BalA3 from the database, unless they hold unsaved edits: they are
+        /// shared with the formula editor (Form_BilancesFormula), whose edits would otherwise be lost.
+        /// </summary>
+        private void ReloadLayoutTables()
+        {
+            var ds = MyData.DataSetKlonsF;
+            if (DataSetHelper.HasChanges(new DataTable[] { ds.BalA2, ds.BalA3 })) return;
+            ds.BalA3.Clear();
+            ds.BalA2.Clear();
+            MyData.FillTable(ds.BalA2);
+            MyData.FillTable(ds.BalA3);
+        }
+
+        /// <summary>
+        /// Account turnover with, per account, the statement lines it feeds: for every S-line's account rule (BalA3)
+        /// the matching accounts get the line number in their debit or credit column, by the rule's Db/Kr side.
+        /// </summary>
         private void DoIt3()
         {
             if(MyData.DataSetKlonsF.BalA3.Count == 0)
-            {
-                MyData.DataSetKlonsF.BalA3.Clear();
-                MyData.DataSetKlonsF.BalA2.Clear();
-                MyData.FillTable(MyData.DataSetKlonsF.BalA2);
-                MyData.FillTable(MyData.DataSetKlonsF.BalA3);
-            }
+                ReloadLayoutTables();
 
             var table = MyData.DataSetKlonsFRep.ROps2a1;
             table.Clear();
@@ -450,6 +480,9 @@ namespace KlonsF.Forms
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>
+        /// Monthly movement per line; M13 = year total. Heading lines ("V") are blanked.
+        /// </summary>
         public List<RepRow_BalMT> PrepareReportMt_apgr(string balid, KlonsF.DataSets.klonsRepDataSet.SP_REP_BAL_22DataTable table)
         {
             var ret = new List<RepRow_BalMT>();
@@ -502,6 +535,9 @@ namespace KlonsF.Forms
             return ret;
         }
 
+        /// <summary>
+        /// Monthly balance per line: cumulative, starting from the opening balance M0. Heading lines ("V") are blanked.
+        /// </summary>
         public List<RepRow_BalMT> PrepareReportMt_atl(string balid, KlonsF.DataSets.klonsRepDataSet.SP_REP_BAL_22DataTable table)
         {
             var ret = new List<RepRow_BalMT>();
@@ -604,6 +640,9 @@ namespace KlonsF.Forms
 
     }
 
+    /// <summary>
+    /// Monthly statement row: line number, side (Dc AK/PA), line type, M0 opening, M1..M12 months, M13 year.
+    /// </summary>
     public class RepRow_BalMT
     {
         public int id { get; set; } = 0;

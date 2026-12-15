@@ -35,6 +35,8 @@ namespace KlonsA.Forms
         public DateTime DateFrom = DateTime.MinValue;
         public int IDP = -1;
 
+        /// <summary>Parameters for recalculating pay lists: from date (default the loaded period's start) and optionally
+        /// one person. An unparsable date throws.</summary>
         public static bool ShowDialog(out DateTime datefrom, out int idp)
         {
             var form = new FormA_PayListsRecalcParams();

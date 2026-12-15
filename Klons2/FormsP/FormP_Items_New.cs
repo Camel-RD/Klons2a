@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// "New asset" dialog (FormP_Items.AddItem): registration number and name, and optionally the acquisition (iegeks)
+    /// event with date, document, value, categories, department and place. The caller creates the rows.
+    /// </summary>
     public partial class FormP_Items_New : MyFormBaseF
     {
         public FormP_Items_New()
@@ -25,6 +29,9 @@ namespace KlonsP.Forms
             tbDate.DataBindings[0].Parse += Form_Items_New_Parse;
         }
 
+        /// <summary>
+        /// Date field: accepts the program's date formats (Utils.StringToDate).
+        /// </summary>
         private void Form_Items_New_Parse(object sender, ConvertEventArgs e)
         {
             if (e.Value == null || !(e.Value is string) || (string)e.Value == "") return;
@@ -62,6 +69,10 @@ namespace KlonsP.Forms
             if (e.Handled) return;
         }
 
+        /// <summary>
+        /// Number and name are required; with the acquisition also the document, a date in 1900-2100 and a positive value.
+        /// Categories, department and place are not checked: unchosen they stay 0, the "Nenoteikts" row of each code table.
+        /// </summary>
         private string Check()
         {
             AddEvent = chAddEvent.Checked;

@@ -1,3 +1,7 @@
+v2026.12.#02
+	pievienoti AI koda komentāri
+	un dažādi labojumi
+	
 v2026.12.#01
 	Algas
 		pievienotas 2027. gada likmes un svētku dienas

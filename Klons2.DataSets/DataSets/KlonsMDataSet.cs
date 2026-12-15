@@ -49,11 +49,7 @@
                 set => TP = (int)value;
             }
 
-            public KlonsM.Classes.EDocType2 XDocType2
-            {
-                get => (KlonsM.Classes.EDocType2)IDTRANSACTIONTYPE;
-                set => IDTRANSACTIONTYPE = (int)value;
-            }
+            // IDTRANSACTIONTYPE is an M_TRANSACTIONTYPE id (delivery, return, internal transfer, ...), not an EDocType2
 
             public KlonsM.Classes.EStoreType XStoreInType =>
                     M_STORESRowByFK_M_DOCS_IDSTOREIN1.XStoreType;

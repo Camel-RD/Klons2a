@@ -9,10 +9,18 @@ using KlonsF.Classes;
 
 namespace KlonsP.Classes
 {
+    /// <summary>
+    /// Small helpers of the fixed-asset module: code-list names for grid tooltips, rounding, error count, and new IDs
+    /// for rows added in the DataSet.
+    /// </summary>
     public static class DataTasks
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// Description of an asset category (CAT1) for the asset grid's tooltips; the four below do the same for the
+        /// accounting depreciation category (CATD), tax category (CATT), department and place. Null for an unknown ID.
+        /// </summary>
         public static string GetCat1Name(int id)
         {
             var dr = MyData.DataSetKlonsP.CAT1.FindByID(id);
@@ -47,11 +55,17 @@ namespace KlonsP.Classes
             if (dr == null) return null;
             return dr.DESCR;
         }
+        /// <summary>
+        /// Commercial rounding (half away from zero), unlike Math.Round's default banker's rounding.
+        /// </summary>
         public static decimal Round(decimal d, int k)
         {
             return Math.Round(d, k, MidpointRounding.AwayFromZero);
         }
 
+        /// <summary>
+        /// Number of assets whose recalculation left them in the error state (EState.Error).
+        /// </summary>
         public static int CountItemsWithErrors()
         {
             return MyData.DataSetKlonsP.ITEMS.WhereX(d => d.XState == EState.Error).Count();
@@ -63,6 +77,10 @@ namespace KlonsP.Classes
             SetNewIDs(adaptermanager.TableNames);
         }
 
+        /// <summary>
+        /// Before saving: rows added in the DataSet carry negative temporary IDs; each gets the next value of its table's
+        /// generator (SP_P_GEN_*_ID). Tables not in the list are skipped.
+        /// </summary>
         public static void SetNewIDs(params string[] tablenames)
         {
             if (SetNewIds_List == null || SetNewIds_List.Count == 0) Make_SetNewIDs_List();
@@ -137,6 +155,9 @@ namespace KlonsP.Classes
         public string Message { get; set; } = null;
     }
 
+    /// <summary>
+    /// Error list of the fixed-asset module: a copy of the shared KlonsF.Classes.ErrorList (Classes/ErrorList.cs).
+    /// </summary>
     public class ErrorList : List<ErrorInfo>
     {
         public bool HasErrors { get { return Count > 0; } }
@@ -160,6 +181,9 @@ namespace KlonsP.Classes
             Add(ei);
         }
 
+        /// <summary>
+        /// The person lookup is commented out (the asset module has no persons), so only the message is kept.
+        /// </summary>
         public void AddPersonError(int idp, string msg)
         {
             var ei = new ErrorInfo();

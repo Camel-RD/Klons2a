@@ -15,6 +15,11 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Yearly tax depreciation by tax category (pool method, P_TAXDEPRECYEAR): each category's value at the
+    /// start of the year (previous year's closing value) plus new assets and additions minus removals forms the
+    /// base; depreciation = base × category rate. Years are calculated and stored one after another.
+    /// </summary>
     public partial class FormP_TaxDeprecYR : MyFormBaseF
     {
         public FormP_TaxDeprecYR()
@@ -166,6 +171,7 @@ namespace KlonsP.Forms
             return yr;
         }
 
+        /// <summary>Calculates one year: movements per tax category from Report_Movement, combined with the previous year's stored closing values.</summary>
         public List<TaxDeprecCalcInfo> CalcYear(int yr, bool addstartvalues)
         {
             var ReportMovement = new Report_Movement();
@@ -214,6 +220,8 @@ namespace KlonsP.Forms
                 dr_new.ValueRem += -Math.Min(evr.TaxValRecatCalc, 0.0M);
                 dr_new.ValueExclude = evr.TaxValExcludeCalc;
 
+                // KIND 0 = category pool: base = last year's closing value (or the start value from the category list) +
+                // this year's movements of its assets; KIND 1 = per asset: the sums of the assets' own tax depreciation (FullCalc)
                 if (dr_new.Kind == 0)
                 {
                     if (addstartvalues)
@@ -254,11 +262,11 @@ namespace KlonsP.Forms
             foreach (var dr_prev in drs_prev2)
             {
                 var dr_new = new TaxDeprecCalcInfo();
-                var dr_catt = table_catt.FindByID(dr_prev.ID);
+                var dr_catt = table_catt.FindByID(dr_prev.CATT);
                 drs_new.Add(dr_new);
 
                 dr_new.YR = yr;
-                dr_new.CatID = dr_prev.ID;
+                dr_new.CatID = dr_prev.CATT;
                 dr_new.Rate = dr_catt.RATE / 100.0f;
                 dr_new.Kind = dr_catt.KIND;
                 dr_new.Value0 = dr_prev.VALUE1;
@@ -296,6 +304,7 @@ namespace KlonsP.Forms
                 var va = dr_new.Value0 + dr_new.ValueC;
                 if (dr_new.Kind == 0)
                 {
+                    // pool rule: a base under 71.14 EUR (= 50 LVL), or a pool with no assets left, is written off in full; otherwise base × rate
                     if(va < 71.14M || dr_new.CountAtEnd == 0)
                     {
                         dr_new.Deprec = va;

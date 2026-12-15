@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Summary of salary totals over a period (ReportA_Kopsavilkums_1).</summary>
     public partial class FormARep_Aggregate : MyFormBaseF
     {
         public FormARep_Aggregate()

@@ -10,25 +10,46 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Pay for worked time from the timesheet and the position's terms valid on each day (A_POSITIONS_R):
+    /// monthly salary pro rata or hourly/daily rate, plus surcharges for night work, overtime and work on public
+    /// holidays (each as an amount or a percentage), and piecework. Rate changes within the month split the
+    /// calculation into periods.
+    /// </summary>
     public class WorkPayCalcInfo
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// Report mode: keep one row per rate period (ReportRows/JoinRows).
+        /// </summary>
         public bool PreparingReport = false;
+        /// <summary>
+        /// The position's work time and work pay for the sheet period.
+        /// </summary>
         public SalaryInfo TotalRow = null;
 
         public List<SalaryInfo> ReportRows = null;
         public List<WorkPayCalcJoinRow> JoinRows = null;
 
         public string PositionTitle = null;
+        /// <summary>
+        /// Set for Aggregated and Piece positions: days without work are paid at average earnings (CalcPayWithAvPay).
+        /// </summary>
         public bool AvPayCalcRequired = false;
 
+        /// <summary>
+        /// Average-pay calculation and its rates (first supplier wins, as elsewhere).
+        /// </summary>
         public AvPayCalcInfo AvPayCalc = null;
         public bool IsAvPayCalcDone = false;
         public decimal AvPayRateHour = 0.0M;
         public decimal AvPayRateDay = 0.0M;
         public decimal AvPayRateCalendarDay = 0.0M;
 
+        /// <summary>
+        /// New calculator.
+        /// </summary>
         public WorkPayCalcInfo(bool filllist)
         {
             TotalRow = new SalaryInfo();
@@ -40,6 +61,19 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// <para>Work pay of one position row. The month's norm (planned days and hours of the whole month, holidays included)
+        /// is counted first; the sheet period is cut where the position's terms (POSITIONS_R) change and where the position
+        /// was held; for each piece, plan and fact are counted and priced by the salary type:</para>
+        /// <list type="bullet">
+        /// <item>Month: day rate = monthly rate / the month's planned days, so a full month gives exactly the monthly pay
+        /// (holidays marked S are paid at the same day rate); bonus rates per hour use the month's planned hours.</item>
+        /// <item>Day: the day rate; bonus rates per hour use the position's normal day hours.</item>
+        /// <item>Hour: the hour rate.</item>
+        /// <item>Aggregated and Piece: worked hours at the hour rate; days without work are left for the average-pay step.</item>
+        /// </list>
+        /// <para>Piecework pay (A_PIECEWORK of the position in the period) is added, amounts are rounded to cents.</para>
+        /// </summary>
         public void CalcWorkPay(SalarySheetRowInfo sr, SalaryInfo si = null)
         {
             if (sr.Row.XType == ESalarySheetRowType.Total)
@@ -145,6 +179,11 @@ namespace KlonsA.Classes
             if (PreparingReport && !AvPayCalcRequired) PrepareList(sr.GetPositionTitle());
         }
 
+        /// <summary>
+        /// Month and Day types: days × day rate (work days, holidays worked, days paid at average without work), hours
+        /// × hour bonus rates (night, overtime). The "average-pay work day" lines are 0 because that count is switched off
+        /// (TimeSheetRowSetList.CountTotalFact).
+        /// </summary>
         public void CalcPayWithDayRate(SalaryInfo wt, KlonsADataSet.POSITIONS_RRow dr_amati_r)
         {
             wt.PlanedWorkPay = wt.R_HR * (decimal)wt._PLAN_DAYS;
@@ -164,6 +203,9 @@ namespace KlonsA.Classes
             wt._SALARY_AVPAY_HOLIDAYS_OVERTIME = wt.R_HR_HOLIDAY_OVERTIME * (decimal)wt._FACT_AVPAY_HOLIDAYS_HOURS_OVERT;
         }
 
+        /// <summary>
+        /// Hour type: hours × hour rate, and the bonus rates per hour; days without work paid by their planned hours.
+        /// </summary>
         public void CalcPayWithHourRate(SalaryInfo wt, KlonsADataSet.POSITIONS_RRow dr_amati_r)
         {
             wt.PlanedWorkPay = wt.R_HR * (decimal)wt._PLAN_HOURS;
@@ -182,6 +224,10 @@ namespace KlonsA.Classes
             wt._SALARY_AVPAY_HOLIDAYS_OVERTIME = wt.R_HR_HOLIDAY_OVERTIME * (decimal)wt._FACT_AVPAY_HOLIDAYS_HOURS_OVERT;
         }
 
+        /// <summary>
+        /// Aggregated and Piece types: worked hours at the hour rate and bonuses; the days without work are copied to the
+        /// *_2 counts and priced later at average earnings (DoAvPay).
+        /// </summary>
         //calc done through DoAvPay
         //wt._R_HR not set?
         public void CalcPayWithoutAvPay(SalaryInfo wt, KlonsADataSet.POSITIONS_RRow dr_amati_r)
@@ -205,6 +251,9 @@ namespace KlonsA.Classes
             wt.FACT_AVPAY_HOLIDAYS_HOURS_OVERT_2 = wt._FACT_AVPAY_HOLIDAYS_HOURS_OVERT;
         }
 
+        /// <summary>
+        /// Sum of piecework entries (A_PIECEWORK) of the position dated in the period.
+        /// </summary>
         public decimal CalcPieceWorkPay(DateTime dt1, DateTime dt2, int idam)
         {
             var table_gbd = MyData.DataSetKlonsA.PIECEWORK;
@@ -217,6 +266,9 @@ namespace KlonsA.Classes
             return d;
         }
 
+        /// <summary>
+        /// Second pass for Aggregated/Piece: prices the days without work at average earnings (also for each report row).
+        /// </summary>
         public ErrorList CalcPayWithAvPay(SalarySheetRowInfo sr, SalaryInfo totalwt = null)
         {
             var err = DoAvPay(sr, TotalRow, totalwt);
@@ -236,12 +288,23 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// The position's first rate period in the month is Aggregated.
+        /// </summary>
         public bool IsAggregatedTimeRate(SalarySheetRowInfo sr)
         {
+            // The KOPĀ row has no position periods: take the first position, as VacationCalcInfo does.
+            if (!sr.IsSingleRow()) sr = sr.SalarySheetRowSet.LinkedRows[0];
             var posr = sr.PositionsR.LinkedPeriods[0].Item1 as KlonsADataSet.POSITIONS_RRow;
             return posr.XRateType == ESalaryType.Aggregated;
         }
 
+        /// <summary>
+        /// <para>Days without work at average earnings: the day rate (Aggregated: the calendar-day rate) × such days. With
+        /// <paramref name="totalwt"/> (several positions) the person's amounts are split by each position's hours.</para>
+        /// <para>The overtime and holiday-overtime lines multiply the day rate by hours; they are always 0 because the
+        /// "average-pay work day" count is switched off.</para>
+        /// </summary>
         public ErrorList DoAvPay(SalarySheetRowInfo sr, SalaryInfo wt, SalaryInfo totalwt = null)
         {
             var err = GatAvPay(sr);
@@ -307,12 +370,18 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Not called anywhere. Note it reads the type the other way round from SalaryInfo.GetRate (here 0 = amount).
+        /// </summary>
         public decimal GetRate(decimal baserate, short ratetype, decimal aplyrate)
         {
             if (ratetype == 0) return aplyrate;
             return baserate * aplyrate / 100.0M;
         }
 
+        /// <summary>
+        /// Takes average-pay rates from a position calculation (first supplier wins).
+        /// </summary>
         public void SetAvPayFrom(SalaryCalcInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -323,12 +392,18 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = sc.AvPayRateCalendarDay;
         }
 
+        /// <summary>
+        /// Pushes the rates to a position calculation if known.
+        /// </summary>
         public void SetAvPayTo(SalaryCalcInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>
+        /// Takes average-pay rates from the person calculation (first supplier wins).
+        /// </summary>
         public void SetAvPayFrom(SalaryCalcTInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -339,12 +414,18 @@ namespace KlonsA.Classes
             AvPayRateCalendarDay = sc.AvPayRateCalendarDay;
         }
 
+        /// <summary>
+        /// Pushes the rates to the person calculation if known.
+        /// </summary>
         public void SetAvPayTo(SalaryCalcTInfo sc)
         {
             if (!IsAvPayCalcDone) return;
             sc.SetAvPayFrom(AvPayCalc, AvPayRateHour, AvPayRateDay, AvPayRateCalendarDay);
         }
 
+        /// <summary>
+        /// Average-pay rates: the known ones, or a new AvPayCalcInfo over the row.
+        /// </summary>
         public ErrorList GatAvPay(SalarySheetRowInfo sr)
         {
             if (IsAvPayCalcDone) return new ErrorList();
@@ -358,6 +439,9 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>
+        /// Report: captions with the dates of each rate period, plus a total row when there are several.
+        /// </summary>
         public void PrepareList(string postitle)
         {
             for (int i = 0; i < ReportRows.Count; i++)
@@ -376,6 +460,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Report rows: per rate period a title and its pay lines.
+        /// </summary>
         public List<WorkPayCalcRow1> GetRows2()
         {
             var ret = new List<WorkPayCalcRow1>();
@@ -394,6 +481,9 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// Report: caption and dates of one rate period.
+    /// </summary>
     public class WorkPayCalcJoinRow
     {
         public bool IsTotal = false;
@@ -403,6 +493,9 @@ namespace KlonsA.Classes
         public DateTime DateEnd { get; set; }
     }
 
+    /// <summary>
+    /// Report line: rate, days/hours and pay of one kind of work pay.
+    /// </summary>
     public class WorkPayCalcRow1
     {
         public static WorkPayCalcRow1 Empty = new WorkPayCalcRow1();
@@ -432,6 +525,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// Report block: the work-pay lines of one rate period.
+    /// </summary>
     public class WorkPayCalcRow2
     {
         public WorkPayCalcRow1 SALARY = new WorkPayCalcRow1("Kopā");

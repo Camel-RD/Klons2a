@@ -55,6 +55,9 @@ namespace KlonsA.Forms
             chFull.Checked = true;
         }
 
+        /// <summary>Input checks: month loaded, end day inside the loaded period; a monthly sheet must end on the last day,
+        /// an interim one (starpaprēķins) before it. A day past the month's end (e.g. 31 in April) throws instead of a
+        /// message.</summary>
         public string Check(bool idsneeded)
         {
             if (string.IsNullOrEmpty(tbDate.Text))
@@ -101,6 +104,7 @@ namespace KlonsA.Forms
             return "OK";
         }
 
+        /// <summary>Proposes the month's last day.</summary>
         private void CheckDay()
         {
             int yr = 0;

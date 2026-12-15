@@ -5,7 +5,14 @@ using System.Text;
 
 namespace KlonsP.Classes
 {
+    // The enums below are an old copy; the live definitions are in Klons2.DataSets/Classes/SomeDataDefsP.cs.
     /*
+    /// <summary>
+    /// Asset event kinds (codes in P_EVENTS): pienuzsk = taken into the register, iegeks/ieg/izv/eks = acquired and
+    /// put into use / acquired / built / put into use, vieta = moved, parvert = revalued, rekat = re-categorised,
+    /// kapit = capital expenditure, nelieto/lieto = use suspended/resumed, likvid = disposed, noliet =
+    /// depreciation entry, apr = calculation point (virtual, not stored).
+    /// </summary>
     public enum EEvent
     {
         error = -1,
@@ -56,6 +63,7 @@ namespace KlonsP.Classes
     }
     */
 
+    /// <summary>State filter of the asset list (FormP_Items filter panel): all, active (TSTATE 0 or 2), errors (TSTATE 4).</summary>
     public enum EFilterState
     {
         all = 0,
@@ -63,6 +71,7 @@ namespace KlonsP.Classes
         error = 2
     }
 
+    /// <summary>Key/text pair for combo box data sources (Int16 key).</summary>
     public class MyListItemInt16
     {
         public Int16 Key { get; set; } = 0;
@@ -75,6 +84,7 @@ namespace KlonsP.Classes
         }
     }
 
+    /// <summary>Key/text pair for combo box data sources (int key).</summary>
     public class MyListItemInt
     {
         public int Key { get; set; } = 0;
@@ -87,6 +97,7 @@ namespace KlonsP.Classes
         }
     }
 
+    /// <summary>Key/text pair for combo box data sources (nullable int key).</summary>
     public class MyListItemIntN
     {
         public int? Key { get; set; } = 0;
@@ -98,12 +109,16 @@ namespace KlonsP.Classes
             Val = val;
         }
     }
+    /// <summary>Display texts and editing rules for the fixed-asset event kinds and states.</summary>
     public static class SomeDataDefs
     {
+        /// <summary>All 15 column flags set. Not used.</summary>
         public const EChColInd ChColIndAll = (EChColInd)((1 << 15) - 1);
 
+        /// <summary>Items of the state filter column (EFilterState values).</summary>
         public static List<MyListItemInt> FilterList = MakeListB("0", "Visi", "1", "Aktīvie", "2", "Kļūdas");
 
+        /// <summary>Short code of the event kind (as in P_EVENTS.CODE); used in CheckItem error texts.</summary>
         public static string ToMyString(this EEvent ev)
         {
             switch (ev)
@@ -129,6 +144,7 @@ namespace KlonsP.Classes
             }
         }
 
+        /// <summary>Event kind in words; the default description of a new event row and of report rows.</summary>
         public static string ToMyStringFull(this EEvent ev)
         {
             switch (ev)
@@ -145,7 +161,7 @@ namespace KlonsP.Classes
                 case EEvent.rekat: return "kategorijas maiņa";
                 case EEvent.kapit: return "kapitālremonts";
                 case EEvent.nelieto: return "pārtrauc lietošanu";
-                case EEvent.lieto: return "atsāk lietošanau";
+                case EEvent.lieto: return "atsāk lietošanau";  // sic ("lietošanu")
                 case EEvent.likvid: return "likvidēts";
                 case EEvent.noliet: return "nolietojums";
                 case EEvent.apr: return "aprēķins";
@@ -154,6 +170,7 @@ namespace KlonsP.Classes
             }
         }
 
+        /// <summary>State text shown in the asset list's state column.</summary>
         public static string ToMyString(this EState est)
         {
             switch (est)
@@ -167,6 +184,7 @@ namespace KlonsP.Classes
             throw new Exception("Bad case.");
         }
 
+        /// <summary>True if <paramref name="ev"/> is one of <paramref name="evs"/>.</summary>
         public static bool IsIn(this EEvent ev, params EEvent[] evs)
         {
             if (evs == null)
@@ -174,6 +192,13 @@ namespace KlonsP.Classes
             return evs.Contains(ev);
         }
 
+        /// <summary>
+        /// The value columns the user may edit for an event kind. The asset form refuses edits of other columns
+        /// (FormP_Items.dgvEvents_CellBeginEdit, sgrEvents_EditStarting), and FullCalc overwrites the columns an event
+        /// doesn't own with the asset's current values (categories, place, department, sale value, MT_TOTAL), so an
+        /// event changes only what its kind is about. VALUE_0 / DEPREC_0 / TAX_VAL / TAX_VAL_LEFT are entered only for
+        /// pienuzsk (opening values of an existing asset); all other kinds work with the changes VALUE_C / DEPREC_C.
+        /// </summary>
         public static EChColInd GetEditableFields(EEvent ev)
         {
             switch (ev)
@@ -192,9 +217,9 @@ namespace KlonsP.Classes
                         EChColInd.deprec0 |
                         EChColInd.sellvalue |
                         EChColInd.taxvalue | 
-                        EChColInd.taxvalueleft |
-                        EChColInd.mtused;
+                        EChColInd.taxvalueleft;  // MT_USED is not entered: RecalcA derives it from DEPREC_0 and the monthly amount
 
+                // acquired and put into use: the value (and accumulated depreciation, if bought used) is entered as a change
                 case EEvent.iegeks:
                     return
                         EChColInd.cat1 |
@@ -246,6 +271,7 @@ namespace KlonsP.Classes
                 case EEvent.apr:
                     return EChColInd.none;
 
+                // disposal: the user enters the removal as negative VALUE_C / DEPREC_C (nothing fills them in)
                 case EEvent.likvid:
                     return
                         EChColInd.valuec |
@@ -259,11 +285,13 @@ namespace KlonsP.Classes
         }
 
 
+        /// <summary>Builds key/text pairs from alternating "key", "text" strings (Int16 keys).</summary>
         public static List<MyListItemInt16> MakeListA(params string[] data)
         {
             return MakeListA1(data);
         }
 
+        /// <summary>As MakeListA; an odd or empty array gives an empty list.</summary>
         public static List<MyListItemInt16> MakeListA1(string[] data)
         {
             var list = new List<MyListItemInt16>();
@@ -276,11 +304,13 @@ namespace KlonsP.Classes
             return list;
         }
 
+        /// <summary>Builds key/text pairs from alternating "key", "text" strings (int keys).</summary>
         public static List<MyListItemInt> MakeListB(params string[] data)
         {
             return MakeListB1(data);
         }
 
+        /// <summary>As MakeListB; an odd or empty array gives an empty list.</summary>
         public static List<MyListItemInt> MakeListB1(string[] data)
         {
             var list = new List<MyListItemInt>();

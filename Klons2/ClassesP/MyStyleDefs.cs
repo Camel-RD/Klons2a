@@ -8,6 +8,9 @@ using System.Drawing;
 
 namespace KlonsP.Classes
 {
+    /// <summary>
+    /// Designer-set colours of the "marked" cell style used by the asset grids.
+    /// </summary>
     public class MyStyleDefs : Component
     {
         public Color MarkedCellFore { get; set; } = Color.White;

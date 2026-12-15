@@ -12,10 +12,27 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// <para>Salary module operations on the in-memory KlonsA dataset, used by the forms:</para>
+    /// <list type="bullet">
+    /// <item>lookups (names, positions, rates and person data valid on a date);</item>
+    /// <item>creating salary sheets, timesheets and pay lists from their templates (sagataves);</item>
+    /// <item>calculating salary sheets (delegated to SalarySheetRowSetInfo / SalaryCalcTInfo);</item>
+    /// <item>work-time plans (calendars) per month and syncing timesheet day codes with events;</item>
+    /// <item>filling pay lists from the salary balances in the database (SP_A_PAY_SALDO_*, SP_A_PAY_MATCHLISTS_*);</item>
+    /// <item>event consistency checks;</item>
+    /// <item>replacing temporary negative IDs with generator values before saving (<see cref="SetNewIDs(string[])"/>).</item>
+    /// </list>
+    /// <para>Most methods change the dataset only; the caller saves. The pay-list creators save themselves
+    /// (<see cref="UpdateTable"/>) because the stored procedures that fill them read the saved rows.</para>
+    /// </summary>
     public static class DataTasks
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// Position title, or null if the position doesn't exist.
+        /// </summary>
         public static string GetPositionTitle(int idam)
         {
             var dr_am = MyData.DataSetKlonsA.POSITIONS.FindByID(idam);
@@ -23,6 +40,9 @@ namespace KlonsA.Classes
             return dr_am.TITLE;
         }
 
+        /// <summary>
+        /// Employee's first name, last name and personal code (PK), or null.
+        /// </summary>
         public static string[] GetPersonNameAndPK(int idp)
         {
             var dr_p = MyData.DataSetKlonsA.PERSONS.FindByID(idp);
@@ -30,6 +50,9 @@ namespace KlonsA.Classes
             return new[] { dr_p.FNAME, dr_p.LNAME, dr_p.PK };
         }
 
+        /// <summary>
+        /// "First Last", or null.
+        /// </summary>
         public static string GetPersonName(int idp)
         {
             var sr = GetPersonNameAndPK(idp);
@@ -37,6 +60,9 @@ namespace KlonsA.Classes
             return sr[0] + " " + sr[1];
         }
 
+        /// <summary>
+        /// Same as GetPersonNameAndPK for PERSONS_FIZ (natural persons paid outside payroll, e.g. royalties).
+        /// </summary>
         public static string[] GetFPPersonNameAndPK(int idp)
         {
             var dr_p = MyData.DataSetKlonsA.PERSONS_FIZ.FindByID(idp);
@@ -44,6 +70,9 @@ namespace KlonsA.Classes
             return new[] { dr_p.FNAME, dr_p.LNAME, dr_p.PK };
         }
 
+        /// <summary>
+        /// Rates row (A_RATES) in force on the date: the latest ONDATE not after it.
+        /// </summary>
         public static KlonsADataSet.RATESRow GetRates(DateTime dt1)
         {
             return MyData.DataSetKlonsA.RATES
@@ -51,6 +80,9 @@ namespace KlonsA.Classes
                 .WithMaxOrDefault(d => d.ONDATE);
         }
 
+        /// <summary>
+        /// Employee data version (PERSONS_R) in force on the date: the latest EDIT_DATE not after it.
+        /// </summary>
         public static KlonsADataSet.PERSONS_RRow GetPersonsR(int idp, DateTime dt1)
         {
             var dr_p = MyData.DataSetKlonsA.PERSONS.FindByID(idp);
@@ -60,6 +92,9 @@ namespace KlonsA.Classes
                 .WithMaxOrDefault(d => d.EDIT_DATE);
         }
 
+        /// <summary>
+        /// True if a hire–fire period of the employee overlaps the dates. Inconsistent hire/fire events count as not working.
+        /// </summary>
         public static bool IsPersonWorking(int idp, DateTime dt1, DateTime dt2)
         {
             var table_persons = KlonsData.St.DataSetKlonsA.PERSONS;
@@ -87,6 +122,10 @@ namespace KlonsA.Classes
             return pi_f.LinkedPeriods.Count > 0;
         }
 
+        /// <summary>
+        /// True if the employee has a tax book (TAXDOC_NO) on the first day of their first employment period inside
+        /// the dates, i.e. the period start or the hire date if later.
+        /// </summary>
         //vai ir nodokļu gr uz perioda 1. datumu vai darbā stāšanās datumu
         public static bool IsPersonWithTaxDoc(int idp, DateTime dt1, DateTime dt2)
         {
@@ -124,6 +163,9 @@ namespace KlonsA.Classes
             return !string.IsNullOrEmpty(dr_porsonR.TAXDOC_NO);
         }
 
+        /// <summary>
+        /// Next salary sheet number within the year (max + 1).
+        /// </summary>
         public static short GetNextSalarySheetNr(int yr)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -132,6 +174,10 @@ namespace KlonsA.Classes
             return (short)(e1.Max(d => d.SNR) + 1);
         }
 
+        /// <summary>
+        /// Positions in the templates that already have a row in a normal (full-month) salary sheet for this month;
+        /// used to stop creating the month twice.
+        /// </summary>
         public static List<int> CheckSalarySheetsTemplUsed(int yr, int mt, KlonsADataSet.SALARY_SHEET_TEMPLRow[] drs_sh)
         {
             var ret = new List<int>();
@@ -164,6 +210,12 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Creates the month's salary sheets from all templates (or one, <paramref name="idsh"/>) and calculates them.
+        /// Refuses if the templates list a position twice or if any position already has a sheet this month. All
+        /// sheets are set up first and created only if every setup succeeded; errors during the calculation are
+        /// returned but the sheets stay.
+        /// </summary>
         public static ErrorList MakeSalarySheetsFromTemplate(int yr, int mt, int idsh = int.MinValue)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -196,7 +248,7 @@ namespace KlonsA.Classes
             var dt2 = (new DateTime(yr, mt, 1)).LastDayOfMonth();
 
             var repeating_row = drs_sh.SelectMany(x => x.GetSALARY_SHEET_TEMPL_RRows())
-                .WhereX(x => true)
+                .WhereX(x => true)  // WhereX skips deleted rows
                 .GroupBy(x => (x.IDP, x.IDAM))
                 .Where(x => x.Count() > 1)
                 .Select(x => x.First())
@@ -266,6 +318,9 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>
+        /// Adds one employee position to an existing sheet and calculates it.
+        /// </summary>
         public static ErrorList MakeSalarySheetRow(KlonsADataSet.SALARY_SHEETSRow dr_lapa, int idp, int idam, int snr)
         {
             var table_sar_r = MyData.DataSetKlonsA.SALARY_SHEETS_R;
@@ -301,6 +356,9 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>
+        /// Deletes a sheet row with its dependent rows (SalarySheetInfo.DeleteRow).
+        /// </summary>
         public static void DeleteSalarySheetRow(KlonsADataSet.SALARY_SHEETS_RRow dr_lapas_r)
         {
             var table_algas_ps = MyData.DataSetKlonsA.SALARY_PLUSMINUS;
@@ -309,12 +367,18 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Deletes a whole sheet (SalarySheetInfo.DeleteList).
+        /// </summary>
         public static void DeleteSalarySheet(KlonsADataSet.SALARY_SHEETSRow dr_lapa)
         {
             var salary_sheet = new SalarySheetInfo(dr_lapa);
             salary_sheet.DeleteList();
         }
 
+        /// <summary>
+        /// Recalculates the person of one sheet row, with all their positions in the sheet (taxes are per person).
+        /// </summary>
         public static ErrorList CalcSalarySheetRow(int idsr)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -350,6 +414,11 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>
+        /// Recalculates a whole salary sheet: for every row the person's complete row set (all their positions this
+        /// month) is set up and calculated, because taxes are computed per person. Errors of all persons are
+        /// collected and returned instead of stopping at the first one.
+        /// </summary>
         public static ErrorList CalcSalarySheet(int ids)
         {
             var table_sar = MyData.DataSetKlonsA.SALARY_SHEETS;
@@ -386,15 +455,18 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>Checks that every work-time plan used by the timesheet templates has its calendar for the month (needed before timesheets are created).</summary>
         public static string CheckPlans(int yr, int mt)
         {
             var table_plans = MyData.DataSetKlonsA.TIMEPLAN_LIST;
             var table_darba_laiks = MyData.DataSetKlonsA.TIMESHEET;
             var table_sh_r = MyData.DataSetKlonsA.TIMESHEET_TEMPL_R;
             var row_list_pl = new List<KlonsADataSet.TIMEPLAN_LISTRow>();
-            foreach (var dr in table_sh_r)
+            foreach (var dr in table_sh_r.WhereX(d => true))
             {
                 var dr_pl = table_plans.FindByID(dr.IDPL);
+                if (dr_pl == null)
+                    return string.Format("Darba laika uzskaites sagatavē norādīts neesošs plāns (ID {0})", dr.IDPL);
                 if (row_list_pl.Contains(dr_pl)) continue;
                 row_list_pl.Add(dr_pl);
             }
@@ -407,6 +479,9 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// See the overload taking the plan row.
+        /// </summary>
         public static string CheckPlan(int idpl, int yr, int mt)
         {
             var table_plans = MyData.DataSetKlonsA.TIMEPLAN_LIST;
@@ -414,6 +489,9 @@ namespace KlonsA.Classes
             return CheckPlan(dr_pl, yr, mt);
         }
 
+        /// <summary>
+        /// "OK" if the work-time plan has its day row for the month, and its night row if it is a night plan.
+        /// </summary>
         public static string CheckPlan(KlonsADataSet.TIMEPLAN_LISTRow dr_pl,
             int yr, int mt)
         {
@@ -440,6 +518,11 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Creates the month's plan rows in TIMESHEET for every plan in use: a day row with planned hours and day
+        /// kinds (work day, holiday on a work day or a day off, day off), and for night plans a night-hours row.
+        /// For plan rows, IDP holds the plan ID (TIMEPLAN_LIST), not a person. Does not check for existing rows.
+        /// </summary>
         public static void MakePlans(CalendarMonthInfo calmt)
         {
             var table_darba_laiks = MyData.DataSetKlonsA.TIMESHEET;
@@ -515,6 +598,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Refills one existing plan row (group or individual, day or night) from the calendar.
+        /// </summary>
         public static void FillPlans(CalendarMonthInfo calmt, KlonsADataSet.TIMESHEETRow dr)
         {
             var table_darba_laiks = MyData.DataSetKlonsA.TIMESHEET;
@@ -578,6 +664,9 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// Next timesheet list number within the year.
+        /// </summary>
         public static short GetNextTimeSheetNr(int yr)
         {
             var table_sar = MyData.DataSetKlonsA.TIMESHEET_LISTS;
@@ -586,6 +675,9 @@ namespace KlonsA.Classes
             return (short)(e1.Max(d => d.SNR) + 1);
         }
 
+        /// <summary>
+        /// Positions in the templates that already have a timesheet this month.
+        /// </summary>
         public static List<int> CheckTimeSheetsTemplUsed(int yr, int mt, KlonsADataSet.TIMESHEET_TEMPLRow[] drs_sh)
         {
             var ret = new List<int>();
@@ -614,6 +706,17 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// <para>Creates the month's timesheet lists from the templates. For each template row (employee position):</para>
+        /// <list type="bullet">
+        /// <item>a TIMESHEET_LISTS_R row;</item>
+        /// <item>for an individual plan, copies of the group plan rows (PlanIndividualDay/Night) that the user can change;
+        /// for a group plan, the group's day row is used;</item>
+        /// <item>a fact row with day codes from the plan, and a fact-night row for night plans.</item>
+        /// </list>
+        /// <para>Then day codes and hours are synced with the events (vacation, sick leave, hire/fire) by
+        /// <see cref="CheckDarbaLaiksEvents"/>. Needs the plans for the month (CheckPlans).</para>
+        /// </summary>
         public static string MakeTimeSheetsFromTempl(int yr, int mt, int idsh = int.MinValue)
         {
             var table_sar = MyData.DataSetKlonsA.TIMESHEET_LISTS;
@@ -770,12 +873,12 @@ namespace KlonsA.Classes
                         var new_dr_dl_night = table_darba_laiks.NewTIMESHEETRow();
 
                         new_dr_dl_night.TIMESHEET_LISTS_RRow = new_dr_sar_r;
-                        new_dr_dl_day.IDL = new_dr_sar_r.ID;
+                        new_dr_dl_night.IDL = new_dr_sar_r.ID;
                         new_dr_dl_night.YR = yr;
                         new_dr_dl_night.MT = mt;
                         new_dr_dl_night.SNR = dr_sh_r.SNR;
                         new_dr_dl_night.PERID = dr_sh_r.IDP;
-                        new_dr_dl_day.AMID = dr_sh_r.IDAM;
+                        new_dr_dl_night.AMID = dr_sh_r.IDAM;
                         new_dr_dl_night.XKind1 = EKind1.FactNight;
 
                         table_darba_laiks.Rows.Add(new_dr_dl_night);
@@ -788,11 +891,26 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Both the event-derived and the user's day code are ones the user may override (e.g. not vacation or sick).
+        /// </summary>
         public static bool CanChangeDayCode(EDayFactId dcbase, EDayFactId dcuser)
         {
             return SomeDataDefs.CanChangeDayId(dcbase) && SomeDataDefs.CanChangeDayId(dcuser);
         }
 
+        /// <summary>
+        /// <para>Syncs a timesheet list (or one row, <paramref name="idsarr"/>) with the employee's events, day by day:</para>
+        /// <list type="number">
+        /// <item>the day code implied by the events (outside employment, vacation, sick, ...) replaces the user's code
+        /// (from the event; a weekday holiday inside a sick leave A keeps the holiday code S)
+        /// unless both are user-changeable; replaced days get 0 hours;</item>
+        /// <item><paramref name="setdaycode"/>: changeable days get the plan's code (and planned hours when the code changes);</item>
+        /// <item>non-working days inside employment get 0 hours (day, night, overtime);</item>
+        /// <item><paramref name="sethours"/>: working days get the planned hours (and planned night hours), others 0; K1 = total.</item>
+        /// </list>
+        /// <para>Errors per person are returned; an unknown event code throws.</para>
+        /// </summary>
         public static ErrorList CheckDarbaLaiksEvents(int idsar, int idsarr = int.MinValue, bool sethours = true, bool setdaycode = true)
         {
             var table_sar = MyData.DataSetKlonsA.TIMESHEET_LISTS;
@@ -853,6 +971,13 @@ namespace KlonsA.Classes
                     EDayFactId dayidbase = SomeDataDefs.GetDayCodeForEvent(periodid, eventid);
                     EDayFactId dayiduser = dlrowset.Fact.DxFact[i];
                     if (dayidbase == EDayFactId.Error) throw new Exception("Bad event id");
+                    // A weekday holiday inside a sick leave (sheet A) stays a holiday, paid as such (owner). Calculation
+                    // version 3; timesheets have no salary row to read a version from, so the current one applies.
+                    // Only for sheets after 2026: opening an older sheet must not change it. Those keep the sick code,
+                    // and CountSickDays then pays the day as sick also under version 3.
+                    if (KlonsData.CalcVersion >= KlonsData.VersionRef(3) && yr > 2026 &&
+                        dayidbase == EDayFactId.SA && dlrowset.Plan.DxPlan[i] == EDayPlanId.SDDD)
+                        dayidbase = EDayFactId.S;
 
                     if (dayidbase != dayiduser && !CanChangeDayCode(dayidbase, dayiduser))
                     {
@@ -945,6 +1070,9 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// Sets fact hours from the plan for working days, 0 for others. Not called anywhere; doesn't update K1 or night rows.
+        /// </summary>
         public static void FillFactHours(CalendarMonthInfo calmt, int idsarr)
         {
             var table_dl_sar_r = MyData.DataSetKlonsA.TIMESHEET_LISTS_R;
@@ -977,6 +1105,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Next pay list number within the year.
+        /// </summary>
         public static int GetNextPayListNr(int yr)
         {
             var table_sar = MyData.DataSetKlonsA.PAYLISTS;
@@ -985,6 +1116,9 @@ namespace KlonsA.Classes
             return e1.Max(d => d.SNR) + 1;
         }
 
+        /// <summary>
+        /// Next pay list number for natural persons (FP_PAYLISTS).
+        /// </summary>
         public static int GetNextFpPayListNr(int yr)
         {
             var table_sar = MyData.DataSetKlonsA.FP_PAYLISTS;
@@ -993,6 +1127,12 @@ namespace KlonsA.Classes
             return e1.Max(d => d.SNR) + 1;
         }
 
+        /// <summary>
+        /// Creates one pay list per template for payment date <paramref name="dt"/>, saves them, and with
+        /// <paramref name="dofill"/> fills each with the amounts owed (FillPayListsA) and the matching salary sheets
+        /// (FillPayListsB), saving after each step because the procedures read the saved rows. A failed save
+        /// returns its message; what was saved before stays.
+        /// </summary>
         // SaveData required before and after FillPayListA
         public static string MakePayListsFromTempl(DateTime dt, int yr, int mt, bool dofill)
         {
@@ -1064,6 +1204,10 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Same as MakePayListsFromTempl for one template. Several lists on the same date are allowed (the check is
+        /// commented out; drs_cur is computed but unused).
+        /// </summary>
         public static string MakePayListFromTempl(DateTime dt, int ids, int yr, int mt, bool dofill)
         {
             var table_templ = MyData.DataSetKlonsA.PAYLIST_TEMPL;
@@ -1142,6 +1286,9 @@ namespace KlonsA.Classes
             return "OK";
         }
         
+        /// <summary>
+        /// Imported payments: one pay list per payment date.
+        /// </summary>
         public static ErrorList MakePayListFromImportData(IList<PaylistImportRow> rows)
         {
             var er = new ErrorList();
@@ -1161,6 +1308,10 @@ namespace KlonsA.Classes
             return er;
         }
 
+        /// <summary>
+        /// Creates a pay list with the imported amounts as TPAY (amount to pay), saves it, then fills the balances
+        /// without overwriting TPAY (fullrecalc = false) and the matching sheets.
+        /// </summary>
         public static string MakePayListFromImportData(DateTime dt, int yr, int mt, IList<PaylistImportRow> rows)
         {
             var table_lists = MyData.DataSetKlonsA.PAYLISTS;
@@ -1211,6 +1362,9 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Reports positions that appear twice in one pay list.
+        /// </summary>
         public static ErrorList CheckPayListIDs(int ids)
         {
             var err = new ErrorList();
@@ -1238,6 +1392,21 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// <para>Pay-list filling comes in two steps and two flavours:</para>
+        /// <list type="bullet">
+        /// <item>A: balances owed per position (SP_A_PAY_SALDO_*) → PAY0, IIN0, ADVANCE0, WITHHOLDINGS0 and the split of
+        /// TPAY (<see cref="FillPayRowA"/>);</item>
+        /// <item>B: which salary sheets the payment settles (SP_A_PAY_MATCHLISTS_*) and the IIN per period
+        /// (<see cref="FillPayRowC"/>).</item>
+        /// </list>
+        /// <para>The "Lists" methods take the date and list ID, the "List" methods read the date from the list, the
+        /// "ListRow" methods do one row. Date window: full-month salary sheets ending on or before the payment date
+        /// count as pay owed. From the sheets ending between <c>dt1</c> and the payment date, only the latest one per
+        /// position is looked at, and only if it is an interim sheet; its net amount (pay + advance − deductions) counts as advance. <c>dt1</c> is the
+        /// first of the month, or the next day when paying on the month's last day (then the full-month sheet
+        /// replaces the interim ones).</para>
+        /// </summary>
         //FillPayListsA - updates only pay balance
         //FillPayListsB - after FillPayListsA updates list match
         public static void FillPayListsA(DateTime dt,int ids, bool fullrecalc)
@@ -1263,6 +1432,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Step B for a list, see <see cref="FillPayListsA"/>. dt1 is computed but not used here.
+        /// </summary>
         public static void FillPayListsB(DateTime dt, int ids)
         {
             var table_lists_r = MyData.DataSetKlonsA.PAYLISTS_R;
@@ -1288,6 +1460,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Step A for a list, date taken from the list.
+        /// </summary>
         public static void FillPayListA(int ids, bool fullrecalc)
         {
             var table_lists = MyData.DataSetKlonsA.PAYLISTS;
@@ -1313,6 +1488,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Step B for a list, date taken from the list.
+        /// </summary>
         public static void FillPayListB(int ids)
         {
             var table_lists = MyData.DataSetKlonsA.PAYLISTS;
@@ -1339,6 +1517,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Step A for one row (SP_A_PAY_SALDO_01, by position and list).
+        /// </summary>
         public static void FillPayListRowA(int id, bool fullrecalc)
         {
             var table_lists_r = MyData.DataSetKlonsA.PAYLISTS_R;
@@ -1360,6 +1541,9 @@ namespace KlonsA.Classes
             FillPayRowA(dr, dr_ps, fullrecalc);
         }
 
+        /// <summary>
+        /// Step B for one row (SP_A_PAY_MATCHLISTS_12, by position, amount and list).
+        /// </summary>
         public static void FillPayListRowB(int id)
         {
             var table_lists_r = MyData.DataSetKlonsA.PAYLISTS_R;
@@ -1384,6 +1568,15 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// <para>Splits the amount to pay now (TPAY) into salary (PAY), advance and withholdings, from the balances:
+        /// PAY0 = net salary owed, ADVANCE0 = advances owed (incl. interim sheets), WITHHOLDINGS0 = deductions after
+        /// tax, TPAY0 = PAY0 + ADVANCE0 − WITHHOLDINGS0.</para>
+        /// <para>fullrecalc: TPAY = everything owed (not below 0); otherwise the user's TPAY is kept. Salary is paid
+        /// first; the rest (AW = TPAY − PAY) is the advance-minus-withholdings part. Without a balance row
+        /// (<paramref name="dr_ps"/> null) every amount, TPAY included, is reset to 0. IIN, IIN_REVERSE and PAY_REVERSE are
+        /// reset to 0 here (the old IIN rule is commented out); step B sets IIN. Only changed columns are written.</para>
+        /// </summary>
         public static void FillPayRowA(KlonsADataSet.PAYLISTS_RRow dr, 
             KlonsARepDataSet.PAY_SALDORow dr_ps, bool fullrecalc)
         {
@@ -1457,6 +1650,9 @@ namespace KlonsA.Classes
             else
                 TPAY = dr.TPAY;
 
+            // Paying everything (or salary owed is negative): the whole salary. Otherwise as much salary as TPAY
+            // allows. When advances minus withholdings are negative (more withheld than advanced), the salary
+            // part is TPAY plus that deficit: the withholdings are taken from the salary on top of the cash paid.
             if (TPAY >= TPAY0 || PAY0 < 0.0M)
             {
                 PAY = PAY0;
@@ -1494,65 +1690,53 @@ namespace KlonsA.Classes
                 IIN = Math.Round(PAY / PAY0 * IIN0);
             */
 
-            if (AW > AW0 && WITHHOLDINGS > 0.0M)
-            {
-                WITHHOLDINGS = Math.Max(WITHHOLDINGS0 - (AW - AW0), 0.0M);
-            }
-            else
-            {
-                WITHHOLDINGS = WITHHOLDINGS0;
-            }
+            // Withholdings are always covered in full; cash beyond what is owed goes to the advance (owner).
+            WITHHOLDINGS = WITHHOLDINGS0;
             ADVANCE = AW + WITHHOLDINGS;
 
             if (act_has_changes()) act_apply_changes();
         }
 
+        /// <summary>
+        /// Older variant of <see cref="FillPayRowC"/> without IIN.
+        /// </summary>
         public static void FillPayRowB(KlonsADataSet.PAYLISTS_RRow dr,
             KlonsARepDataSet.SP_PAY_MATCHLISTSRow dr_m)
         {
-            if (dr["DT1"] == dr_m["DT1"] &&
-                dr["DT2"] != dr_m["DT2"] &&
-                dr["R1"] != dr_m["R1"] &&
-                dr["R2"] != dr_m["R2"] &&
-                dr["S0"] != dr_m["PAY0"] &&
-                dr["S1"] != dr_m["PAY1"] &&
-                dr["S2"] != dr_m["PAY2"]) return;
 
             dr.BeginEdit();
 
-            if (dr["DT1"] != dr_m["DT1"]) dr["DT1"] = dr_m["DT1"];
-            if (dr["DT2"] != dr_m["DT2"]) dr["DT2"] = dr_m["DT2"];
-            if (dr["R1"] != dr_m["R1"]) dr["R1"] = dr_m["R1"];
-            if (dr["R2"] != dr_m["R2"]) dr["R2"] = dr_m["R2"];
-            if (dr["S0"] != dr_m["PAY0"]) dr["S0"] = dr_m["PAY0"];
-            if (dr["S1"] != dr_m["PAY1"]) dr["S1"] = dr_m["PAY1"];
-            if (dr["S2"] != dr_m["PAY2"]) dr["S2"] = dr_m["PAY2"];
+            if (!Equals(dr["DT1"], dr_m["DT1"])) dr["DT1"] = dr_m["DT1"];
+            if (!Equals(dr["DT2"], dr_m["DT2"])) dr["DT2"] = dr_m["DT2"];
+            if (!Equals(dr["R1"], dr_m["R1"])) dr["R1"] = dr_m["R1"];
+            if (!Equals(dr["R2"], dr_m["R2"])) dr["R2"] = dr_m["R2"];
+            if (!Equals(dr["S0"], dr_m["PAY0"])) dr["S0"] = dr_m["PAY0"];
+            if (!Equals(dr["S1"], dr_m["PAY1"])) dr["S1"] = dr_m["PAY1"];
+            if (!Equals(dr["S2"], dr_m["PAY2"])) dr["S2"] = dr_m["PAY2"];
 
             dr.EndEdit();
         }
 
+        /// <summary>
+        /// Copies from the matching result the settled periods (DT1/DT2, R1/R2 sheet references, S0..S2 amounts) and
+        /// the IIN, then PayListCalcInfo works out the cash/tax split per period; IIN = IIN + IIN_1 + IIN_2.
+        /// Columns are written only when they differ (Equals on the boxed values); the calculation always runs, as the
+        /// split also depends on the other pay lists (no "unchanged" shortcut).
+        /// </summary>
         public static void FillPayRowC(KlonsADataSet.PAYLISTS_RRow dr,
             KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
-            if (dr["DT1"] == dr_x["DT1"] &&
-                dr["DT2"] != dr_x["DT2"] &&
-                dr["IIN"] != dr_x["IIN"] &&
-                dr["R1"] != dr_x["R1"] &&
-                dr["R2"] != dr_x["R2"] &&
-                dr["S0"] != dr_x["PAY0"] &&
-                dr["S1"] != dr_x["PAY1"] &&
-                dr["S2"] != dr_x["PAY2"]) return;
 
             dr.BeginEdit();
 
-            if (dr["DT1"] != dr_x["DT1"]) dr["DT1"] = dr_x["DT1"];
-            if (dr["DT2"] != dr_x["DT2"]) dr["DT2"] = dr_x["DT2"];
-            if (dr["IIN"] != dr_x["IIN"]) dr["IIN"] = dr_x["IIN"];
-            if (dr["R1"] != dr_x["R1"]) dr["R1"] = dr_x["R1"];
-            if (dr["R2"] != dr_x["R2"]) dr["R2"] = dr_x["R2"];
-            if (dr["S0"] != dr_x["PAY0"]) dr["S0"] = dr_x["PAY0"];
-            if (dr["S1"] != dr_x["PAY1"]) dr["S1"] = dr_x["PAY1"];
-            if (dr["S2"] != dr_x["PAY2"]) dr["S2"] = dr_x["PAY2"];
+            if (!Equals(dr["DT1"], dr_x["DT1"])) dr["DT1"] = dr_x["DT1"];
+            if (!Equals(dr["DT2"], dr_x["DT2"])) dr["DT2"] = dr_x["DT2"];
+            if (!Equals(dr["IIN"], dr_x["IIN"])) dr["IIN"] = dr_x["IIN"];
+            if (!Equals(dr["R1"], dr_x["R1"])) dr["R1"] = dr_x["R1"];
+            if (!Equals(dr["R2"], dr_x["R2"])) dr["R2"] = dr_x["R2"];
+            if (!Equals(dr["S0"], dr_x["PAY0"])) dr["S0"] = dr_x["PAY0"];
+            if (!Equals(dr["S1"], dr_x["PAY1"])) dr["S1"] = dr_x["PAY1"];
+            if (!Equals(dr["S2"], dr_x["PAY2"])) dr["S2"] = dr_x["PAY2"];
 
             dr.EndEdit();
 
@@ -1562,6 +1746,11 @@ namespace KlonsA.Classes
             if (dr.IIN != iin) dr.IIN = iin;
         }
 
+        /// <summary>
+        /// Checks each event of the employee on its own: from–to dates present and plausible (1950–2100), pay date for
+        /// events that have one, position for position events, report code (ziņu kods) and occupation code where
+        /// required, day count for vacations.
+        /// </summary>
         public static ErrorList CheckEventsSimple(int idp)
         {
             var err = new ErrorList();
@@ -1601,21 +1790,22 @@ namespace KlonsA.Classes
                     err.AddPersonError(idp, "Nekorekti norādīti datumi no - līdz.");
                 }
 
+                bool badpaydate = false;
                 b = SomeDataDefs.EventHasPayDate(ev);
                 if (b)
                 {
                     if (dr.IsDATE3Null())
                     {
-                        baddates = true;
+                        badpaydate = true;
                     }
                     else
                     {
                         var dt3 = dr.DATE3;
                         if (dt3.Year < 1950 || dt3.Year > 2100)
-                            baddates = true;
+                            badpaydate = true;
                     }
                 }
-                if (baddates)
+                if (badpaydate)
                 {
                     err.AddPersonError(idp, "Nekorekti norādīts izmaksas datums.");
                 }
@@ -1653,6 +1843,10 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// Checks the events as a whole (EventsInfo.AnalizeDLEvents: hire/fire order, overlaps) and that the employee's
+        /// data exists on the first hire date.
+        /// </summary>
         public static string CheckEventsA(int idp)
         {
             var events_info = new EventsInfo();
@@ -1680,6 +1874,9 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// CheckEventsSimple, then CheckEventsA only if the simple check passed.
+        /// </summary>
         public static ErrorList CheckEvents(int idp)
         {
             var err = CheckEventsSimple(idp);
@@ -1693,6 +1890,9 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// Both checks for every employee (here CheckEventsA runs even when the simple check fails).
+        /// </summary>
         public static ErrorList CheckEventsAll()
         {
             var err = new ErrorList();
@@ -1709,6 +1909,10 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// True if the person-position already has a row in a sheet for the same period (this sheet or another
+        /// department's). Sheets always start on the 1st; an interim sheet (earlier DT2) of the month doesn't count.
+        /// </summary>
         public static bool HaveSalaryRRow(DateTime dt1, DateTime dt2, int idp, int idam)
         {
             var table_algas_r = MyData.DataSetKlonsA.SALARY_SHEETS_R;
@@ -1717,12 +1921,15 @@ namespace KlonsA.Classes
                 {
                     if (d.IDP != idp || d.IsIDAMNull() || d.IDAM != idam) return false;
                     var dr_algas_lapa = d.SALARY_SHEETSRowByFK_SALARY_SHEETS_R_IDS;
-                    return dr_algas_lapa.DT1 != dt1 &&
+                    return dr_algas_lapa.DT1 == dt1 &&
                         dr_algas_lapa.DT2 == dt2;
                 }).Count() > 0;
         }
 
 
+        /// <summary>
+        /// Assigns real IDs to new rows and saves the table. Returns "OK" or a message; the exception details are dropped.
+        /// </summary>
         public static string UpdateTable(DataTable table)
         {
             try
@@ -1737,12 +1944,19 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// SetNewIDs for all tables of an adapter manager.
+        /// </summary>
         public static void SetNewIDs(MyAdapterManager adaptermanager)
         {
             if (adaptermanager.TableNames == null) return;
             SetNewIDs(adaptermanager.TableNames);
         }
 
+        /// <summary>
+        /// New rows get temporary negative IDs in the dataset; before saving, each is replaced with a value from the
+        /// table's Firebird generator procedure (SP_A_GEN_*_ID), so child rows can be linked before the save.
+        /// </summary>
         public static void SetNewIDs(params string[] tablenames)
         {
             if (SetNewIds_List == null || SetNewIds_List.Count == 0) Make_SetNewIDs_List();
@@ -1755,6 +1969,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Table name → (table, ID generator procedure) map for SetNewIDs.
+        /// </summary>
         public static void Make_SetNewIDs_List()
         {
             void Add_SetNewIDsItem(
@@ -1816,6 +2033,9 @@ namespace KlonsA.Classes
         static List<SetNewIds_ListItemA> SetNewIds_List = new List<SetNewIds_ListItemA>();
 
 
+        /// <summary>
+        /// Replaces negative IDs of the table's new rows with generated ones.
+        /// </summary>
         private static void SetNewIDs(
             Func<KlonsADataSet, DataTable> func_gettable,
             Func<QueriesTableAdapter, Func<object>> func_getidfunc,

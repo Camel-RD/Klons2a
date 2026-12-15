@@ -19,6 +19,11 @@ using FirebirdSql.Data.FirebirdClient;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Firebird server user administration (only relevant when the database runs on a Firebird server, not
+    /// embedded): list, create and drop server users, change passwords, grant/revoke the admin role and the
+    /// application role. These are database-server logins, separate from the application users in USERS.
+    /// </summary>
     public partial class Form_FbUsers : MyFormBaseF
     {
         public Form_FbUsers()
@@ -232,6 +237,17 @@ namespace KlonsF.Forms
             return ret;
         }
 
+        /// <summary>
+        /// A name as a quoted SQL identifier (case kept, inner quotes doubled). Names listed from SEC$USERS/RDB$ROLES
+        /// are stored as they must be matched; names typed in NewUser are upper-cased first, as unquoted DDL would do.
+        /// </summary>
+        private static string QuoteIdent(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
+
+        /// <summary>
+        /// A text as a quoted SQL string literal (inner apostrophes doubled).
+        /// </summary>
+        private static string QuoteLiteral(string text) => "'" + text.Replace("'", "''") + "'";
+
         public void NewUser()
         {
             if (!IsReady()) return;
@@ -258,24 +274,31 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Tiks izveodots jauns lietotājs [{username}].\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_add_user = $"CREATE USER {username} PASSWORD '@UPSW';";
-
-            var sql_add_user_admin = $"CREATE USER {username} PASSWORD '@UPSW' GRANT ADMIN ROLE;";
-            var sql_grant_users = $"GRANT USERS TO @UNM;";
+            // DDL takes no parameters: the name is a quoted identifier, the password a quoted literal. The new user also
+            // gets the role USERS, which the application's tables are granted to.
+            var sql_add_user = $"CREATE USER {QuoteIdent(username)} PASSWORD {QuoteLiteral(userpsw)};";
+            var sql_grant_users = $"GRANT USERS TO {QuoteIdent(username)};";
 
             try
             {
                 var cm = new FbCommand(sql_add_user, Connection);
-                cm.Parameters.Add("@UNM", DbType.String).Value = username;
-                cm.Parameters.Add("@UPSW", DbType.String).Value = userpsw;
-                cm.Prepare();
-                cm.ExecuteScalar();
-                GetUsers();
+                cm.ExecuteNonQuery();
             }
             catch (Exception ex)
             {
                 Form_Error.ShowException(ex, "Lietotāja izveidošana neizdevās.");
+                return;
             }
+            try
+            {
+                var cm = new FbCommand(sql_grant_users, Connection);
+                cm.ExecuteNonQuery();
+            }
+            catch (Exception ex)
+            {
+                Form_Error.ShowException(ex, "Lietotājs izveidots, bet neizdevās piešķirt lomu USERS.");
+            }
+            GetUsers();
         }
 
         public void DropUser()
@@ -293,8 +316,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Tiks dzēsts lietotājs [{user.User}].\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_drop_user = $"DROP USER {user.User};";
-            var sql_drop_user_2 = $"DROP USER \"{user.User}\";";
+            var sql_drop_user = $"DROP USER {QuoteIdent(user.User)};";
 
             try
             {
@@ -304,16 +326,7 @@ namespace KlonsF.Forms
             }
             catch (Exception ex)
             {
-                try
-                {
-                    var cm = new FbCommand(sql_drop_user_2, Connection);
-                    cm.ExecuteNonQuery();
-                    GetUsers();
-                }
-                catch (Exception ex2)
-                {
-                    Form_Error.ShowException(ex2, "Lietotāja izdzēšama meizdevās.");
-                }
+                Form_Error.ShowException(ex, "Lietotāja izdzēšama meizdevās.");
             }
         }
 
@@ -332,7 +345,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Lietotājam [{user.User}] tiks piešķirtas Admin tiesības.\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_drop_user = $"ALTER USER {user.User} GRANT ADMIN ROLE;";
+            var sql_drop_user = $"ALTER USER {QuoteIdent(user.User)} GRANT ADMIN ROLE;";
 
             try
             {
@@ -361,7 +374,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Lietotājam [{user.User}] tiks atņemtas Admin tiesības.\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_drop_user = $"ALTER USER {user.User} REVOKE ADMIN ROLE;";
+            var sql_drop_user = $"ALTER USER {QuoteIdent(user.User)} REVOKE ADMIN ROLE;";
 
             try
             {
@@ -397,7 +410,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Lietotājam [{user.User}] tiks Nomainīta parole.\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_alter_psw = $"ALTER USER {user.User} SET PASSWORD '{psw}';";
+            var sql_alter_psw = $"ALTER USER {QuoteIdent(user.User)} SET PASSWORD {QuoteLiteral(psw)};";
 
             try
             {
@@ -427,7 +440,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Lietotājam [{user.User}] tiks piešķirta [{role}] loma.\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_grant_role = $"GRANT {role} TO {user.User};";
+            var sql_grant_role = $"GRANT {QuoteIdent(role.Trim())} TO {QuoteIdent(user.User)};";
 
             try
             {
@@ -458,7 +471,7 @@ namespace KlonsF.Forms
             var rt = MyMessageBox.Show($"Lietotājam [{user}] tiks atņemta [{role}] loma.\n\nVai turpināt?", "", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (rt != DialogResult.OK) return;
 
-            var sql_revoke_role = $"REVOKE {role} FROM USER {user};";
+            var sql_revoke_role = $"REVOKE {QuoteIdent(role)} FROM USER {QuoteIdent(user)};";
 
             try
             {

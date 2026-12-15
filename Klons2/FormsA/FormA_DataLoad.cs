@@ -17,6 +17,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Chooses the year/month range of salary sheets, timesheets and pay lists loaded into memory; documents can only be created inside it.</summary>
     public partial class FormA_DataLoad : MyFormBaseF
     {
         public FormA_DataLoad()

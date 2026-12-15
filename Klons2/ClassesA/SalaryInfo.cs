@@ -10,9 +10,19 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// In-memory image of the calculated values of one salary-sheet row (worked time, pay components, average
+    /// pay, reliefs, social insurance, IIN, cash): read from and written back to A_SALARY_SHEETS_R, summed for
+    /// totals and used as the working record of the calculation classes.
+    /// </summary>
     public class SalaryInfo : SalaryData
     {
+        /// <summary>Pay for the planned time at the position's rate (rate × plan days or hours); the base for % additions
+        /// "from month salary" (EBonusFrom.FromMonthSalary). Not stored.</summary>
         public decimal PlanedWorkPay = 0.0M;
+        // *_2: copies of the days/hours paid at average earnings, made in the first pass for Aggregated/Piece positions
+        // (WorkPayCalcInfo) and priced in the second pass (DoAvPay); for a person they are summed by
+        // WorkPayCalcTInfo.SummAvPayTime2 and used to split the person's amounts by hours. Not stored.
         public int FACT_AVPAY_FREE_DAYS_2  = 0;
         public float FACT_AVPAY_FREE_HOURS_2 = 0.0f;
         public int FACT_AVPAY_WORK_DAYS_2 = 0;
@@ -22,12 +32,16 @@ namespace KlonsA.Classes
         public float FACT_AVPAY_HOLIDAYS_HOURS_2 = 0.0f;
         public float FACT_AVPAY_HOLIDAYS_HOURS_OVERT_2 = 0.0f;
 
+        /// <summary>Kind of the additional IIN relief (disability, politically repressed, national resistance
+        /// movement), stored as _IIN_EXEMPT_2TP.</summary>
         public EIINExempt2Kind IINExempt2Kind
         {
             get { return (EIINExempt2Kind)_IIN_EXEMPT_2TP; }
             set { _IIN_EXEMPT_2TP = (short)value; }
         }
 
+        /// <summary>Loads every property named _COLUMN from the row's column COLUMN (by reflection); NULL gives the
+        /// type's default.</summary>
         public void SetFromRow(KlonsADataSet.SALARY_SHEETS_RRow dr)
         {
             var props = TypeDescriptor.GetProperties(this);
@@ -43,10 +57,13 @@ namespace KlonsA.Classes
             }
         }
 
+        // Keys, links and identity columns that the calculation must not overwrite (WriteToRow, ClearAll).
         private static string[] DontUpdateThese = 
             new[] { "_ID", "_IDS", "_IDSX", "_IDST", "_IS_TEMP", "_IDP", "_IDAM", "_FNAME", "_LNAME",
             "_SNR", "_POSITION_TITLE", "_TERRITORIAL_CODE", "_COMMENTS", "_PAY_DATE"};
 
+        /// <summary>Writes the _COLUMN properties back to the row, except DontUpdateThese; only changed values are set,
+        /// and DT_EDITED is set when anything changed.</summary>
         public void WriteToRow(KlonsADataSet.SALARY_SHEETS_RRow dr)
         {
             var props = TypeDescriptor.GetProperties(this);
@@ -72,6 +89,7 @@ namespace KlonsA.Classes
             dr.EndEditX();
         }
 
+        /// <summary>Resets all stored values except DontUpdateThese.</summary>
         public void ClearAll()
         {
             var props = TypeDescriptor.GetProperties(this);
@@ -85,6 +103,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Resets planned and actual time counts (not the *_2 copies or the calendar counts).</summary>
         public void ClearTime()
         {
             _PLAN_DAYS = 0;
@@ -123,6 +142,7 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>IIN reliefs: dependants, disability, repressed, national movement, untaxed minimum.</summary>
         public decimal SumIINExempts()
         {
             return _IIN_EXEMPT_DEPENDANTS +
@@ -132,12 +152,16 @@ namespace KlonsA.Classes
                 _IIN_EXEMPT_UNTAXED_MINIMUM;
         }
 
+        /// <summary>SumIINExempts plus deductible expenses (_IIN_EXEMPT_EXPENSES).</summary>
         public decimal SumIINExemptsAll()
         {
             return SumIINExempts() +
                 _IIN_EXEMPT_EXPENSES;
         }
 
+        /// <summary>Time and piece pay (_SALARY): pay for work hours incl. night, overtime and holiday bonuses, work time
+        /// paid at average earnings, and piecework. Not included: days without work at average earnings
+        /// (_SALARY_AVPAY_FREE_DAYS, a separate component) and _SALARY_PAID_HOLIDAYS_*, which nothing sets.</summary>
         public decimal SumSalary()
         {
             return _SALARY_DAY +
@@ -153,6 +177,7 @@ namespace KlonsA.Classes
                 _SALARY_PIECEWORK;
         }
 
+        /// <summary>The part of SumSalary that is work time priced at average earnings (Aggregated/Piece).</summary>
         public decimal SumAvWorkPay()
         {
             return 
@@ -163,6 +188,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>Base for later average-earnings calculations (_FORAVPAYCALC_*): pay and worked days/hours of this
+        /// month. Called after the first pass, when the average-pay parts are still 0; AddAvPay adds them after the
+        /// second pass.</summary>
         public void SumForAvPay()
         {
             _FORAVPAYCALC_BRUTO = SumSalary();
@@ -170,11 +198,14 @@ namespace KlonsA.Classes
             _FORAVPAYCALC_HOURS = _FACT_WORK_HOURS;
         }
 
+        /// <summary>Adds the work time priced at average earnings to the average-earnings base (see SumForAvPay).</summary>
         public void AddAvPay()
         {
             _FORAVPAYCALC_BRUTO += SumAvWorkPay();
         }
 
+        /// <summary>The month uses average earnings anywhere (average-pay days, vacation, sick days): the calculation
+        /// report then shows the average-earnings block.</summary>
         public bool IsAvPayUsed()
         {
             return
@@ -184,6 +215,13 @@ namespace KlonsA.Classes
                 _SICKDAYS > 0;
         }
 
+        /// <summary>
+        /// <para>Rates from the position's terms. Bonus rates (night, overtime, holiday, holiday night/overtime) are an amount
+        /// (type 1) or a % of the base rate (type 0). Month type: base rate / calcdays = day rate, holiday rate per day; night
+        /// and overtime per hour / calchours. Day type: hour bonuses / normal day hours.</para>
+        /// <para>Amount-type bonuses (type 1) would be converted the same way, but the type can't be set: the position editor has
+        /// no field for the RATE_*_TYPE columns, so they stay 0 (%).</para>
+        /// </summary>
         public void GetRateDefs(KlonsADataSet.POSITIONS_RRow dr_amati_r, int calcdays, float calchours)
         {
             var rt = dr_amati_r.XRateType;
@@ -216,7 +254,6 @@ namespace KlonsA.Classes
                 {
                     d = (decimal)calcdays;
                     R_HR /= d;
-                    R_HR_NIGHT /= d;
                     R_HR_HOLIDAY /= d;
                 }
                 if(calchours > 0.0f)
@@ -245,12 +282,17 @@ namespace KlonsA.Classes
             R_HR_HOLIDAY_OVERTIME = KlonsData.RoundA(R_HR_HOLIDAY_OVERTIME, 6);
         }
 
+        /// <summary>
+        /// Bonus rate: the amount itself (type 1) or base × % (type 0).
+        /// </summary>
         public decimal GetRate(decimal baserate, short ratetype, decimal aplyrate)
         {
             if (ratetype == 1) return aplyrate;
             return baserate * aplyrate / 100.0M;
         }
 
+        /// <summary>Adds actual time counts (incl. the *_2 copies) of a rate period to this total; plan counts are taken
+        /// for the whole month separately, so their part is commented out.</summary>
         public void AddWorkTime(SalaryInfo wi)
         {
             /*
@@ -313,6 +355,7 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>Adds the pay components and planned pay of a rate period or position to this total.</summary>
         public void AddSalary(SalaryInfo wi)
         {
             _SALARY += wi._SALARY;
@@ -332,6 +375,7 @@ namespace KlonsA.Classes
             AddSalaryAvPayPart(wi);
         }
 
+        /// <summary>Resets the parts priced at average earnings (not called; the call is commented out).</summary>
         public void ClearSalaryAvPayPart()
         {
             _SALARY_AVPAY_FREE_DAYS = 0.0M;
@@ -341,6 +385,7 @@ namespace KlonsA.Classes
             _SALARY_AVPAY_HOLIDAYS_OVERTIME = 0.0M;
         }
 
+        /// <summary>Adds the parts priced at average earnings.</summary>
         public void AddSalaryAvPayPart(SalaryInfo wi)
         {
             _SALARY_AVPAY_FREE_DAYS += wi._SALARY_AVPAY_FREE_DAYS;

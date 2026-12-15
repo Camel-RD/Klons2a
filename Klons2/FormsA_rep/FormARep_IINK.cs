@@ -17,6 +17,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Notification of amounts paid to natural persons (paziņojums par fiziskajām personām izmaksātajām summām), printable and as EDS XML.</summary>
     public partial class FormARep_IINK : MyFormBaseF
     {
         public FormARep_IINK()

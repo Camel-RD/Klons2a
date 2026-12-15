@@ -10,6 +10,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// One company database in the local list: display name, description, folder (empty = default DB folder,
+    /// '@' = placeholder for it), file name and the name of the connection-string template to use.
+    /// </summary>
     public class MasterEntry
     {
         [XmlAttribute]
@@ -64,6 +68,11 @@ namespace KlonsF.Classes
         public string Template { get; set; }
     }
 
+    /// <summary>
+    /// Config/MasterList.xml: the list of company databases this installation knows about plus named
+    /// connection-string templates (embedded Firebird 2.5/4 or a server; placeholders {0} file, {1} user,
+    /// {2} password).
+    /// </summary>
     public class MasterList
     {
         public BindingList<ConnectionStringTemplate> TemplateList = new BindingList<ConnectionStringTemplate>();

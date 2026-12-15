@@ -9,12 +9,29 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Pay lists, step B: for a payout that covers only part of a salary sheet row, which part of the pay, reliefs,
+    /// DNS and IIN it covers, so that IIN is counted in the month it is paid. Called by DataTasks.FillPayRowC and
+    /// the pay-list reports.
+    /// </summary>
     public class PayListCalcInfo
     {
+        /// <summary>
+        /// Shared instance for filling pay lists (no report rows).
+        /// </summary>
         public static PayListCalcInfo Static = new PayListCalcInfo(false);
 
+        /// <summary>
+        /// Report mode: collect the steps in RepRows and don't write to the pay-list row.
+        /// </summary>
         public bool PreparingReport = false;
+        /// <summary>
+        /// Report rows (FormA_PayCalc).
+        /// </summary>
         public List<PayCalcRow> RepRows = null;
+        /// <summary>
+        /// Person, position title and the period captions of the report.
+        /// </summary>
         public int idp = -1;
         public string Name = null;
         public string PosTitle = null;
@@ -22,6 +39,9 @@ namespace KlonsA.Classes
         public string Dates2 = null;
 
         public PayListCalcInfo() { }
+        /// <summary>
+        /// New calculator; with <paramref name="preparingreport"/> it collects report rows.
+        /// </summary>
         public PayListCalcInfo(bool preparingreport)
         {
             PreparingReport = preparingreport;
@@ -30,6 +50,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Report "which sheets this payout settles": one row per sheet from SP_PAY_MATCHLISTS_21.
+        /// </summary>
         public void MakeReportB(KlonsADataSet.PAYLISTS_RRow dr)
         {
             idp = dr.IDP;
@@ -50,6 +73,15 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// <para>Tax split for one pay-list row. The matching procedure (SP_A_PAY_MATCHLISTS_*) settles the payout against
+        /// the person-position's sheets oldest first and returns at most two partly settled sheets: sheet 1 (IDSHR1, cash
+        /// PAY1, share R1 of that sheet's pay) and sheet 2 (IDSHR2, PAY2, R2). Sheets settled in full in between are not
+        /// here: their IIN is added by the procedure.</para>
+        /// <para>For each partly settled sheet (R &lt; 1) this works out which part of the sheet's pay, reliefs, DNS and IIN
+        /// the cash covers (Calc2), from the sheet's totals (SetFromA1/B1) and what earlier payouts already covered
+        /// (SetFromA2/B2), and writes it to the row's _1/_2 columns. Returns "OK" or an error text.</para>
+        /// </summary>
         public string Calc(KlonsADataSet.PAYLISTS_RRow dr,
             KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
@@ -125,6 +157,19 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// <para>Part of sheet row <paramref name="sr"/> covered by this payout's net amount <paramref name="pay"/> (the part of
+        /// the pay-list row's PAY matched to this sheet), given the net amount <paramref name="paid"/>.CASH already matched by
+        /// earlier payouts. CASH here is net pay, as the sheet's PAY: income less DNS and IIN, including the net value of
+        /// the not-paid (NP) parts. The withholdings (MINUS_AFTER_IIN, which include the NP gross) are settled in the pay
+        /// list before the cash (FormA_PayLists), so they already make net pay available here.</para>
+        /// <list type="number">
+        /// <item>Everything left fits: the whole remainder (sr − paid), so the totals per sheet end up exact.</item>
+        /// <item>Otherwise this payout = SettledAt(earlier + this) − SettledAt(earlier). SettledAt follows the settling
+        /// order (owner): the NP parts first, then the rest of the pay in proportion. What earlier payouts settled is
+        /// traced by replaying the same order for their net amount, so the NP parts need not be stored.</item>
+        /// </list>
+        /// </summary>
         public string Calc2(PayCalcRow sr, PayCalcRow paid, decimal pay, out PayCalcRow rpay)
         {
             sr.CASH_NOTPAID = sr.RecalcCashNotPaid();
@@ -135,33 +180,17 @@ namespace KlonsA.Classes
             rpay.SubtractThat(paid);
             rpay.CASH_REQ = pay;
 
-            decimal paya = paid.CASH + pay;
-            var paid2 = new PayCalcRow();
-            paid2.SetFrom(paid);
-            decimal payleft = paya - paid2.CASH;
-
             if (PreparingReport)
             {
                 RepRows.Add(sr.AsCopy("No algas apr."));
                 RepRows.Add(paid.AsCopy("Jau izmaksāts"));
                 RepRows.Add(rpay.AsCopy("Atlicis"));
             }
-            int ct1 = 0;
-            if(PreparingReport) ct1 = RepRows.Count;
 
-
-            if (rpay.CASH <= payleft)
+            if (rpay.CASH <= pay)
             {
-                var rpay0 = new PayCalcRow();
-                rpay0.SetFrom(rpay);
-                paid2.AddThat(rpay0);
-                rpay.SetFrom(rpay0);
-
                 if (PreparingReport)
-                {
-                    RepRows.Add(rpay0.AsCopy("Aprēķins"));
-                    RepRows.Add(paid2.AsCopy("Pēc aprēķina"));
-                }
+                    RepRows.Add(rpay.AsCopy("Aprēķins"));
                 return "OK";
             }
 
@@ -171,146 +200,102 @@ namespace KlonsA.Classes
                 return "OK";
             }
 
-            //not-paid-not-taxed-PF-LI-HI
-            var rpayNPNT = new PayCalcRow();
-            decimal npnt = rpay.PFNT + rpay.LINT + rpay.HINT;
-            decimal npnt2 = Math.Min(npnt, pay);
-            if (npnt2 > 0.0M)
-            {
-                rpayNPNT.PAY_NOTTAXED = npnt2;
-                rpayNPNT.NOTPAID_NOTTAXED = npnt2;
-                rpayNPNT.PFNT = rpay.PFNT;
-                rpayNPNT.LINT = rpay.LINT;
-                rpayNPNT.HINT = rpay.HINT;
-                if(npnt2 < npnt)
-                {
-                    decimal x = npnt2 / npnt;
-                    rpayNPNT.PFNT *= x;
-                    rpayNPNT.LINT *= x;
-                    rpayNPNT.HINT *= x;
-                }
-                rpayNPNT.CASH = npnt2;
-                rpayNPNT.CASH_NOTPAID = npnt2;
+            var s0 = SettledAt(sr, paid.CASH);
+            var s1 = SettledAt(sr, paid.CASH + pay);
+            s0.RecalcAndRound();
+            s1.RecalcAndRound();
 
-                paid2.AddThat(rpayNPNT);
-                rpay.SetFrom(sr);
-                rpay.SubtractThat(paid2);
-                payleft = paya - paid2.CASH;
-
-                if (PreparingReport)
-                {
-                    RepRows.Add(rpayNPNT.AsCopy("Neapl.iemaks.PF"));
-                    RepRows.Add(paid2.AsCopy("Pēc neapl.iemaks.PF"));
-                }
-
-
-                if (rpay.CASH <= payleft)
-                {
-                    var rpay0 = new PayCalcRow();
-                    rpay0.SetFrom(rpay);
-                    paid2.AddThat(rpay0);
-                    paid2.RecalcAndRound();
-                    rpay.SetFrom(paid2);
-                    rpay.SubtractThat(paid);
-
-                    if (PreparingReport)
-                    {
-                        RepRows.Add(rpay0.AsCopy("Aprēķins"));
-                        RepRows.Add(paid2.AsCopy("Pēc aprēķina"));
-                    }
-                    return "OK";
-                }
-
-                if (rpay.PAY_TAXED == 0.0M && rpay.PAY_NOSAI == 0.0M && rpay.PAY_NOTTAXED == 0.0M)
-                {
-                    paid2.RecalcAndRound();
-                    rpay.SetFrom(paid2);
-                    rpay.SubtractThat(paid);
-                    return "OK";
-                }
-            }
-
-
-            //not-paid-whats-left
-            PayCalcRow rpayNP = null;
-            decimal np = rpay.NOTPAID_TAXED + rpay.NOTPAID_NOSAI + rpay.NOTPAID_NOTTAXED;
-            if (np > 0.0M)
-            {
-                var srNP = new PayCalcRow();
-                srNP.SetFrom(sr);
-
-                srNP.PAY_TAXED = rpay.NOTPAID_TAXED;
-                srNP.PAY_NOSAI = rpay.NOTPAID_NOSAI;
-                srNP.PAY_NOTTAXED = rpay.NOTPAID_NOTTAXED;
-
-                srNP.NOTPAID_TAXED = rpay.NOTPAID_TAXED;
-                srNP.NOTPAID_NOSAI = rpay.NOTPAID_NOSAI;
-                srNP.NOTPAID_NOTTAXED = rpay.NOTPAID_NOTTAXED;
-
-                Calc1(srNP, paid2, pay - rpayNPNT.CASH, out rpayNP);
-                paid2.AddThat(rpayNP);
-                rpay.SetFrom(paid2);
-                rpay.SubtractThat(paid);
-                payleft = paya - paid2.CASH;
-
-                if (PreparingReport)
-                {
-                    RepRows.Add(rpayNP.AsCopy("Neizm."));
-                    RepRows.Add(paid2.AsCopy("Pēc neizm."));
-                }
-
-                if (rpay.CASH <= payleft)
-                {
-                    var rpay0 = new PayCalcRow();
-                    rpay0.SetFrom(rpay);
-                    paid2.AddThat(rpay0);
-                    paid2.RecalcAndRound();
-                    rpay.SetFrom(paid2);
-                    rpay.SubtractThat(paid);
-
-                    if (PreparingReport)
-                    {
-                        RepRows.Add(rpay0.AsCopy("Aprēķins"));
-                        RepRows.Add(paid2.AsCopy("Pēc aprēķina"));
-                    }
-                    return "OK";
-                }
-
-                if (rpay.PAY_TAXED == 0.0M && rpay.PAY_NOSAI == 0.0M && rpay.PAY_NOTTAXED == 0.0M)
-                {
-                    paid2.RecalcAndRound();
-                    rpay.SetFrom(paid2);
-                    rpay.SubtractThat(paid);
-                    return "OK";
-                }
-            }
-
-            //paid
-            PayCalcRow rpayP = null;
-
-            Calc1(sr, paid2, paya - paid2.CASH, out rpayP);
-            paid2.AddThat(rpayP);
+            rpay = new PayCalcRow();
+            rpay.SetFrom(s1);
+            rpay.SubtractThat(s0);
+            rpay.CASH_REQ = pay;
 
             if (PreparingReport)
             {
-                RepRows.Add(rpayP.AsCopy("Aprēķins"));
-                RepRows.Add(paid2.AsCopy("Pēc aprēķina"));
+                RepRows.Add(s0.AsCopy("Nokārtots iepriekš"));
+                RepRows.Add(s1.AsCopy("Nokārtots pēc"));
+                RepRows.Add(rpay.AsCopy("Aprēķins"));
             }
-
-            paid2.RecalcAndRound();
-            rpay.SetFrom(paid2);
-            rpay.SubtractThat(paid);
-
-            if(PreparingReport && ct1 > RepRows.Count + 2)
-            {
-                RepRows.Add(rpay.AsCopy("Kopā aprēķins"));
-            }
-
 
             return "OK";
         }
 
+        /// <summary>
+        /// <para>What of sheet row <paramref name="sr"/> is settled once net pay <paramref name="net"/> has been matched to it,
+        /// by the settling order (owner): first the not-paid (NP) parts (untaxed and taxed PF/LI/HI, gifts and other
+        /// additions not paid in cash), taxed as the first income; when <paramref name="net"/> doesn't cover their net value,
+        /// the same fraction of each. Then the rest of the pay in proportion (Calc1), taxed on top of the NP parts. Not
+        /// rounded.</para>
+        /// </summary>
+        public PayCalcRow SettledAt(PayCalcRow sr, decimal net)
+        {
+            var zero = new PayCalcRow();
+            zero.SetFrom(sr);
+            zero.SubtractThat(sr);
 
+            if (net >= sr.CASH)
+            {
+                var all = new PayCalcRow();
+                all.SetFrom(sr);
+                return all;
+            }
+            if (net <= 0.0M) return zero;
+
+            // the NP parts alone (PF/LI/HI are always NP); reliefs: the sheet's
+            var srNP = new PayCalcRow();
+            srNP.SetFrom(sr);
+            srNP.PAY_TAXED = Math.Min(sr.PAY_TAXED, sr.NOTPAID_TAXED);
+            srNP.PAY_NOSAI = Math.Min(sr.PAY_NOSAI, sr.NOTPAID_NOSAI);
+            srNP.PAY_NOTTAXED = Math.Min(sr.PAY_NOTTAXED, sr.NOTPAID_NOTTAXED);
+            srNP.NOTPAID_TAXED = srNP.PAY_TAXED;
+            srNP.NOTPAID_NOSAI = srNP.PAY_NOSAI;
+            srNP.NOTPAID_NOTTAXED = srNP.PAY_NOTTAXED;
+            srNP.CASH = sr.CASH_NOTPAID;
+
+            var st = zero;
+            if (srNP.PAY_TAXED != 0.0M || srNP.PAY_NOSAI != 0.0M || srNP.PAY_NOTTAXED != 0.0M)
+            {
+                Calc1(srNP, zero, Math.Min(net, srNP.CASH), out PayCalcRow np);
+                // Calc1 leaves the NP and PF/LI/HI fields whole; scale them to the part settled
+                decimal rt = srNP.PAY_TAXED == 0.0M ? 0.0M : np.PAY_TAXED / srNP.PAY_TAXED;
+                decimal rs = srNP.PAY_NOSAI == 0.0M ? 0.0M : np.PAY_NOSAI / srNP.PAY_NOSAI;
+                decimal rn = srNP.PAY_NOTTAXED == 0.0M ? 0.0M : np.PAY_NOTTAXED / srNP.PAY_NOTTAXED;
+                np.NOTPAID_TAXED = srNP.NOTPAID_TAXED * rt;
+                np.NOTPAID_NOSAI = srNP.NOTPAID_NOSAI * rs;
+                np.NOTPAID_NOTTAXED = srNP.NOTPAID_NOTTAXED * rn;
+                np.PFT = sr.PFT * rt;
+                np.LIT = sr.LIT * rt;
+                np.HIT = sr.HIT * rt;
+                np.PFNT = sr.PFNT * rn;
+                np.LINT = sr.LINT * rn;
+                np.HINT = sr.HINT * rn;
+                st = zero.AsCopy(null);
+                st.AddThat(np);
+            }
+
+            if (net > st.CASH)
+            {
+                Calc1(sr, st, net - st.CASH, out PayCalcRow rest);
+                // with the NP parts settled in full, the remainder has no NP or PF/LI/HI left
+                rest.NOTPAID_TAXED = 0.0M;
+                rest.NOTPAID_NOSAI = 0.0M;
+                rest.NOTPAID_NOTTAXED = 0.0M;
+                rest.PFT = rest.LIT = rest.HIT = 0.0M;
+                rest.PFNT = rest.LINT = rest.HINT = 0.0M;
+                rest.CASH_NOTPAID = 0.0M;
+                st.AddThat(rest);
+            }
+            return st;
+        }
+
+
+        /// <summary>
+        /// <para>Proportional part: the same fraction of each unpaid pay type (sr − paid) whose net cash is
+        /// <paramref name="pay"/> (PayFx.IncPayByIncCash), recalculated forward from what is
+        /// already paid. rpay = the increase in pay, DNS, IIN, cash and used reliefs; the other fields (NOTPAID_*, PFT/LIT/HIT,
+        /// PFNT/LINT/HINT) stay the whole unscaled remainder sr − paid, and Calc2 adds them to paid2 as they are.
+        /// CASH_NOTPAID = the increase in the cash value of the NP parts covered so far.</para>
+        /// </summary>
         public string Calc1(PayCalcRow sr, PayCalcRow paid, decimal pay, out PayCalcRow rpay)
         {
             rpay = new PayCalcRow();
@@ -348,46 +333,73 @@ namespace KlonsA.Classes
 
     // PFT, LIT, HIT are included in PAY_TAXED
     // PFNT, LINT, HINT are included in PAY_NOTTAXED
+    /// <summary>
+    /// <para>One set of pay-list amounts: a sheet row's totals, what is already paid, or a part of a payout. PFT/LIT/HIT
+    /// are included in PAY_TAXED, PFNT/LINT/HINT in PAY_NOTTAXED. NOTPAID_* = the not-paid (NP) parts of each pay type,
+    /// CASH_NOTPAID = their net cash value. CASH_REQ = the cash requested (report only).</para>
+    /// </summary>
     public class PayCalcRow
     {
         public static PayCalcRow Empty = new PayCalcRow();
 
+        /// <summary>Report heading row (only Caption is shown).</summary>
         public bool IsTitle { get; set; } = false;
+        /// <summary>Report caption of the row.</summary>
         public string Caption { get; set; } = null;
+        /// <summary>Person, position and salary sheet row (A_SALARY_SHEETS_R) the amounts belong to.</summary>
         public int? ID_P { get; set; } = null;
         public int ID_AM { get; set; } = 0;
         public int? ID_SHR { get; set; } = null;
+        /// <summary>Period of the salary sheet (the progressive-rate and threshold rules use DT1).</summary>
         public DateTime DT1 { get; set; }
         public DateTime DT2 { get; set; }
         
+        /// <summary>IIN rate in % (lower band); IIN_RATE2 the higher band.</summary>
         public decimal IIN_RATE { get; set; } = 0.0M;
         public decimal IIN_RATE2 { get; set; } = 0.0M;
+        /// <summary>Employee social insurance (DNS) rate in %.</summary>
         public decimal SI_RATE { get; set; } = 0.0M;
 
+        /// <summary>Taxed pay (salary, vacation, sick pay, taxed additions incl. taxed PF/LI/HI).</summary>
         public decimal PAY_TAXED { get; set; } = 0.0M;
+        /// <summary>Pay without social insurance (NoSAI additions; retired type, kept for old data).</summary>
         public decimal PAY_NOSAI { get; set; } = 0.0M;
+        /// <summary>Untaxed pay (untaxed additions incl. untaxed PF/LI/HI).</summary>
         public decimal PAY_NOTTAXED { get; set; } = 0.0M;
+        /// <summary>Not-paid (NP) parts of each pay type: PF/LI/HI and additions not paid in cash, e.g. gifts.</summary>
         public decimal NOTPAID_TAXED { get; set; } = 0.0M;
         public decimal NOTPAID_NOSAI { get; set; } = 0.0M;
         public decimal NOTPAID_NOTTAXED { get; set; } = 0.0M;
+        /// <summary>Untaxed minimum used (neapliekamais minimums).</summary>
         public decimal UNTAXED_MINIMUM { get; set; } = 0.0M;
+        /// <summary>Relief for dependants used.</summary>
         public decimal IINEX_DEPENDANTS { get; set; } = 0.0M;
+        /// <summary>Extra relief used (disability, repressed person, resistance member); IINEX2_TP its type.</summary>
         public decimal IINEX2 { get; set; } = 0.0M;
         public short IINEX2_TP { get; set; } = 0;
+        /// <summary>Employee social insurance (DNS) amount.</summary>
         public decimal DNSI { get; set; } = 0.0M;
+        /// <summary>Taxed pension fund / life insurance with savings / without savings parts (included in PAY_TAXED).</summary>
         public decimal PFT { get; set; } = 0.0M;
         public decimal LIT { get; set; } = 0.0M;
         public decimal HIT { get; set; } = 0.0M;
+        /// <summary>Untaxed pension fund / life insurance parts (included in PAY_NOTTAXED).</summary>
         public decimal PFNT { get; set; } = 0.0M;
         public decimal LINT { get; set; } = 0.0M;
         public decimal HINT { get; set; } = 0.0M;
         public decimal PFLIHINT => PFNT + LINT + HINT;
+        /// <summary>Relief for deductible expenses used.</summary>
         public decimal IINEX_EXP { get; set; } = 0.0M;
+        /// <summary>Personal income tax.</summary>
         public decimal IIN { get; set; } = 0.0M;
+        /// <summary>Cash requested for this payout (report only).</summary>
         public decimal CASH_REQ { get; set; } = 0.0M;
+        /// <summary>Net cash: the sheet's PAY, or the cash of the payouts.</summary>
         public decimal CASH { get; set; } = 0.0M;
+        /// <summary>Net cash value of the NP parts.</summary>
         public decimal CASH_NOTPAID { get; set; } = 0.0M;
 
+        /// <summary>Tax book with this employer in the sheet's period; null = decide from the reliefs.</summary>
         public bool? HAS_TAXDOC { get; set; } = null;
 
 
@@ -398,6 +410,9 @@ namespace KlonsA.Classes
             Caption = cap;
         }
 
+        /// <summary>
+        /// Copy with a report caption.
+        /// </summary>
         public PayCalcRow AsCopy(string cap = null)
         {
             var cr = new PayCalcRow(cap);
@@ -405,6 +420,9 @@ namespace KlonsA.Classes
             return cr;
         }
 
+        /// <summary>
+        /// Copies all amounts and the period, rates and tax-book flag.
+        /// </summary>
         public void SetFrom(PayCalcRow cr)
         {
             ID_P = cr.ID_P;
@@ -446,6 +464,9 @@ namespace KlonsA.Classes
             HAS_TAXDOC = cr.HAS_TAXDOC;
         }
 
+        /// <summary>
+        /// Subtracts the amounts (not rates, period or IINEX2_TP).
+        /// </summary>
         public void SubtractThat(PayCalcRow cr)
         {
             PAY_TAXED -= cr.PAY_TAXED;
@@ -473,6 +494,9 @@ namespace KlonsA.Classes
             CASH_NOTPAID -= cr.CASH_NOTPAID;
         }
 
+        /// <summary>
+        /// Adds the amounts.
+        /// </summary>
         public void AddThat(PayCalcRow cr)
         {
             PAY_TAXED += cr.PAY_TAXED;
@@ -500,6 +524,9 @@ namespace KlonsA.Classes
             CASH_NOTPAID += cr.CASH_NOTPAID;
         }
 
+        /// <summary>
+        /// Sheet 1's row totals (VA1_*: from the salary sheet row).
+        /// </summary>
         public void SetFromA1(KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
             ID_P = dr_x.IsIDPNull() ? (int?)null : dr_x.IDP;
@@ -539,6 +566,10 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// What earlier payouts covered of sheet 1 (VA2_*: sums of the _1/_2 columns of earlier pay lists). NP
+        /// parts and taxed PF/LI/HI are not stored there, so they stay 0.
+        /// </summary>
         public void SetFromA2(KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
             ID_P = dr_x.IsIDPNull() ? (int?)null : dr_x.IDP;
@@ -571,6 +602,9 @@ namespace KlonsA.Classes
             CASH = dr_x.VA2_PAY;
 
         }
+        /// <summary>
+        /// Sheet 2's row totals (VB1_*).
+        /// </summary>
         public void SetFromB1(KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
             ID_P = dr_x.IsIDPNull() ? (int?)null : dr_x.IDP;
@@ -609,6 +643,9 @@ namespace KlonsA.Classes
             CASH = dr_x.VB1_PAY;
         }
 
+        /// <summary>
+        /// What earlier payouts covered of sheet 2 (VB2_*), as SetFromA2.
+        /// </summary>
         public void SetFromB2(KlonsARepDataSet.SP_PAY_MATCHLISTS_1XRow dr_x)
         {
             ID_P = dr_x.IsIDPNull() ? (int?)null : dr_x.IDP;
@@ -640,6 +677,9 @@ namespace KlonsA.Classes
             CASH = dr_x.VB2_PAY;
         }
 
+        /// <summary>
+        /// One settled sheet for the MakeReportB report.
+        /// </summary>
         public void SetFrom(KlonsARepDataSet.SP_PAY_MATCHLISTS_2XRow dr_x)
         {
             ID_SHR = dr_x.ID_SHR;
@@ -676,6 +716,10 @@ namespace KlonsA.Classes
             CASH = dr_x.PAY;
         }
 
+        /// <summary>
+        /// Writes the part covered of sheet 1 to the pay-list row's _1 columns (skipped when unchanged). CASH, the NP
+        /// parts and the taxed PF/LI/HI parts are not stored.
+        /// </summary>
         public void WriteTo1(KlonsADataSet.PAYLISTS_RRow dr)
         {
             if ((dr.IsID_SHR_1Null() ? (int?)null : dr.ID_SHR_1) == ID_SHR &&
@@ -716,6 +760,9 @@ namespace KlonsA.Classes
             dr.EndEdit();
         }
 
+        /// <summary>
+        /// As WriteTo1, for sheet 2 (_2 columns).
+        /// </summary>
         public void WriteTo2(KlonsADataSet.PAYLISTS_RRow dr)
         {
             if ((dr.IsID_SHR_2Null()? (int?)null : dr.ID_SHR_2) == ID_SHR &&
@@ -756,6 +803,11 @@ namespace KlonsA.Classes
             dr.EndEdit();
         }
 
+        /// <summary>
+        /// Loads this row (what is already paid) into a calculator; the available reliefs come from the sheet
+        /// <paramref name="fromsr"/>, the used ones from this row. Progressive mode is set for all dates from 2018 (see
+        /// PayFx.GetIINMargin). Without a known tax-book flag: tax book if there are reliefs.
+        /// </summary>
         public void SetTo(PayFx pfx, PayCalcRow fromsr)
         {
             pfx.Ir = IIN_RATE / 100.0M;
@@ -791,6 +843,9 @@ namespace KlonsA.Classes
             pfx.Cash = CASH;
         }
 
+        /// <summary>
+        /// Loads this row into a calculator, all its reliefs counted as available and used.
+        /// </summary>
         public void SetTo(PayFx pfx)
         {
             pfx.Ir = IIN_RATE / 100.0M;
@@ -822,6 +877,9 @@ namespace KlonsA.Classes
             pfx.Cash = CASH;
         }
 
+        /// <summary>
+        /// Takes pay, DNS, IIN and cash from a calculator; scales the four relief amounts to the calculator's used relief.
+        /// </summary>
         public void SetFrom(PayFx pfx)
         {
             PAY_TAXED = pfx.Pay;
@@ -851,6 +909,9 @@ namespace KlonsA.Classes
             HAS_TAXDOC = pfx.HasTaxDoc;
         }
 
+        /// <summary>
+        /// Net cash value of the NP parts (each capped at its pay type) as if they were the whole pay.
+        /// </summary>
         public decimal RecalcCashNotPaid()
         {
             CASH_NOTPAID = 0.0M;
@@ -865,6 +926,9 @@ namespace KlonsA.Classes
             return CASH_NOTPAID;
         }
 
+        /// <summary>
+        /// Unrounded recalculation plus CASH_NOTPAID. Not called anywhere.
+        /// </summary>
         public void RecalcA()
         {
             var pfx = new PayFx();
@@ -882,6 +946,10 @@ namespace KlonsA.Classes
             CASH_NOTPAID = pfx.Cash;
         }
 
+        /// <summary>
+        /// Rounds the amounts to cents, recalculates rounded, splits the used relief exactly over the four relief
+        /// amounts, and recomputes CASH_NOTPAID.
+        /// </summary>
         public void RecalcAndRound()
         {
             PAY_TAXED = KlonsData.RoundA(PAY_TAXED, 2);

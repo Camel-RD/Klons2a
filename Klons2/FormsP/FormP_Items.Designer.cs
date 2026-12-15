@@ -2090,6 +2090,7 @@
             Name = "FormP_Items";
             Text = "Pamatlīdzekļu saraksts";
             FormClosed += Form_Items_FormClosed;
+            FormClosing += FormP_Items_FormClosing;
             Load += Form_Items_Load;
             ((System.ComponentModel.ISupportInitialize)bsItems).EndInit();
             ((System.ComponentModel.ISupportInitialize)bsRows).EndInit();

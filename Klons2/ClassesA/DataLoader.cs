@@ -12,19 +12,29 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Loads salary-module data lazily on first use (Form_Main.ShowFormA): code lists, persons and positions with
+    /// their history, and the salary sheets, timesheets and pay lists of a limited recent period (PARAMS
+    /// LoadMonths, or the range chosen in FormA_DataLoad), so older years are not kept in memory.
+    /// </summary>
     public static class DataLoader
     {
         public static KlonsData MyData => KlonsData.St;
 
+        // LoadedDT1..LoadedDT2: the months the user chose. LoadedDT0: the month before, loaded too as the previous
+        // month for the first month (its sheets/timesheets are marked ISFIRSTMT).
         public static DateTime LoadedDT0;
         public static DateTime LoadedDT1;
         public static DateTime LoadedDT2;
 
+        // First/last months with data (SP_A_GET_MINMAX): pa* the salary sheets (algas), pdl* the timesheets (darba laiks).
+        // The procedure returns the salary-sheet range first and the outputs bind by position.
         public static int paminyr, paminmt, pamaxyr, pamaxmt;
         public static int pdlminyr, pdlminmt, pdlmaxyr, pdlmaxmt;
 
         public static bool DataLoaded { get; set; } = false;
 
+        /// <summary>Forgets what was loaded (e.g. on switching company).</summary>
         public static void ResetState()
         {
             DataLoaded = false;
@@ -36,10 +46,11 @@ namespace KlonsA.Classes
         public static void RefreshMinMax()
         {
             var ad = MyData.KlonsARepQueriesTableAdapter;
-            ad.SP_GET_MINMAX(out pdlminyr, out pdlminmt, out pdlmaxyr, out pdlmaxmt,
-                out paminyr, out paminmt, out pamaxyr, out pamaxmt);
+            ad.SP_GET_MINMAX(out paminyr, out paminmt, out pamaxyr, out pamaxmt,
+                out pdlminyr, out pdlminmt, out pdlmaxyr, out pdlmaxmt);
         }
 
+        /// <summary>The loaded months LoadedDT1..LoadedDT2 as "yyyy.mm" texts and year/month pairs.</summary>
         public static void GetMonthList(out string[] ss, out int[,] yrmt)
         {
             int ct = (LoadedDT2.Year - LoadedDT1.Year) * 12 + LoadedDT2.Month - LoadedDT1.Month + 1;
@@ -64,6 +75,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>The month is in memory. Includes the extra previous month LoadedDT0 (ct2 == 0).</summary>
         public static bool IsMonthLoaded(int yr, int mt)
         {
             if(!HasDataA() || !DataLoaded) return false;
@@ -84,6 +96,7 @@ namespace KlonsA.Classes
                 LoadedDT1.Year, LoadedDT1.Month, LoadedDT2.Year, LoadedDT2.Month);
         }
 
+        /// <summary>Loads the code lists and persons once (EVENT_TYPES empty means not loaded).</summary>
         public static bool CheckDataA()
         {
             if (HasDataA()) return true;
@@ -97,6 +110,7 @@ namespace KlonsA.Classes
             return ds.EVENT_TYPES.Count > 0;
         }
 
+        /// <summary>Empties all salary tables.</summary>
         public static void ClearAll()
         {
             var ds = MyData.DataSetKlonsA;
@@ -158,6 +172,7 @@ namespace KlonsA.Classes
             DataLoaded = false;
         }
 
+        /// <summary>Empties the period tables (sheets, timesheets, pay lists, additions, piecework).</summary>
         public static void ClearB()
         {
             var ds = MyData.DataSetKlonsA;
@@ -184,6 +199,7 @@ namespace KlonsA.Classes
             ds.EnforceConstraints = true;
         }
 
+        /// <summary>Loads the tables that are not split by period (code lists, persons, positions, templates, rates).</summary>
         public static bool FillA()
         {
             var ds = MyData.DataSetKlonsA;
@@ -236,6 +252,7 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>Replaces the period tables with months yr1/mt1..yr2/mt2 plus the month before.</summary>
         public static bool LoadPeriod(int yr1, int mt1, int yr2, int mt2)
         {
             CheckDataA();
@@ -307,6 +324,8 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>Marks the previous month's timesheets and sheets (ISFIRSTMT) and accepts the change, so it isn't
+        /// saved; called right after loading, when nothing else is pending.</summary>
         public static void MarkFirstMonth()
         {
             var tableSar = MyData.DataSetKlonsA.TIMESHEET_LISTS;
@@ -321,6 +340,7 @@ namespace KlonsA.Classes
             tableAlgasLapas.AcceptChanges();
         }
 
+        /// <summary>Default load: next month and PARAMS LoadMonths months back.</summary>
         public static bool LoadSomeData()
         {
             int mtct = MyData.Params.LoadMonths;

@@ -19,6 +19,7 @@ using KlonsM.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Runs a long stored procedure (e.g. full stock recalculation, called from DataTasks) on its own connection, showing progress from Firebird events posted by the procedure and allowing cancellation.</summary>
     public partial class FormM_SPRunner : MyFormBaseF
     {
         public FormM_SPRunner()

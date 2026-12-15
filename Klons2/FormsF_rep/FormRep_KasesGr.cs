@@ -16,6 +16,12 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Cash book (kases grāmata) for a cash account: daily list of receipts and payments with running balance
+    /// (opening balance from ReportHelperF.GetBal0ForDate), plus batch printing of cash receipt/payment orders
+    /// (KIeO/KIzO) for the period. (The DB has SP_F_SET_KIEONR/KIZONR for renumbering the orders' NRX, but no
+    /// C# code calls them.)
+    /// </summary>
     public partial class FormRep_KasesGr : MyFormBaseF
     {
         public FormRep_KasesGr()
@@ -239,7 +245,7 @@ namespace KlonsF.FormsReportParams
                         {
                             "RCOMPNAME", MyData.Params.CompName,
                             "RREGNR", MyData.Params.CompRegNr,
-                            "RPVNREGNR", MyData.Params.CompPhone
+                            "RPVNREGNR", MyData.Params.CompRegNrPVN
                         });
                     break;
             }

@@ -16,6 +16,11 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// VAT mapping table (M_PVNRATES2): for each VAT rate × partner VAT type × transaction type, the finance
+    /// accounts and VAT codes used for the net amount and the VAT amount on the debit and credit side when
+    /// warehouse documents are posted to finance.
+    /// </summary>
     public partial class FormM_PvnRates2 : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_PvnRates2()

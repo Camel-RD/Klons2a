@@ -18,6 +18,11 @@ using System.Windows.Forms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Partner reports for debtor/creditor accounts: turnover per partner, invoices and payments, unpaid invoices
+    /// (including F_DOCS0 invoices from before the accounting start) and balance-confirmation letters
+    /// (FormRep_SalAkts). Uses SP_F_REP_PERS_11..17.
+    /// </summary>
     public partial class FormRep_Persons : MyFormBaseF
     {
         public FormRep_Persons()
@@ -157,6 +162,9 @@ namespace KlonsF.FormsReportParams
             MyData.Params.RPER = cbClid.Text;
         }
 
+        /// <summary>
+        /// Period, account mask (* → SQL %, empty = all accounts) and partner code (empty or * = all partners).
+        /// </summary>
         private string Check()
         {
             if (tbSD.Text == "" || tbED.Text == "")
@@ -207,6 +215,12 @@ namespace KlonsF.FormsReportParams
             });
         }
 
+        /// <summary>
+        /// Prints the chosen report (list index): 0 turnover per partner (SP_F_REP_PERS_12), 1 turnover per account and
+        /// partner (_11), 2 invoice list (_14), 3 invoices and payments (_15), 4 unpaid invoices (_13), 5 unpaid invoices up
+        /// to the end date (_16). The unpaid lists include the invoices open at the accounting start (F_DOCS0).
+        /// Index 6 (balance confirmation) is handled by PrepareSalAktsReport.
+        /// </summary>
         private void DoIt()
         {
             string rt = Check();
@@ -308,6 +322,9 @@ namespace KlonsF.FormsReportParams
             MyMainForm.ShowReport(rd);
         }
 
+        /// <summary>
+        /// The same reports as an on-screen table (FormRep_PersonsApgr / FormRep_PersonsDocs) instead of a print.
+        /// </summary>
         public void PrepareTableReport()
         {
             string rt = Check();
@@ -391,6 +408,10 @@ namespace KlonsF.FormsReportParams
 
         }
 
+        /// <summary>
+        /// "Salīdzināšanas akts" (balance confirmation): turnover per account and partner (_11) for the period, plus the
+        /// partner's open invoices from 1.1.2000 to the end date (_17), matched by partner code + account.
+        /// </summary>
         public void PrepareSalAktsReport()
         {
             string rt = Check();
@@ -461,6 +482,9 @@ namespace KlonsF.FormsReportParams
             frm.SetData(maindata, reprows, reprows2);
         }
 
+        /// <summary>
+        /// Turnover rows with a total line (opening, movement, closing on both sides).
+        /// </summary>
         public List<RepRowPersonsApgr> PrepareRepApgr1(DataSets.klonsRepDataSet.ROps2aDataTable table)
         {
             var reprows = table.Select(x => RepRowPersonsApgr.MakeFrom(x, 0)).ToList();
@@ -482,6 +506,9 @@ namespace KlonsF.FormsReportParams
             return reprows;
         }
 
+        /// <summary>
+        /// Turnover rows grouped by account: a heading line with the account's subtotal, then its partners; grand total.
+        /// </summary>
         public List<RepRowPersonsApgr> PrepareRepApgr2(DataSets.klonsRepDataSet.ROps2aDataTable table)
         {
             var reprows = table.Select(x => RepRowPersonsApgr.MakeFrom(x, 0)).ToList();

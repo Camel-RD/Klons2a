@@ -16,6 +16,10 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Advance report (avansa norēķins) for one settlement person (CLID2): opening balance, money received and
+    /// spent and the corresponding accounts, from the correspondence procedures filtered by CLID2.
+    /// </summary>
     public partial class FormRep_AvNor : MyFormBaseF
     {
         public FormRep_AvNor()

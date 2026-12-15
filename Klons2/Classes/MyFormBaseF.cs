@@ -12,6 +12,12 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Base class of all Klons2 business forms. Gives designer-safe access to <see cref="KlonsData"/> and the
+    /// main window, opens MDI children maximized, binds Ctrl+S to SaveData() and provides the standard
+    /// delete confirmation. <see cref="IsLoading"/> is true until OnLoad finishes, so event handlers can
+    /// ignore changes caused by initial data binding.
+    /// </summary>
     public class MyFormBaseF : MyFormBase
     {
         [Browsable(false)]
@@ -25,6 +31,8 @@ namespace KlonsF.Classes
         [Browsable(false)]
         protected bool IsLoading = false;
 
+        // Touching KlonsData.St here makes sure settings and the colour theme are loaded before the first
+        // form's InitializeComponent runs (also in the WinForms designer).
         static MyFormBaseF()
         {
             var st = KlonsData.St;
@@ -67,6 +75,10 @@ namespace KlonsF.Classes
             }*/
         }
 
+        /// <summary>
+        /// Wine workaround (currently disabled in OnLoad): multi-column combo boxes report a wrong drop-down width
+        /// under Wine, so it is recomputed from the sum of ColumnWidths, recursively for all child containers.
+        /// </summary>
         public void CheckDropDownWidth(Control c)
         {
             if (c == null) return;
@@ -132,6 +144,7 @@ namespace KlonsF.Classes
             return it;
         }
 
+        /// <summary>Saves pending edits and warns if that fails; callers stop when this returns false.</summary>
         public bool SaveBeforeProceed()
         {
             var ret = SaveData();

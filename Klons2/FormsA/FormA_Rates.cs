@@ -16,6 +16,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Statutory rates by effective date (A_RATES): social insurance, IIN rates, untaxed minimum, reliefs, minimum wage.</summary>
     public partial class FormA_Rates : MyFormBaseF
     {
         public FormA_Rates()
@@ -137,6 +138,11 @@ namespace KlonsA.Forms
             if (bsLikmes.Count > 0)
             {
                 prevdrv = bsLikmes[bsLikmes.Count - 1] as DataRowView;
+            }
+            if (prevdrv == null)
+            {
+                bsLikmes.AddNew();  // empty list: nothing to copy from
+                return;
             }
 
             var prevdr = prevdrv.Row as KlonsADataSet.RATESRow;

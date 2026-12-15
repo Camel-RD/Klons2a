@@ -13,6 +13,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Creates a new company database as a copy of the empty template DB/base/Klons_00.fdb.</summary>
     public partial class Form_FilesNew : MyFormBaseF
     {
         public Form_FilesNew()

@@ -15,6 +15,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>Differentiated untaxed minimum per employee and date (A_UNTAXED_MIN), usually imported from EDS.</summary>
     public partial class FormA_UntaxedMinimum : MyFormBaseF
     {
         public FormA_UntaxedMinimum()
@@ -47,7 +48,7 @@ namespace KlonsA.Forms
                 dr.FilterTag = 0;
                 dr.EndEditX();
             }
-            foreach (var dr in table.WhereX(d => d.ONDATE > dt1 && d.ONDATE <= dt1))
+            foreach (var dr in table.WhereX(d => d.ONDATE > dt1 && d.ONDATE <= dt2))
             {
                 dr.BeginEdit();
                 dr.FilterTag = 1;

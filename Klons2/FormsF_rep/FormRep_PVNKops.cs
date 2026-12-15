@@ -16,6 +16,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>VAT summary: debit and credit totals per VAT code for the period (SP_F_REP_PVN_10) – the raw input of the VAT return.</summary>
     public partial class FormRep_PVNKops : MyFormBaseF
     {
         public FormRep_PVNKops()
@@ -62,6 +63,10 @@ namespace KlonsF.FormsReportParams
             return "OK";
         }
 
+        /// <summary>
+        /// SP_F_REP_PVN_10: sum of the posting amounts per VAT code, debit-side code (AC15) and credit-side code (AC25)
+        /// separately, for postings dated in the period. The amounts are the postings' amounts (net or VAT, as booked).
+        /// </summary>
         private void DoIt()
         {
             string rt = Check();

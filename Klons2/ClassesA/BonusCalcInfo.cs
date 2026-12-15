@@ -9,28 +9,56 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Additions and deductions (piemaksas / atvilkumi) of a salary row: fixed amounts or rates of a chosen base
+    /// (A_PLUSMINUS_FROM), taxable or not, included or not in average pay, possibly agreed as a net amount.
+    /// </summary>
     public class BonusCalcInfo
     {
+        /// <summary>
+        /// The additions/deductions handled by this calculator (a person's, or one position's filtered copy).
+        /// </summary>
         public KlonsADataSet.SALARY_PLUSMINUSRow[] DataRows = null;
+        /// <summary>
+        /// Rows in the order they were applied (report).
+        /// </summary>
         public List<KlonsADataSet.SALARY_PLUSMINUSRow> OrderedDataRows = new List<KlonsADataSet.SALARY_PLUSMINUSRow>();
 
+        /// <summary>
+        /// One tax component per row, parallel to DataRows.
+        /// </summary>
         public PayFx2[] BonusPfx = null;
 
         private CalcRInfo CalcR = null;
 
         public bool PreparingReport = false;
         public List<BonusCalcRow> ReportRows = null;
+        /// <summary>
+        /// Sum of additions marked to count in the average-pay base (IS_INAVPAY).
+        /// </summary>
         public decimal ForAvpayCalc = 0.0M;
+        /// <summary>
+        /// Sum of the wanted net amounts of net-agreed additions (ReverseCalc); the gross is found in CalcFromEndC.
+        /// </summary>
         public decimal PlusFromEnd = 0.0M;
 
+        /// <summary>
+        /// Not-paid (NP) totals by tax treatment, see AddRow. NotPaidFromEnd/Cash: net-agreed additions not paid out.
+        /// </summary>
         public decimal NotPaidTaxed = 0.0M;
         public decimal NotPaidNotTaxed = 0.0M;
         public decimal NotPaidNoSAI = 0.0M;
         public decimal NotPaidFromEnd = 0.0M;
         public decimal NotPaidFromEndCash = 0.0M;
 
+        /// <summary>
+        /// This calculator (the first position) takes the cent left over when an amount is divided by positions.
+        /// </summary>
         public bool TakeRoundingError = false;
 
+        /// <summary>
+        /// Calculator over the given rows with the period's rates.
+        /// </summary>
         public BonusCalcInfo(CalcRInfo cri, KlonsADataSet.SALARY_PLUSMINUSRow[] rows, bool fillist = false)
         {
             CalcR = cri;
@@ -40,6 +68,9 @@ namespace KlonsA.Classes
             if (PreparingReport) ReportRows = new List<BonusCalcRow>();
         }
 
+        /// <summary>
+        /// Calculator over all rows of a sheet row, without rates (no BonusPfx): for listing only.
+        /// </summary>
         public BonusCalcInfo(SalarySheetRowInfo shr, bool fillist = false)
         {
             DataRows = shr.GetAlgasAllPSRows();
@@ -47,12 +78,18 @@ namespace KlonsA.Classes
             if (PreparingReport) ReportRows = new List<BonusCalcRow>();
         }
 
+        /// <summary>
+        /// The cent remainder of dividing amount by divby, but only for the calculator that takes it.
+        /// </summary>
         private decimal GetRoundingError(decimal amount, int divby)
         {
             if (!TakeRoundingError) return 0.0M;
             return GetRoundingErrorA(amount, divby);
         }
 
+        /// <summary>
+        /// amount − (amount / divby rounded) × divby.
+        /// </summary>
         private decimal GetRoundingErrorA(decimal amount, int divby)
         {
             if (divby == 1) return 0.0M;
@@ -60,6 +97,9 @@ namespace KlonsA.Classes
             return amount - KlonsData.RoundA(amount / (decimal)divby, 2) * (decimal)divby;
         }
 
+        /// <summary>
+        /// One tax component per row, with the full reliefs as IinEx.
+        /// </summary>
         private void MakePfx()
         {
             BonusPfx = new PayFx2[DataRows.Length];
@@ -73,12 +113,25 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// A calculator over a subset of the rows (a position's share of the person's rows).
+        /// </summary>
         public BonusCalcInfo Filter(Func<KlonsADataSet.SALARY_PLUSMINUSRow, bool> f)
         {
             var list = DataRows.WhereX(d => f(d)).ToArray();
             return new BonusCalcInfo(CalcR, list, PreparingReport);
         }
 
+        /// <summary>
+        /// <para>Applies one addition/deduction of <paramref name="addamount"/> to the salary row <paramref name="si"/> and to
+        /// the row's tax component, by type: taxed → _PLUS_TAXED, untaxed → _PLUS_NOTTAXED, after-tax deduction →
+        /// _MINUS_AFTER_IIN, pension fund / life insurance parts → their own columns plus taxed or untaxed.</para>
+        /// <para>Types NoSAI, author's fees and deduction before IIN are retired: the type lists offer only types with
+        /// TP3 = 1 (A_PLUSMINUS_TYPES), and old rows of these types are ignored here (early return), so _PLUS_NOSAI,
+        /// _PLUS_AUTHORS_FEES and _MINUS_BEFORE_IIN stay 0.</para>
+        /// <para>Not-paid (NP) part: pension fund and life insurance parts always; other rows when not payable
+        /// (IS_PAID = 0, e.g. gifts); for a position of a multi-position person, its share.</para>
+        /// </summary>
         public PayFx2 AddRow(SalaryInfo si, KlonsADataSet.SALARY_PLUSMINUSRow dr, 
             decimal dfrom, decimal addamount, int divby)
         {
@@ -91,7 +144,7 @@ namespace KlonsA.Classes
                 case EBonusType.NoSAI:
                 case EBonusType.AuthorsFees:
                 case EBonusType.MinusBeforeIIN:
-                    //if(dr.AMOUNT != 0.0M) dr.AMOUNT = 0.0M;
+                    //if(dr.AMOUNT != 0.0M) dr.AMOUNT = 0.0M;  // retired types (TP3 = 0): ignored
                     pfx.IinEx = 0.0M;
                     pfx.UsedIinEx = 0.0M;
                     return pfx;
@@ -189,16 +242,16 @@ namespace KlonsA.Classes
                     case EBonusType.ReverseCalc:
                         NotPaidFromEnd += addamount;
                         NotPaidFromEndCash += dr.RATE / (decimal)divby + GetRoundingError(dr.RATE, divby);
-                        si._PLUS_NP_TAXED += dr.AMOUNT;
+                        si._PLUS_NP_TAXED += addamount;
                         break;
                     case EBonusType.NoSAI:
                     case EBonusType.AuthorsFees:
-                        NotPaidNoSAI += dr.AMOUNT;
-                        si._PLUS_NP_NOSAI += dr.AMOUNT;
+                        NotPaidNoSAI += addamount;
+                        si._PLUS_NP_NOSAI += addamount;
                         break;
                     case EBonusType.NotTaxed:
-                        NotPaidNotTaxed += dr.AMOUNT;
-                        si._PLUS_NP_NOTTAXED += dr.AMOUNT;
+                        NotPaidNotTaxed += addamount;
+                        si._PLUS_NP_NOTTAXED += addamount;
                         break;
                 }
             }
@@ -227,7 +280,11 @@ namespace KlonsA.Classes
             return pfx;
         }
 
-        public List<PayFx2> CalcProc(SalaryInfo si, EBonusFrom efrom, decimal dfrom)
+        /// <summary>
+        /// Percentage rows with this base: amount = base × rate %, rounded; applied to the row. <paramref name="ftype"/>
+        /// optionally limits the bonus types taken.
+        /// </summary>
+        public List<PayFx2> CalcProc(SalaryInfo si, EBonusFrom efrom, decimal dfrom, Func<EBonusType, bool> ftype = null)
         {
             var ret = new List<PayFx2>();
             foreach (var dr in DataRows)
@@ -235,6 +292,7 @@ namespace KlonsA.Classes
                 if (dr.XRateType != EBonusRateType.Percent ||
                     dr.XBonusType == EBonusType.ReverseCalc) continue;
                 if (dr.XBonusFrom != efrom) continue;
+                if (ftype != null && !ftype(dr.XBonusType)) continue;
 
                 decimal v = KlonsData.RoundA(dfrom * dr.RATE / 100.0M, 2);
                 if(dr.AMOUNT != v) dr.AMOUNT = v;
@@ -246,6 +304,10 @@ namespace KlonsA.Classes
 
         //part = 0 - skip MinusAfterIIN
         //part = 1 - only MinusAfterIIN
+        /// <summary>
+        /// Fixed-amount rows (not net-agreed). part 0: all but after-tax deductions; part 1: only those. A row not
+        /// tied to a position is divided by divby (the first calculator takes the leftover cent).
+        /// </summary>
         public List<PayFx2> CalcNotProc(SalaryInfo si, int part, int divby = 1)
         {
             var ret = new List<PayFx2>();
@@ -276,16 +338,23 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// A person-level component and its per-position shares (null where a position has none).
+        /// </summary>
         public class CalcRet
         {
             public PayFx2 PfxT = null;
             public PayFx2[] Pfxs = null;
+            /// <summary>Result with <paramref name="ct"/> position slots.</summary>
             public CalcRet(int ct)
             {
                 Pfxs = new PayFx2[ct];
             }
         }
 
+        /// <summary>
+        /// Index of the position in LinkedSCI, or −1.
+        /// </summary>
         private int FindAM(SalaryCalcTInfo scti, int idam)
         {
             for (int i = 0; i < scti.LinkedSCI.Length; i++)
@@ -293,8 +362,14 @@ namespace KlonsA.Classes
             return -1;
         }
 
+        /// <summary>
+        /// Percentage rows for a person with several positions: the person row gets rate × the person's base; a row
+        /// not tied to a position gives each position rate × its own base, and the last position takes the difference to
+        /// the person amount; a row tied to a position goes to that position only. <paramref name="ftype"/> optionally
+        /// limits the bonus types taken.
+        /// </summary>
         public List<CalcRet> CalcProcT(SalaryCalcTInfo scti, EBonusFrom efrom, 
-            Func<SalaryInfo, decimal> fdfrom)
+            Func<SalaryInfo, decimal> fdfrom, Func<EBonusType, bool> ftype = null)
         {
             var ret = new List<CalcRet>();
             int divby = scti.LinkedSCI.Length;
@@ -304,6 +379,7 @@ namespace KlonsA.Classes
                 if (dr.XRateType != EBonusRateType.Percent ||
                     dr.XBonusType == EBonusType.ReverseCalc) continue;
                 if (dr.XBonusFrom != efrom) continue;
+                if (ftype != null && !ftype(dr.XBonusType)) continue;
 
                 var ret1 = new CalcRet(divby);
 
@@ -342,6 +418,10 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Fixed-amount rows for several positions: whole amount on the person row, equal shares per position (first
+        /// position takes the leftover cent) or all to the row's position.
+        /// </summary>
         public List<CalcRet> CalcNotProcT(SalaryCalcTInfo scti, int part)
         {
             var ret = new List<CalcRet>();
@@ -384,6 +464,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Adds up the wanted net amounts of net-agreed rows into PlusFromEnd (divided by positions if shared).
+        /// </summary>
         public void CalcFromEndA(int divby)
         {
             for (int i = 0; i < DataRows.Length; i++)
@@ -403,6 +486,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// CalcFromEndA for the person and for each position.
+        /// </summary>
         public void CalcFromEndAT(SalaryCalcTInfo scti)
         {
             int divby = scti.LinkedSCI.Length;
@@ -415,6 +501,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Tax components of the net-agreed rows.
+        /// </summary>
         public List<PayFx2> GetForReverseCalc()
         {
             var ret = new List<PayFx2>();
@@ -429,6 +518,13 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// <para>Net-agreed additions: for each row, the gross that raises net pay by the row's RATE is found with
+        /// PayFx.GetPayByIncCash, starting from the current gross, and added as a taxed addition. Rows are stacked: each
+        /// starts from the previous result. Returns the total gross added.</para>
+        /// <para>The starting point is <paramref name="curbruto"/> as insured pay; it has _MINUS_BEFORE_IIN subtracted (0 now,
+        /// the type is retired) and see ISSUES.md #A-11 for the known error.</para>
+        /// </summary>
         public decimal CalcFromEndC(SalaryInfo si,
             decimal totalinex,
             decimal curbruto, decimal brutonosai, 
@@ -461,7 +557,7 @@ namespace KlonsA.Classes
 
                 decimal v = dr.RATE;
 
-                calcbruto = p1.GetPayByIncCash(v);
+                calcbruto = p1.GetPayByIncCash(v);  // v <= 0: the current gross, nothing added
                 calcbruto = KlonsData.RoundA(calcbruto, 2);
                 v = calcbruto - curbruto;
                 p1.Pay = calcbruto;
@@ -476,6 +572,10 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Several positions: gross for the person (CalcFromEndC on the person row), then shares per position as in
+        /// CalcNotProcT (a row tied to a position goes to that position's slot).
+        /// </summary>
         public decimal CalcFromEndCT(SalaryCalcTInfo sct,
             decimal totalinex,
             decimal curbruto, decimal brutonosai, 
@@ -524,7 +624,7 @@ namespace KlonsA.Classes
                 {
                     int ind = FindAM(sct, dr.IDA);
                     var sci = sct.LinkedSCI[ind];
-                    ret1.Pfxs[i] = sci.BonusCalc.AddRow(sci.SI, dr, dr.RATE, v, 1);
+                    ret1.Pfxs[ind] = sci.BonusCalc.AddRow(sci.SI, dr, dr.RATE, v, 1);
                 }
 
                 rpfx.Add(ret1);
@@ -535,6 +635,11 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Net value of the not-paid additions, with IIN taken proportionally from the row's IIN. The result is
+        /// not used by the callers (they use the NP columns instead). Note the rates are passed as percentages but
+        /// used as fractions here, so the value would be wrong anyway.
+        /// </summary>
         public decimal CalcCashNotPaid(SalaryInfo si, decimal iinrate, decimal dnsrate)
         {
             decimal sai = NotPaidTaxed * dnsrate;
@@ -558,6 +663,9 @@ namespace KlonsA.Classes
             return notPaiTotal;
         }
 
+        /// <summary>
+        /// Report: copies each row's net cash from its tax component.
+        /// </summary>
         public void CalcCash()
         {
             if (!PreparingReport) return;
@@ -569,6 +677,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Report: CalcCash for the person and each position.
+        /// </summary>
         public void CalcCashT(SalaryCalcTInfo scti)
         {
             if (!PreparingReport) return;
@@ -582,6 +693,9 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// One addition/deduction line of the calculation report.
+    /// </summary>
     public class BonusCalcRow
     {
         public bool IsTotal = false;

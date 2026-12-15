@@ -9,6 +9,7 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Work-time pay for a person's total row: combines the positions' work pay and the time base for average pay.</summary>
     public class WorkPayCalcTInfo
     {
         public bool PreparingReport = false;
@@ -21,6 +22,9 @@ namespace KlonsA.Classes
         public string PositionTitle = null;
         public bool AvPayCalcRequired = false;
 
+        // AvPayCalc, IsAvPayCalcDone, AvPayRate*: never filled (SetAvPayFrom/SetAvPayTo/GatAvPay below are not
+        // called; each position's WorkPayCalcInfo has its own). So SalaryCalcTInfo.MakeWorkTime2 never gets a
+        // calculation to reuse here.
         public AvPayCalcInfo AvPayCalc = null;
         public bool IsAvPayCalcDone = false;
         public decimal AvPayRateHour = 0.0M;
@@ -38,6 +42,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>First pass for a person with several positions: counts the person's whole-month plan and actual
+        /// time, calculates each position's time/piece pay (WorkPayCalcInfo) and adds it to the person total. Sets
+        /// AvPayCalcRequired when a position is Aggregated or Piece (their days without work need average earnings).</summary>
         public void CalcWorkPayT(SalaryCalcTInfo scti)
         {
             TotalRow = scti.TotalSI;
@@ -73,6 +80,7 @@ namespace KlonsA.Classes
             if (PreparingReport && !AvPayCalcRequired) PrepareListT();
         }
 
+        /// <summary>Sums the positions' *_2 average-pay time into the person total.</summary>
         public void SummAvPayTime2(SalaryInfo totalsi, SalaryInfo[] sis)
         {
             totalsi.FACT_AVPAY_FREE_DAYS_2 = 0;
@@ -98,6 +106,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Second pass: prices the person's average-pay time once (rates from the first position's calculation),
+        /// splits the amounts to the positions by their hours (CalcPayWithAvPay with the person total) and fixes
+        /// rounding so they add up.</summary>
         public ErrorList CalcWorkPayTAvPay(SalaryCalcTInfo scti)
         {
             if (!AvPayCalcRequired) return new ErrorList();
@@ -131,6 +142,7 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>Moves rounding cents so the positions' average-pay amounts add up to the person's.</summary>
         private void MakeAvPayExactSum()
         {
             Utils.MakeExactSum(TotalRow._SALARY_AVPAY_FREE_DAYS, LinkedWorkPayCalcs,
@@ -155,6 +167,8 @@ namespace KlonsA.Classes
         }
 
         // used only for making report
+        /// <summary>Same as CalcWorkPayT + CalcWorkPayTAvPay, for the work-pay report (FormA_SalarySheet): works on
+        /// fresh SalaryInfo objects, so the sheet is not changed.</summary>
         public void CalcWorkPay(SalarySheetRowSetInfo sr, SalaryInfo si = null)
         {
             var dt1 = sr.SalarySheet.DT1;
@@ -223,6 +237,7 @@ namespace KlonsA.Classes
             MakeAvPayExactSum();
         }
 
+        /// <summary>Not called (nor the other SetAvPay* overloads and GatAvPay).</summary>
         public void SetAvPayFrom(SalaryCalcInfo sc)
         {
             if (sc.AvPayCalc != null) AvPayCalc = sc.AvPayCalc;
@@ -268,6 +283,8 @@ namespace KlonsA.Classes
             return new ErrorList();
         }
 
+        /// <summary>Report rows: a single position's own rows, or the person total followed by each position under its
+        /// title.</summary>
         public void PrepareListT()
         {
             if(LinkedWorkPayCalcs.Length == 1)
@@ -306,6 +323,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>Report rows in the layout of FormA_WorkPayCalc.</summary>
         public List<WorkPayCalcRow1> GetRows2()
         {
             var ret = new List<WorkPayCalcRow1>();

@@ -12,6 +12,7 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Choose a company database, create a new one, or remove an entry from the MasterList (the .fdb file itself is not deleted).</summary>
     public partial class Form_Files : MyFormBaseF
     {
         public Form_Files()

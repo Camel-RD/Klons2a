@@ -14,6 +14,7 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Grid view of computed statement lines, opened from FormRep_Bilance.</summary>
     public partial class FormRep_Bilance1 : MyFormBaseF
     {
         public FormRep_Bilance1()

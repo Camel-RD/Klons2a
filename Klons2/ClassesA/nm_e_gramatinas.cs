@@ -24,6 +24,7 @@ namespace KlonsA.Classes
     [System.ComponentModel.DesignerCategoryAttribute("code")]
     [System.Xml.Serialization.XmlTypeAttribute(AnonymousType = true)]
     [System.Xml.Serialization.XmlRootAttribute(Namespace = "", IsNullable = false)]
+    /// <summary>XML model of the EDS export of employees' electronic tax books (algas nodokļa e-grāmatiņas): reliefs, dependants, pensions, untaxed minimum.</summary>
     public partial class nm_e_gramatinas
     {
 

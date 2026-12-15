@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Employees employed in a period (hire/dismissal events) with days employed, vacation and sick days.</summary>
     public class Report_ActivePersons
     {
         private KlonsData MyData => KlonsData.St;
@@ -39,6 +40,11 @@ namespace KlonsA.Classes
             return er;
         }
 
+        /// <summary>
+        /// One person: "Out" if not employed in the period, an error text for inconsistent hire/dismissal events.
+        /// Hired/Fired come from the last employment period; HiredDays sums all of them within the period. Vacation and
+        /// sick days are counted from events, vacation days overlapping sick leave are moved to SickDaysInVac.
+        /// </summary>
         public string GetPersonsData(KlonsADataSet.PERSONSRow dr_person, 
             DateTime dt1, DateTime dt2, RepRowActivePerons rrow)
         {
@@ -119,7 +125,7 @@ namespace KlonsA.Classes
                 }).ToList();
 
             pi_fordates = pi_fordates.FilterListWithDates(dt1, dt2);
-            pi_fordates.FilterWithList(pi_hirefire);
+            pi_fordates.FilterWithList(pi_hirefire);  // result discarded (no effect); events can't lie outside employment anyway, EventsInfo rejects them (ISSUES.md #A-75)
             if (pi_fordates.LinkedPeriods.Count == 0)
                 return "OK";
 

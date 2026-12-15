@@ -15,6 +15,11 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Timesheet templates: lists of person-positions with their plan and plan type (fixed/individual), from which a
+    /// month's timesheets are created (DataTasks.MakeTimeSheetsFromTempl). Editing only: the person's first position is filled in when a person is chosen.
+    /// Same structure as the salary sheet and pay-list template forms.
+    /// </summary>
     public partial class FormA_TimeSheetTempl : MyFormBaseF
     {
         public FormA_TimeSheetTempl()
@@ -40,6 +45,9 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.TIMESHEET_TEMPL_R.ColumnChanged -= TIMESHEET_TEMPL_R_ColumnChanged;
         }
 
+        /// <summary>
+        /// A person chosen for a row: the position becomes the person's first one.
+        /// </summary>
         private void TIMESHEET_TEMPL_R_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column == MyData.DataSetKlonsA.TIMESHEET_TEMPL_R.IDPColumn)
@@ -52,6 +60,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Dialog mode (Ctrl+Enter): saves and returns the current template's ID.
+        /// </summary>
         private void SelectCurrent()
         {
             if (dgvShL.CurrentRow == null || dgvShL.CurrentRow.IsNewRow) return;
@@ -94,6 +105,9 @@ namespace KlonsA.Forms
             toolStripLabel1.Text = "Saraksta rindas:";
         }
 
+        /// <summary>
+        /// Deletes the current template or row (whichever grid is active) and saves.
+        /// </summary>
         public void DeleteCurrent()
         {
             bnavSh.DeleteCurrent();
@@ -174,6 +188,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Double click on the department opens the department picker; on the code or number it selects the template (as
+        /// the other template forms).
+        /// </summary>
         private void dgvShL_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dgvShL.CurrentRow == null || dgvShL.CurrentRow.IsNewRow ||
@@ -187,7 +205,7 @@ namespace KlonsA.Forms
             }
             if (colnr == dgcShLCode.Index || colnr == dgcShLSnr.Index)
             {
-                GetIDDepFromDialog();
+                SelectCurrent();
             }
         }
 
@@ -208,6 +226,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Person/position picker for the current row: sets both.
+        /// </summary>
         public void GetIDPFromDialog()
         {
             if (bsShR.Count == 0 || bsShR.Current == null) return;
@@ -246,6 +267,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Department picker for the current template.
+        /// </summary>
         public void GetIDDepFromDialog()
         {
             if (bsShL.Count == 0 || bsShL.Current == null) return;
@@ -267,6 +291,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Plan picker for the current row.
+        /// </summary>
         public void GetIDPLFromDialog()
         {
             if (bsShR.Count == 0 || bsShR.Current == null) return;
@@ -302,6 +329,9 @@ namespace KlonsA.Forms
             CheckEnableRows();
         }
 
+        /// <summary>
+        /// Ends edits, assigns real IDs and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvShL.EndEditX()) return false;
@@ -362,6 +392,9 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>
+        /// Position column: only the person's positions in use; not before a person is chosen.
+        /// </summary>
         private void dgvShR_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (e.RowIndex == -1) return;
@@ -382,6 +415,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Restores the full position list (for display).
+        /// </summary>
         private void dgvShR_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcShRIdAM.Index)
@@ -401,6 +437,9 @@ namespace KlonsA.Forms
             e.Row.Cells[dgcShRSNR.Index].Value = dgvShR.Rows.Count;
         }
 
+        /// <summary>
+        /// Renumbers the template rows 1..n in display order.
+        /// </summary>
         private void RenumRows()
         {
             for(int i = 0; i < bsShR.Count; i++)

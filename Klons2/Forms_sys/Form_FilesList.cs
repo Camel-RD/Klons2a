@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Direct editor of the MasterList entries (name, description, folder, file, connection template).</summary>
     public partial class Form_FilesList : MyFormBaseF
     {
         public Form_FilesList()

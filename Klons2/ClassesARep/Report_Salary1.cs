@@ -12,6 +12,12 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Calculation report of a person (ReportA_AprIzklasts_1): recalculates the person in report mode without saving,
+    /// then shows the steps (work pay, average earnings, vacation, sick pay, rates, additions) and a value table with
+    /// one column per position. Columns after the first fill the rows made by the first (ValueNr, Cursor), so
+    /// multi-column reports use DoFullList.
+    /// </summary>
     public class Report_SalaryCalc1
     {
         public static KlonsData MyData => KlonsData.St;
@@ -37,6 +43,7 @@ namespace KlonsA.Classes
             return ReportHelper.RenderToPdf(rd, filename);
         }
 
+        /// <summary>Builds the report data for a row (a single position, or the person with all positions).</summary>
         public static ReportViewerData MakeReportData(KlonsADataSet.SALARY_SHEETS_RRow dr_lapas_r)
         {
             var sr = new SalarySheetRowInfo();
@@ -134,6 +141,7 @@ namespace KlonsA.Classes
             return rd;
         }
 
+        /// <summary>A value row (first column adds it, later columns fill the row at Cursor).</summary>
         public SalaryCalcRow addr(string pc, decimal pv)
         {
             SalaryCalcRow ns = null;
@@ -184,6 +192,7 @@ namespace KlonsA.Classes
             return ns;
         }
 
+        /// <summary>addr only for non-zero values, unless DoFullList.</summary>
         public SalaryCalcRow addrx(string pc, int pv)
         {
             if (DoFullList || pv != 0) return addr(pc, pv);
@@ -213,6 +222,7 @@ namespace KlonsA.Classes
             return new List<SalaryCalcRow>(Rows.Where(r => r.HasData || r.IsTitle));
         }
 
+        /// <summary>The value rows of one column.</summary>
         public void MakeReport1(SalaryInfo SI)
         {
             decimal d1;
@@ -280,7 +290,7 @@ namespace KlonsA.Classes
             addrx("Darba ņēmēja SI likme", SI._RATE_DNSN);
             addrx("Darba devēja SI likme", SI._RATE_DDSN);
             addrx("Darba ņēmēja SI summa", SI._DNSN_AMOUNT);
-            addrx("Darba ņēmēja SI summa", SI._DDSN_AMOUNT);
+            addrx("Darba devēja SI summa", SI._DDSN_AMOUNT);
 
             addrxt("IIN atvieglojumi", SI.SumIINExemptsAll());
             addrx(" - neapliekamais minimums", SI._IIN_EXEMPT_UNTAXED_MINIMUM);
@@ -316,7 +326,7 @@ namespace KlonsA.Classes
         public decimal Value4 { get; set; } = 0.0M;
 
         public bool HasData => Value != 0.0M || Value1 != 0.0M ||
-            Value2 != 0.0M || Value3 != 0.0M;
+            Value2 != 0.0M || Value3 != 0.0M || Value4 != 0.0M;
 
         public decimal this[int n]
         {

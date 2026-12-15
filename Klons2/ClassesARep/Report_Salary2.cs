@@ -11,6 +11,8 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Printed salary sheet (ReportA_AlgasLapa_1/2) and the aggregated salary report (summary by month, person,
+    /// position or department, SP_A_REP_AGGREGATE_01/02).</summary>
     public class Report_Salary2
     {
         public static KlonsData MyData => KlonsData.St;
@@ -21,6 +23,7 @@ namespace KlonsA.Classes
             NoPosWithSign
         }
 
+        /// <summary>Prints a sheet: _1 with positions and no signature column, _2 without positions, with signatures.</summary>
         public static void MakeReport(KlonsADataSet.SALARY_SHEETSRow dr_algas_lapa, ERepType tp)
         {
             var sh = new SalarySheetInfo(dr_algas_lapa);
@@ -60,6 +63,7 @@ namespace KlonsA.Classes
                 return string.Format("{0:dd.MM.yyyy} - {1:dd.MM.yyyy}", dt1, dt2);
         }
 
+        /// <summary>One line per stored row (for a totals sheet, the rows linked by IDST).</summary>
         public static List<SalaryRepRow2> MakeReport2(SalarySheetInfo sh)
         {
             var ret = new List<SalaryRepRow2>();
@@ -89,6 +93,8 @@ namespace KlonsA.Classes
             Department
         }
 
+        /// <summary>Sums over a period, grouped as chosen. With a department (grouping or filter) the person/position
+        /// filters are not used.</summary>
         public static List<SalaryRepRow2> MakeAggregatedReport(DateTime dt1, DateTime dt2,
             int? idp, int? idam, string iddep, EGroupBy groupby)
         {
@@ -162,6 +168,7 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>One line of the printed sheet or summary.</summary>
     public class SalaryRepRow2
     {
         public int SNR { get; set; } = 0;
@@ -224,16 +231,9 @@ namespace KlonsA.Classes
                 si._SALARY_AVPAY_HOLIDAYS_OVERTIME + 
                 si._SALARY_AVPAY_WORK_DAYS + 
                 si._SALARY_AVPAY_WORK_DAYS_OVERTIME;
-            PlusTaxed = 
-                si._PLUS_TAXED + 
-                si._PLUS_PF_TAXED + 
-                si._PLUS_LI_TAXED + 
-                si._PLUS_HI_TAXED;
-            PlusNotTaxed = 
-                si._PLUS_NOTTAXED + 
-                si._PLUS_PF_NOTTAXED + 
-                si._PLUS_LI_NOTTAXED + 
-                si._PLUS_HI_NOTTAXED;
+            // _PLUS_TAXED / _PLUS_NOTTAXED already include the PF/LI/HI parts (BonusCalcInfo.AddRow).
+            PlusTaxed = si._PLUS_TAXED;
+            PlusNotTaxed = si._PLUS_NOTTAXED;
             PlusNoSAI = si._PLUS_NOSAI;
             PlusAuthorsFees = si._PLUS_AUTHORS_FEES;
             TotalPay = si._TOTAL_BEFORE_TAXES;

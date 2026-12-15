@@ -18,6 +18,11 @@ using KlonsLIB.Components.SpanCell;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only view of one person's timesheets: for every timesheet row of the person (each month and position) a
+    /// block with the calendar header and the plan, plan night, fact, night and overtime rows, coloured as in the
+    /// timesheet grid. Nothing is edited or saved.
+    /// </summary>
     public partial class FormA_TimeSheet_Person : MyFormBaseF
     {
         public FormA_TimeSheet_Person()
@@ -29,6 +34,9 @@ namespace KlonsA.Forms
             DgvDisableSort(dgvRows);
         }
 
+        /// <summary>
+        /// Turns column sorting off (the row order carries the blocks).
+        /// </summary>
         void DgvDisableSort(DataGridView dgv)
         {
             foreach (DataGridViewColumn column in dgv.Columns)
@@ -41,6 +49,10 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Builds the blocks for person <paramref name="idp"/>, separated by blank rows; fixed plans are read from the
+        /// shared plan rows. The timesheet rows are taken in table order, not sorted by month.
+        /// </summary>
         public List<ReportRow> MakeList(int idp)
         {
             var ret = new List<ReportRow>();
@@ -114,17 +126,27 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Colour class of a cell.
+        /// </summary>
         public enum ECellKind
         {
             Plain, FreeDay, Vacation, SickLeave, Holiday, WeekEnd, 
             HeaderHoliday, HeaderWeekEnd
         }
         
+        /// <summary>
+        /// Place of a row in its block (for the borders).
+        /// </summary>
         public enum EReportRowKind
         {
             Blank, First, Second, Last, Rest
         }
 
+        /// <summary>
+        /// One grid row: captions, kind, total K1, and the 31 day texts SX with colour classes CX (exposed as S1..S31,
+        /// C1..C31 for binding).
+        /// </summary>
         public class ReportRow
         {
             public EReportRowKind ReportRowKind = EReportRowKind.Blank;
@@ -209,6 +231,9 @@ namespace KlonsA.Forms
             #endregion
         }
 
+        /// <summary>
+        /// The TIMESHEET rows of one person-position and month, by kind, turned into report rows.
+        /// </summary>
         public class TimeSheetItemSet
         {
             public string Name { get; set; } = null;
@@ -233,6 +258,9 @@ namespace KlonsA.Forms
                 FactOvertime = null;
             }
 
+            /// <summary>
+            /// Puts the row in its slot by kind (group and individual plan rows share the plan slots).
+            /// </summary>
             public void SetRow(KlonsADataSet.TIMESHEETRow row)
             {
                 switch (row.XKind1)
@@ -257,6 +285,9 @@ namespace KlonsA.Forms
                 }
             }
 
+            /// <summary>
+            /// Day text as in FormA_TimeSheet.FormatCell; empty for the None/Error codes.
+            /// </summary>
             public string FormatCell(float v, short daycode, EKind1 kind1)
             {
                 string ret = v.ToString();
@@ -302,6 +333,9 @@ namespace KlonsA.Forms
                 return ret;
             }
 
+            /// <summary>
+            /// Day texts and colours of one row; night/overtime rows take the fact row's codes, plan night rows the plan's.
+            /// </summary>
             public ReportRow MakeReportRow(KlonsADataSet.TIMESHEETRow row)
             {
                 var ret = new ReportRow();
@@ -355,6 +389,9 @@ namespace KlonsA.Forms
                 return ret;
             }
 
+            /// <summary>
+            /// Weekday header row of the month, holidays and weekends coloured, days beyond the month empty.
+            /// </summary>
             public ReportRow MakeColumnHeaders(CalendarMonthInfo calmt)
             {
                 var ret = new ReportRow();
@@ -384,6 +421,9 @@ namespace KlonsA.Forms
                 }
                 return ret;
             }
+            /// <summary>
+            /// Blank separator row.
+            /// </summary>
             public ReportRow MakeBlankReportRows()
             {
                 var ret = new ReportRow()
@@ -393,6 +433,10 @@ namespace KlonsA.Forms
                 return ret;
             }
 
+            /// <summary>
+            /// The block: header row, then plan, plan night, fact, night, overtime (those present); captions are the month, then
+            /// the position split after 25 characters.
+            /// </summary>
             public List<ReportRow> MakeReportRows()
             {
                 var ret = new List<ReportRow>();
@@ -437,6 +481,9 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Shows the blocks of the chosen person.
+        /// </summary>
         public void DoMakeReport()
         {
             if (cbPerson.SelectedIndex == -1 || cbPerson.SelectedValue == null)
@@ -447,6 +494,9 @@ namespace KlonsA.Forms
             dgvRows.AutoResizeColumns();
         }
 
+        /// <summary>
+        /// Borders: none on blank rows; the caption column has a bottom line only after a block.
+        /// </summary>
         private void dgvRows_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
@@ -478,6 +528,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Day cells coloured by their colour class.
+        /// </summary>
         private void dgvRows_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.ColumnIndex >= dgcD1.Index && e.ColumnIndex <= dgcD31.Index)

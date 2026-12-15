@@ -19,6 +19,11 @@ using System.Windows.Forms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Balance-confirmation letters (salīdzināšanas akts) to partners, prepared from FormRep_Persons data: open
+    /// documents and balance per partner, printed or exported for the selected partners, with the signatory,
+    /// contact data and reply deadline from PARAMS (SalAkts*).
+    /// </summary>
     public partial class FormRep_SalAkts : MyFormBaseF
     {
         public FormRep_SalAkts()

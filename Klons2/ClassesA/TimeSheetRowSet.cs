@@ -9,6 +9,8 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>The timesheet rows of one person, position and month: day plan, night plan, actual day, night and
+    /// overtime hours. The Count* methods delegate to TimeSheetRowSetList for a single set.</summary>
     public class TimeSheetRowSet
     {
         public KlonsADataSet.TIMESHEETRow Plan = null;
@@ -35,10 +37,10 @@ namespace KlonsA.Classes
             list.CountTotalFact(wt, dt1, dt2);
         }
 
-        public void CountSickDays(SickDayCalcRow sdci, DateTime dt1, DateTime dt2, int skipdays)
+        public int CountSickDays(SickDayCalcRow sdci, DateTime dt1, DateTime dt2, int skipdays, int calcver)
         {
             var list = new TimeSheetRowSetList() { this };
-            list.CountSickDays(sdci, dt1, dt2, skipdays);
+            return list.CountSickDays(sdci, dt1, dt2, skipdays, calcver);
         }
 
         public void CountSickDays2(DateTime dt1, DateTime dt2,
@@ -68,6 +70,7 @@ namespace KlonsA.Classes
 
     public static class TimeSheetRowSetExt
     {
+        /// <summary>Groups rows by kind. Unlike the overload below, a fixed (group) plan is not looked up. Not called.</summary>
         public static TimeSheetRowSet GetDLRowSet(KlonsADataSet.TIMESHEETRow[] rows)
         {
             var rowset = new TimeSheetRowSet();
@@ -95,6 +98,8 @@ namespace KlonsA.Classes
             return rowset;
         }
 
+        /// <summary>The rows of a timesheet line; with a fixed plan (PLAN_TYPE Fixed, IDPL set) the day and night plan
+        /// come from that group plan's rows of the same month instead of the person's own.</summary>
         public static TimeSheetRowSet GetDLRowSet(this KlonsADataSet.TIMESHEET_LISTS_RRow row)
         {
             var rowset = new TimeSheetRowSet();

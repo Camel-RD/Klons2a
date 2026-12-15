@@ -10,6 +10,7 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Grid view of the account turnover report (FormRep_Apgr1 "table" mode), with the report parameters in the status line.</summary>
     public partial class Form_Apgr1 : MyFormBaseF
     {
         public Form_Apgr1()

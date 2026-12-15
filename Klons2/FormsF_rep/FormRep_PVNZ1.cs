@@ -16,6 +16,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>VAT journal (PVN žurnāls): documents with their VAT amounts spread into columns by the VAT codes' PZ2 category.</summary>
     public partial class FormRep_PVNZ1 : MyFormBaseF
     {
         public FormRep_PVNZ1()
@@ -44,6 +45,9 @@ namespace KlonsF.FormsReportParams
         }
 
 
+        /// <summary>
+        /// Starts on the month of the report end date (PARAMS RED).
+        /// </summary>
         private void LoadParams()
         {
             string s = MyData.Params.RED;
@@ -60,6 +64,10 @@ namespace KlonsF.FormsReportParams
             MyData.Params.RED = Utils.DateToString(endDate);
         }
 
+        /// <summary>
+        /// Year and month (01-12), and the first page and row number: the journal is a numbered register that continues
+        /// from the previous month's print.
+        /// </summary>
         private string Check()
         {
             string syear = cbYear.Text;
@@ -85,6 +93,12 @@ namespace KlonsF.FormsReportParams
             return "OK";
         }
 
+        /// <summary>
+        /// SP_F_REP_PVNZ_01: every document of the month with a posting whose VAT code has a journal column (F_ACPVN.PZ2 ≠ 0),
+        /// one line per document; debit-side amounts are subtracted and credit-side added in the supply columns, the other
+        /// way round in the purchase columns. A code whose PZ2 has no column puts the document in with zeros (the heading code
+        /// 110 has PZ2 0 since upgrade 052).
+        /// </summary>
         private void DoIt()
         {
             string rt = Check();

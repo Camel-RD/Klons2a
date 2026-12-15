@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Prints a waybill-invoice (pavadzīme) from one journal document. Lines come from product postings: the unit
+    /// is the text before '~' in the posting description and the price = amount / quantity.
+    /// </summary>
     public partial class FormRep_RekinsPZ1 : MyFormBaseF
     {
         public FormRep_RekinsPZ1()

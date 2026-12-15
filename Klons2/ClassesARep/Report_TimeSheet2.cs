@@ -12,6 +12,8 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Timesheet summary (ReportA_DarbaLaiks_2): per line, planned and actual time, sick days (A, B,
+    /// other) and vacation time for the month.</summary>
     public class ReportTimeSheet2
     {
         public static KlonsData MyData => KlonsData.St;

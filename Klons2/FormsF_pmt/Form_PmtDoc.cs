@@ -23,14 +23,25 @@ using UblSharp.CommonAggregateComponents;
 
 namespace KlonsF.FormsF_pmt
 {
+    /// <summary>
+    /// One payment-order batch: payer account, type (TP = 1 → salary payments, category purpose SALA) and the
+    /// transfers (F_PMT_TRFTRX: payee partner, amount, payment details). Payee name, IBAN and bank come from the
+    /// partner list at export time. <see cref="ExportPMT"/> validates, numbers and writes the XML file.
+    /// </summary>
     public partial class Form_PmtDoc : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
+        /// <summary>
+        /// Standard form setup.
+        /// </summary>
         public Form_PmtDoc()
         {
             InitializeComponent();
             CheckMyFontAndColors();
         }
 
+        /// <summary>
+        /// Moves to a loaded batch by ID. Not used (SelectDoc filters instead).
+        /// </summary>
         public bool FindDoc(int iddoc)
         {
             if (bsDocs.Count == 0) return false;
@@ -45,12 +56,18 @@ namespace KlonsF.FormsF_pmt
             return false;
         }
 
+        /// <summary>
+        /// Shows only the given batch (filter on the binding source).
+        /// </summary>
         public bool SelectDoc(int iddoc)
         {
             bsDocs.Filter = $"ID = {iddoc}";
             return bsDocs.Count > 0;
         }
 
+        /// <summary>
+        /// Opens the form as a dialog on one batch (from Form_PmtDocList).
+        /// </summary>
         public static bool ShowDocMyDialog(int iddoc)
         {
             var form = KlonsData.St.MyMainForm.ShowFormDialog(typeof(Form_PmtDoc)) as Form_PmtDoc;
@@ -64,8 +81,11 @@ namespace KlonsF.FormsF_pmt
             return true;
         }
 
-        public int? ActiveDocId = null;
+        public int? ActiveDocId = null;  // set by FindDoc; not read
 
+        /// <summary>
+        /// Hooks the DataTable events: message number formatting and batch totals.
+        /// </summary>
         private void Form_PmtDoc_Load(object sender, EventArgs e)
         {
             MyData.DataSetKlonsF.F_PMT_MSG.ColumnChanged += F_PMT_MSG_ColumnChanged;
@@ -74,6 +94,9 @@ namespace KlonsF.FormsF_pmt
             CheckSave();
         }
 
+        /// <summary>
+        /// Unhooks what Load hooked.
+        /// </summary>
         private void Form_PmtDoc_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsF.F_PMT_MSG.ColumnChanged -= F_PMT_MSG_ColumnChanged;
@@ -83,6 +106,10 @@ namespace KlonsF.FormsF_pmt
 
         private klonsDataSet.F_PMT_MSGRow last_list_RowDeleting_parent = null;
 
+        /// <summary>
+        /// Recomputes the batch's total and count after a transfer is added, changed or deleted (for a deleted row the
+        /// batch is found through the original IDMSG or the parent remembered in RowDeleting).
+        /// </summary>
         private void F_PMT_TRFTRX_F_PMT_TRFTRXRowChanged(object sender, klonsDataSet.F_PMT_TRFTRXRowChangeEvent e)
         {
             if (e.Action == DataRowAction.Commit) return;
@@ -111,11 +138,17 @@ namespace KlonsF.FormsF_pmt
             CheckListTotal(dr);
         }
 
+        /// <summary>
+        /// Remembers the batch of a transfer being deleted.
+        /// </summary>
         private void F_PMT_TRFTRX_F_PMT_TRFTRXRowDeleting(object sender, klonsDataSet.F_PMT_TRFTRXRowChangeEvent e)
         {
             last_list_RowDeleting_parent = e.Row.F_PMT_MSGRow;
         }
 
+        /// <summary>
+        /// A changed message number is formatted into MSGIDSTR (Params.PmtMsgIdFmt; plain number if the format is invalid).
+        /// </summary>
         private void F_PMT_MSG_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column.ColumnName == "MSGID")
@@ -132,6 +165,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Writes the batch's total amount and transfer count, if changed.
+        /// </summary>
         private void CheckListTotal(klonsDataSet.F_PMT_MSGRow listrow)
         {
             if (listrow == null || listrow.RowState == DataRowState.Deleted ||
@@ -141,6 +177,9 @@ namespace KlonsF.FormsF_pmt
             if (listrow.CT != ct) listrow.CT = ct;
         }
 
+        /// <summary>
+        /// Sum and count of the batch's transfers.
+        /// </summary>
         private (decimal, int) SumTotal(klonsDataSet.F_PMT_MSGRow listrow)
         {
             if (listrow == null || listrow.RowState == DataRowState.Deleted ||
@@ -154,6 +193,9 @@ namespace KlonsF.FormsF_pmt
             return (ret, rows.Length);
         }
 
+        /// <summary>
+        /// Ends grid edits, replaces temporary IDs (DataTasksF.SetNewIDs) and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRows.EndEditX()) return false;
@@ -174,22 +216,34 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Colours the save button by unsaved changes.
+        /// </summary>
         private void CheckSave()
         {
             SetSaveButton(bsRows.HasChanges() || bsDocs.HasChanges());
         }
 
+        /// <summary>
+        /// Turns the save button red (unsaved) or normal.
+        /// </summary>
         private void SetSaveButton(bool red)
         {
             bnavDocs.SetSaveButtonRed(red);
         }
 
+        /// <summary>
+        /// Deletes the current transfer (the navigator is bound to the transfers, bsRows) and saves.
+        /// </summary>
         public void DeleteCurrent()
         {
             bnavDocs.DeleteCurrent();
             SaveData();
         }
 
+        /// <summary>
+        /// Puts a picked payee code into the payee cell's editor.
+        /// </summary>
         private void SetCurrentDocEditorValue(string value)
         {
             if (ActiveControl == null) return;
@@ -209,11 +263,17 @@ namespace KlonsF.FormsF_pmt
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// Payee picker (finance partner list, Form_Persons).
+        /// </summary>
         public string GetClId(string clid)
         {
             return Form_Persons.GetClId(clid);
         }
 
+        /// <summary>
+        /// Payee picker for the current cell.
+        /// </summary>
         public void GetClId()
         {
             var clid = dgvRows.IsCurrentCellInEditMode ?
@@ -224,6 +284,9 @@ namespace KlonsF.FormsF_pmt
             SetCurrentDocEditorValue(rt);
         }
 
+        /// <summary>
+        /// Pick button in the payee cell.
+        /// </summary>
         void IMyDgvTextboxEditingControlEvents2.OnButtonClicked(MyDgvTextboxEditingControl2 control)
         {
             if (control.DataSource == bsPersons)
@@ -233,6 +296,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Double click on the payee column opens the partner list as a picker.
+        /// </summary>
         private void dgvRowsGetCellValue(object sender, int colind)
         {
             Action<string> act =
@@ -264,11 +330,17 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// See dgvRowsGetCellValue.
+        /// </summary>
         private void DgvRows_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             dgvRowsGetCellValue(sender, e.ColumnIndex);
         }
 
+        /// <summary>
+        /// Ctrl+Del deletes the current transfer, Shift+Ins adds one, F4 opens the payee picker.
+        /// </summary>
         private void dgvRows_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvRows.CurrentCell == null) return;
@@ -297,45 +369,69 @@ namespace KlonsF.FormsF_pmt
 
         }
 
+        /// <summary>
+        /// Toolbar: save.
+        /// </summary>
         private void tsbSave_Click(object sender, EventArgs e)
         {
             SaveData();
         }
 
+        /// <summary>
+        /// Refreshes the save button.
+        /// </summary>
         private void dgvRows_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Refreshes the save button.
+        /// </summary>
         private void DgvDoc_MyCheckForChanges(object sender, System.EventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Refreshes the save button.
+        /// </summary>
         private void bsRows_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Refreshes the save button.
+        /// </summary>
         private void BsDocs_ListChanged(object sender, System.ComponentModel.ListChangedEventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Confirms deleting a transfer with Del.
+        /// </summary>
         private void dgvRows_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             e.Cancel = e.Row.IsNewRow || !AskCanDelete();
         }
 
+        /// <summary>
+        /// Confirms the navigator's delete.
+        /// </summary>
         private void bnavDocs_ItemDeleting(object sender, CancelEventArgs e)
         {
             e.Cancel = !AskCanDelete();
         }
 
+        /// <summary>
+        /// Highest transaction (end-to-end) number: Params counter, database maximum and loaded rows.
+        /// </summary>
         public int GetLastTrxId()
         {
             int id1 = MyData.Params.PmtLastTrxId;
@@ -350,6 +446,10 @@ namespace KlonsF.FormsF_pmt
             return id1;
         }
 
+        /// <summary>
+        /// A new transfer gets a provisional sequence number TRXnnn (renumbered at export) and the next end-to-end
+        /// number, formatted with Params.PmtTrxIdFmt.
+        /// </summary>
         private void DgvRows_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             int id_nr = bsRows.Count;
@@ -370,6 +470,9 @@ namespace KlonsF.FormsF_pmt
             e.Row.Cells[dgcRowsID2STR.Index].Value = id_trx_s;
         }
 
+        /// <summary>
+        /// Shows the payee's name, registration number and IBAN from the partner list.
+        /// </summary>
         private void dgvRows_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.Value == null || e.Value == DBNull.Value) return;
@@ -394,6 +497,9 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Refreshes the row after the payee changes, so its name and IBAN show.
+        /// </summary>
         private void dgvRows_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcRowsCLID.Index)
@@ -402,6 +508,12 @@ namespace KlonsF.FormsF_pmt
             }
         }
 
+        /// <summary>
+        /// Export: numbers the transfers TRX001… (InstrId), sets the batch date, count and control sum, saves,
+        /// validates the payees, builds the pain.001.001.09 XML and lets the user choose the file. Only after a
+        /// successful save of the file are the PARAMS message/transaction counters advanced.
+        /// Returns "Ok", "Failure" (error already shown) or a message to show.
+        /// </summary>
         public string ExportPMT(bool includeregnr)
         {
             if (!SaveData()) return "Neizdevās saglabāt datus";
@@ -446,6 +558,7 @@ namespace KlonsF.FormsF_pmt
             return "Ok";
         }
 
+        /// <summary>Validates each transfer: payee exists, positive amount, name, bank code and IBAN present (and registration number if required).</summary>
         public ErrorList CheckData(klonsDataSet.F_PMT_MSGRow dr_doc, bool includeregnr)
         {
             var ret = new ErrorList();
@@ -492,6 +605,16 @@ namespace KlonsF.FormsF_pmt
             return ret;
         }
 
+        /// <summary>
+        /// Builds an ISO 20022 <c>pain.001.001.09</c> customer credit transfer initiation: group header (message id,
+        /// count, control sum, company as initiating party), one PmtInf block (SEPA service level, SALA purpose for
+        /// salary batches, requested execution date = batch date, debtor account and BIC) and one CdtTrfTxInf per
+        /// transfer with EUR amount, creditor name and IBAN and unstructured remittance text.
+        /// </summary>
+        /// <remarks>
+        /// Returns null (after a message) if the payer account is not in the loaded list. With
+        /// <paramref name="includeregnr"/> (currently never true) natural persons would also be written under OrgId.
+        /// </remarks>
         public MyXmlDoc MakeXML(klonsDataSet.F_PMT_MSGRow dr_doc, bool includeregnr)
         {
             var xdoc = new MyXmlDoc();
@@ -532,7 +655,12 @@ namespace KlonsF.FormsF_pmt
             var DbtrAcct = xdoc.XE(PmtInf, "DbtrAcct");
             var Id = xdoc.XE(DbtrAcct, "Id");
             var dr_acc = MyData.DataSetKlonsF.F_PMT_ACCOUNTS.FindByID(dr_doc.ACCOUNT);
-            var acc = dr_acc?.ACCOUNT;
+            if (dr_acc == null)
+            {
+                MyMainForm.ShowWarning("Maksātāja konts nav atrasts. Nolasiet datus no jauna.");
+                return null;
+            }
+            var acc = dr_acc.ACCOUNT;
             xdoc.XE(Id, "IBAN", acc);
             var DbtrAgt = xdoc.XE(PmtInf, "DbtrAgt");
             var FinInstnId = xdoc.XE(DbtrAgt, "FinInstnId");
@@ -577,6 +705,9 @@ namespace KlonsF.FormsF_pmt
         }
 
 
+        /// <summary>
+        /// Toolbar: export the batch to a pain.001 file.
+        /// </summary>
         private void tsbExport_Click(object sender, EventArgs e)
         {
             var rt = ExportPMT(false);

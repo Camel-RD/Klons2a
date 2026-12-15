@@ -50,7 +50,6 @@ namespace KlonsM.FormsM
             this.bindingNavigatorMoveLastItem = new System.Windows.Forms.ToolStripButton();
             this.bindingNavigatorSeparator2 = new System.Windows.Forms.ToolStripSeparator();
             this.bindingNavigatorSaveItem = new System.Windows.Forms.ToolStripButton();
-            this.toolStripButton1 = new System.Windows.Forms.ToolStripButton();
             this.myAdapterManager1 = new KlonsLIB.Data.MyAdapterManager();
             ((System.ComponentModel.ISupportInitialize)(this.bsAccounts)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dgvRows)).BeginInit();
@@ -154,8 +153,7 @@ namespace KlonsM.FormsM
             this.bindingNavigatorSeparator2,
             this.bindingNavigatorAddNewItem,
             this.bindingNavigatorDeleteItem,
-            this.bindingNavigatorSaveItem,
-            this.toolStripButton1});
+            this.bindingNavigatorSaveItem});
             this.bNav.Location = new System.Drawing.Point(0, 411);
             this.bNav.MoveFirstItem = this.bindingNavigatorMoveFirstItem;
             this.bNav.MoveLastItem = this.bindingNavigatorMoveLastItem;
@@ -259,16 +257,6 @@ namespace KlonsM.FormsM
             this.bindingNavigatorSaveItem.Text = "Saglabāt";
             this.bindingNavigatorSaveItem.Click += new System.EventHandler(this.bindingNavigatorSaveItem_Click);
             // 
-            // toolStripButton1
-            // 
-            this.toolStripButton1.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            this.toolStripButton1.Image = ((System.Drawing.Image)(resources.GetObject("toolStripButton1.Image")));
-            this.toolStripButton1.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.toolStripButton1.Name = "toolStripButton1";
-            this.toolStripButton1.Size = new System.Drawing.Size(57, 34);
-            this.toolStripButton1.Text = "xxxx";
-            this.toolStripButton1.Click += new System.EventHandler(this.toolStripButton1_Click);
-            // 
             // myAdapterManager1
             // 
             this.myAdapterManager1.MyDataSource = "KlonsMData";
@@ -322,6 +310,5 @@ namespace KlonsM.FormsM
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcID;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcName;
         private System.Windows.Forms.DataGridViewComboBoxColumn dgcTP;
-        private System.Windows.Forms.ToolStripButton toolStripButton1;
     }
 }

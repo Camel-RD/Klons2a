@@ -17,9 +17,20 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// <para>Stock count (inventarizācija) of one store (M_INV_DOCS, M_INV_ROWS). Flow: draft (enter items and first
+    /// counts) → "compared" (DoCompareWithDB fills the recorded stock and the differences; only a recount may be typed)
+    /// → "approved" (read-only) → "posted" (write-off and write-on documents made, DoMakeStoreDoc).</para>
+    /// <para>Difference sign: AM_DIFF = recorded − counted, so positive is a shortage, negative a surplus. The header
+    /// names the "Citi" stores that receive written-off goods and supply written-on goods, and the numbers of the two
+    /// documents.</para>
+    /// </summary>
     public partial class FormM_InvDoc : MyFormBaseF, 
         IMyDgvTextboxEditingControlEvents2, IMyDgvTextboxEditingControlEvents
     {
+        /// <summary>
+        /// Builds the header grid.
+        /// </summary>
         public FormM_InvDoc()
         {
             InitializeComponent();
@@ -28,6 +39,9 @@ namespace KlonsM.FormsM
             MakeGrid();
         }
 
+        /// <summary>
+        /// Hooks the M_INV_ROWS column rule and the three store pick buttons (counted store, write-off and write-on counter-stores).
+        /// </summary>
         private void FormM_InvDoc_Load(object sender, EventArgs e)
         {
             CheckSave();
@@ -39,6 +53,9 @@ namespace KlonsM.FormsM
             grDocIdStorePier.ButtonClicked += GrDocStore_ButtonClicked;
         }
 
+        /// <summary>
+        /// Unhooks what Load hooked.
+        /// </summary>
         private void FormM_InvDoc_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsM.M_INV_ROWS.ColumnChanged -= M_INV_ROWS_ColumnChanged; ;
@@ -47,12 +64,18 @@ namespace KlonsM.FormsM
             grDocIdStorePier.ButtonClicked -= GrDocStore_ButtonClicked;
         }
 
+        /// <summary>
+        /// Builds the header grid.
+        /// </summary>
         private void MakeGrid()
         {
             sgrDoc.MakeGrid2();
             sgrDoc.LinkGrid();
         }
 
+        /// <summary>
+        /// Moves to a loaded stock count by ID.
+        /// </summary>
         public bool FindDoc(int iddoc)
         {
             if (bsDocs.Count == 0) return false;
@@ -67,6 +90,9 @@ namespace KlonsM.FormsM
             return false;
         }
 
+        /// <summary>
+        /// Opens the form as a dialog on one stock count (from FormM_InvDocList).
+        /// </summary>
         public static bool ShowDocMyDialog(int iddoc)
         {
             var form = KlonsData.St.MyMainForm.ShowFormMDialog<FormM_InvDoc>((Action<int>)null);
@@ -81,19 +107,34 @@ namespace KlonsM.FormsM
             return true;
         }
 
-        public int? ActiveDocId = null;
-        private bool ignoreColumnChangeEvent = false;
+        public int? ActiveDocId = null;  // set by FindDoc; not read in this form
+        private bool ignoreColumnChangeEvent = false;  // set by DoCompareWithDB while it fills the rows
         private bool InRows_ColumnChanged = false;
 
+        /// <summary>
+        /// Entry point for row column changes, with a re-entry guard.
+        /// </summary>
         private void M_INV_ROWS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (ignoreColumnChangeEvent) return;
             if (InRows_ColumnChanged) return;
             InRows_ColumnChanged = true;
-            M_INV_ROWS_ColumnChangedA(e);
-            InRows_ColumnChanged = false;
+            try
+            {
+                M_INV_ROWS_ColumnChangedA(e);
+            }
+            finally
+            {
+                InRows_ColumnChanged = false;
+            }
         }
 
+        /// <summary>
+        /// Row rules: an item fills its units; a change of the recount (AM_COUNTED_2) recomputes
+        /// AM_DIFF = AM_CALC − counted, where counted is the recount if given, else the first count. AM_DIFF > 0 means fewer
+        /// units counted than recorded (shortage), < 0 means more (surplus). AM_COUNTED_1 can be edited only before the
+        /// comparison, so it has no rule.
+        /// </summary>
         private void M_INV_ROWS_ColumnChangedA(DataColumnChangeEventArgs e)
         {
             var table = MyData.DataSetKlonsM.M_INV_ROWS;
@@ -119,6 +160,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Shows the recount, calculated and difference columns once the count has been compared.
+        /// </summary>
         public void CheckColumnsVisible()
         {
             var dr_doc = GetCurrentDocRow();
@@ -129,6 +173,9 @@ namespace KlonsM.FormsM
             dgcRowsAmDiff.Visible = b;
         }
 
+        /// <summary>
+        /// Store picker for a header store cell, starting at the current code.
+        /// </summary>
         private void GetDocStoreCellValue(KlonsLIB.MySourceGrid.GridRows.MyGridRowPickRowTextBox grow)
         {
             var id = (int?)grow.Value;
@@ -140,6 +187,9 @@ namespace KlonsM.FormsM
             grow.Value = new_id.Value;
         }
 
+        /// <summary>
+        /// Pick button handler for the three header stores.
+        /// </summary>
         private void GrDocStore_ButtonClicked(object sender, EventArgs e)
         {
             var grow = sender as KlonsLIB.MySourceGrid.GridRows.MyGridRowPickRowTextBox;
@@ -147,6 +197,9 @@ namespace KlonsM.FormsM
         }
 
 
+        /// <summary>
+        /// The current stock count, or null.
+        /// </summary>
         private KlonsMDataSet.M_INV_DOCSRow GetCurrentDocRow()
         {
             if (bsDocs.Count == 0 || bsDocs.Current == null) return null;
@@ -154,13 +207,16 @@ namespace KlonsM.FormsM
             return dr_doc;
         }
 
+        /// <summary>
+        /// The current stock count after saving; null if saving failed or changes remain.
+        /// </summary>
         private KlonsMDataSet.M_INV_DOCSRow GetGoodCurrentDocRow()
         {
             var dr_doc = GetCurrentDocRow();
             if (dr_doc == null) return null;
             if (!SaveData())
             {
-                MyMainForm.ShowWarning("Neizdevās nesaglabāt datus.");
+                MyMainForm.ShowWarning("Neizdevās saglabāt datus.");
                 return null;
             }
             if (myAdapterManager1.HasChanges())
@@ -172,12 +228,18 @@ namespace KlonsM.FormsM
         }
 
 
+        /// <summary>
+        /// Shows the header and enables the rows only when a stock count is selected.
+        /// </summary>
         private void CheckEnableRows()
         {
             SetControlVisible(sgrDoc, bsDocs.Count > 0 && bsDocs.Current != null);
             SetControlEnabled(dgvRows, bsDocs.Count > 0 && bsDocs.Current != null);
         }
 
+        /// <summary>
+        /// Ends grid edits, replaces temporary IDs and saves the stock count tables (and documents made from it).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRows.EndEditX()) return false;
@@ -197,21 +259,33 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Unsaved changes in any table of the adapter manager.
+        /// </summary>
         private bool HasChanges()
         {
             return myAdapterManager1.HasChanges();
         }
 
+        /// <summary>
+        /// Colours the save button by HasChanges.
+        /// </summary>
         private void CheckSave()
         {
             SetSaveButton(HasChanges());
         }
 
+        /// <summary>
+        /// Turns the save button red (unsaved) or normal.
+        /// </summary>
         private void SetSaveButton(bool red)
         {
             bNav.SetSaveButtonRed(red);
         }
 
+        /// <summary>
+        /// Deletes the current row and saves; only in a draft (rows can't be deleted after the comparison).
+        /// </summary>
         public void DeleteCurrent()
         {
             if (!CanEditCurrentDoc()) return;
@@ -225,18 +299,27 @@ namespace KlonsM.FormsM
             SaveData();
         }
 
+        /// <summary>
+        /// Editable until approved: draft and compared counts (in a compared count only the recount can be typed).
+        /// </summary>
         public bool IsOpenToChanges(KlonsMDataSet.M_INV_DOCSRow dr_doc)
         {
             return dr_doc.XState != EInventoryDocState.Apstiprināts &&
                 dr_doc.XState != EInventoryDocState.Iegrāmatots;
         }
 
+        /// <summary>
+        /// IsOpenToChanges for a given count.
+        /// </summary>
         public bool CanEditDoc(KlonsMDataSet.M_INV_DOCSRow dr_doc)
         {
             if (dr_doc == null) return false;
             return IsOpenToChanges(dr_doc);
         }
 
+        /// <summary>
+        /// IsOpenToChanges for the current count.
+        /// </summary>
         public bool CanEditCurrentDoc()
         {
             if (bsDocs.Count == 0 || bsDocs.Current == null) return false;
@@ -245,6 +328,9 @@ namespace KlonsM.FormsM
             return IsOpenToChanges(dr_doc);
         }
 
+        /// <summary>
+        /// A row may be deleted only in a draft.
+        /// </summary>
         public bool CanDeleteCurrentRow()
         {
             if (bsDocs.Count == 0 || bsDocs.Current == null) return false;
@@ -254,32 +340,50 @@ namespace KlonsM.FormsM
             return dr_doc.XState == EInventoryDocState.Melnraksts;
         }
 
+        /// <summary>
+        /// Store picker (FormM_Stores), optionally filtered by type.
+        /// </summary>
         public int? GetStoreId(string code, EStoreType storefilter = EStoreType.Nenoteikts)
         {
             return FormM_Stores.GetStoreId(code, storefilter);
         }
 
+        /// <summary>
+        /// Store code picker. Not used in this form.
+        /// </summary>
         public string GetStoreCode(string code)
         {
             return FormM_Stores.GetStoreCode(code);
         }
 
+        /// <summary>
+        /// Item picker (FormM_Items).
+        /// </summary>
         public int? GetItemId(string code)
         {
             return FormM_Items.GetItemId(code);
         }
 
+        /// <summary>
+        /// Item code picker. Not used in this form.
+        /// </summary>
         public string GetItemCode(string code)
         {
             return FormM_Items.GetItemCode(code);
         }
 
+        /// <summary>
+        /// A stock count is selected.
+        /// </summary>
         private bool CanEditDocsCurrentCell()
         {
             if (bsDocs.Count == 0 || bsDocs.Current == null) return false;
             return true;
         }
 
+        /// <summary>
+        /// A row and a cell are selected.
+        /// </summary>
         private bool CanEditRowsCurrentCell()
         {
             if (bsRows.Count == 0 || bsRows.Current == null) return false;
@@ -289,6 +393,9 @@ namespace KlonsM.FormsM
             return true;
         }
 
+        /// <summary>
+        /// Puts a picked ID into the active header editor.
+        /// </summary>
         private void SetCurrentDocEditorValue(int value)
         {
             if (this.ActiveControl == null) return;
@@ -308,6 +415,9 @@ namespace KlonsM.FormsM
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// Puts a picked item into the item cell's editor and ends the edit (raises the item rule).
+        /// </summary>
         private void SetCurrentRowsItemId(int itemid)
         {
             if (dgvRows.CurrentCell == null) return;
@@ -332,6 +442,9 @@ namespace KlonsM.FormsM
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// Store picker for the active header editor.
+        /// </summary>
         public void GetDocStoreId()
         {
             if (!CanEditDocsCurrentCell()) return;
@@ -341,6 +454,9 @@ namespace KlonsM.FormsM
             SetCurrentDocEditorValue(rt.Value);
         }
 
+        /// <summary>
+        /// Item picker for the current row.
+        /// </summary>
         public void GetRowItemID()
         {
             if (!CanEditRowsCurrentCell()) return;
@@ -351,6 +467,9 @@ namespace KlonsM.FormsM
             SetCurrentRowsItemId(ret.Value);
         }
 
+        /// <summary>
+        /// Finds the next/previous row whose item name or barcode (by the current column) contains text.
+        /// </summary>
         private int SearchRowText(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -358,8 +477,6 @@ namespace KlonsM.FormsM
             if (bsRows.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsRows.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsRows.Count - 1 && forward) return -1;
             var rv = bsRows[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -386,6 +503,9 @@ namespace KlonsM.FormsM
             return -1;
         }
 
+        /// <summary>
+        /// Toolbar search in the rows.
+        /// </summary>
         private void SearchRowText(bool fromfirst = true, bool forward = true)
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow) return;
@@ -404,6 +524,9 @@ namespace KlonsM.FormsM
             dgvRows.CurrentCell = dgvRows[dgvRows.CurrentCell.ColumnIndex, newindex];
         }
 
+        /// <summary>
+        /// Shows item names and unit codes instead of IDs.
+        /// </summary>
         private void dgvRows_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.Value == null || e.Value == DBNull.Value) return;
@@ -428,34 +551,54 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Toolbar: save.
+        /// </summary>
         private void bniSave_Click(object sender, EventArgs e)
         {
             SaveData();
         }
 
+        /// <summary>
+        /// Toolbar: delete the current row.
+        /// </summary>
         private void bniDelete_Click(object sender, EventArgs e)
         {
             DeleteCurrent();
         }
 
+        /// <summary>
+        /// Toolbar: new row. Blocked only after a comparison made in this session: AllowUserToAddRows is not set from the
+        /// state when a compared count is opened later, and Shift+Ins ignores it.
+        /// </summary>
         private void bniNew_Click(object sender, EventArgs e)
         {
             if (dgvRows.AllowUserToAddRows)
                 dgvRows.MoveToNewRow();
         }
 
+        /// <summary>
+        /// Confirms deleting rows with the Del key. Returns without cancelling when the row may not be deleted, but the
+        /// grid has AllowUserToDeleteRows = false, so the handler isn't reached.
+        /// </summary>
         private void dgvRows_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
-            if (!CanDeleteCurrentRow()) return;
+            if (!CanDeleteCurrentRow()) return;  // would let the delete through, but row deletion is off on this grid
             if (e.Row.IsNewRow || !AskCanDelete()) e.Cancel = true;
         }
 
+        /// <summary>
+        /// Confirms the navigator's row delete (reached through DeleteCurrent, which checks first).
+        /// </summary>
         private void bNav_ItemDeleting(object sender, CancelEventArgs e)
         {
             if (!CanDeleteCurrentRow()) return;
             e.Cancel = !AskCanDelete();
         }
 
+        /// <summary>
+        /// Ctrl+Del deletes the row, Shift+Ins adds one, F4 on the item column opens the item picker.
+        /// </summary>
         private void dgvRows_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvRows.CurrentCell == null) return;
@@ -490,6 +633,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Double click on the item column opens the item picker.
+        /// </summary>
         private void dgvRows_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dgvRows.CurrentRow == null ||
@@ -505,12 +651,18 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Refreshes the save button while editing.
+        /// </summary>
         private void dgvRows_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>
+        /// Refreshes enabled states and the save button.
+        /// </summary>
         private void bsDocs_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -518,11 +670,17 @@ namespace KlonsM.FormsM
             CheckSave();
         }
 
+        /// <summary>
+        /// Refreshes enabled states when another count is selected.
+        /// </summary>
         private void bsDocs_CurrentChanged(object sender, EventArgs e)
         {
             CheckEnableRows();
         }
 
+        /// <summary>
+        /// Refreshes the save button when rows change.
+        /// </summary>
         private void bsRows_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -530,11 +688,17 @@ namespace KlonsM.FormsM
             CheckSave();
         }
 
+        /// <summary>
+        /// Empty.
+        /// </summary>
         private void dgvRows_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
 
         }
 
+        /// <summary>
+        /// Pick button inside a grid editor (new editor type): store or item picker.
+        /// </summary>
         void IMyDgvTextboxEditingControlEvents2.OnButtonClicked(MyDgvTextboxEditingControl2 control)
         {
             if (control.DataSource == bsStore)
@@ -549,6 +713,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Pick button inside a grid editor (old editor type): store or item picker.
+        /// </summary>
         void IMyDgvTextboxEditingControlEvents.OnButtonClicked(MyDgvTextboxEditingControl control)
         {
             if (control.DataSource == bsStore)
@@ -563,11 +730,18 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// The recount column is editable only in a compared count.
+        /// </summary>
         private bool CanEditAmCounted2(KlonsMDataSet.M_INV_DOCSRow dr_doc)
         {
             return dr_doc.XState == EInventoryDocState.Salīdzināts;
         }
 
+        /// <summary>
+        /// Edit rules by state: nothing after approval; before the comparison the item and first count, after it only
+        /// the recount.
+        /// </summary>
         private void dgvRows_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             var dr_row = (bsRows[e.RowIndex] as DataRowView).Row as KlonsMDataSet.M_INV_ROWSRow;
@@ -583,6 +757,9 @@ namespace KlonsM.FormsM
                 e.Cancel = true;
         }
 
+        /// <summary>
+        /// Shows the count state as text.
+        /// </summary>
         private void sgrDoc_ConvertingValueToDisplayString(object sender, DevAge.ComponentModel.ConvertingObjectEventArgs e)
         {
             if (sender == grDocState)
@@ -594,18 +771,27 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Toolbar: search backwards.
+        /// </summary>
         private void tsbFindPrev_Click(object sender, EventArgs e)
         {
             SearchRowText(false, false);
             dgvRows.Focus();
         }
 
+        /// <summary>
+        /// Toolbar: search forwards.
+        /// </summary>
         private void tsbFindNext_Click(object sender, EventArgs e)
         {
             SearchRowText(false, true);
             dgvRows.Focus();
         }
 
+        /// <summary>
+        /// Enter searches from the first row; Esc returns to the grid.
+        /// </summary>
         private void tsbFind_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (e.KeyChar == (char)Keys.Return)
@@ -623,11 +809,17 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Clears the search box on entry.
+        /// </summary>
         private void tsbFind_Enter(object sender, EventArgs e)
         {
             tsbFind.Text = "";
         }
 
+        /// <summary>
+        /// Header cells are editable until the count is approved.
+        /// </summary>
         private void sgrDoc_EditStarting(object sender, CancelEventArgs e)
         {
             if (!CanEditCurrentDoc())
@@ -636,6 +828,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Each item may be counted in one row only.
+        /// </summary>
         public ErrorList CheckOneEntryPerItem(KlonsMDataSet.M_INV_DOCSRow dr_doc)
         {
             var ret = new ErrorList();
@@ -650,6 +845,13 @@ namespace KlonsM.FormsM
             return ret;
         }
 
+        /// <summary>
+        /// "Compare": fills each row's calculated quantity AM_CALC with the store's stock and AM_DIFF = AM_CALC − first
+        /// count; items in stock but not counted get a row with count 0; counted items without stock get AM_CALC 0. Then the
+        /// count is "compared" (recount allowed, no new rows). The stock comes from SP_M_REP_ITEMSINSTORE_1: the sum of all
+        /// posted incoming minus outgoing rows of the store, at the time of comparing; by design the comparison is made
+        /// when counting (owner, ISSUES.md #M-18).
+        /// </summary>
         public void DoCompareWithDB()
         {
             var err = new ErrorList();
@@ -732,6 +934,9 @@ namespace KlonsM.FormsM
             dgvRows.Refresh();
         }
 
+        /// <summary>
+        /// "Approve" a compared count; it can then no longer be edited.
+        /// </summary>
         public void DoCloseDoc()
         {
             var dr_doc = GetGoodCurrentDocRow();
@@ -746,7 +951,7 @@ namespace KlonsM.FormsM
                 MyMainForm.ShowWarning("Datu salīdzināšana nav veikta.", owner: this);
                 return;
             }
-            if (dr_doc.XState == EInventoryDocState.Apstiprināts ||
+            if (dr_doc.XState == EInventoryDocState.Apstiprināts ||  // unreachable: the state was checked to be "compared" just above
                 dr_doc.XState == EInventoryDocState.Iegrāmatots)
             {
                 MyMainForm.ShowWarning("Dokuments jau ir apstiprināts.", owner: this);
@@ -757,6 +962,14 @@ namespace KlonsM.FormsM
             CheckColumnsVisible();
         }
 
+        /// <summary>
+        /// Turns an approved count into a draft write-off (Norakstīts, warehouse → write-off store) for the shortages
+        /// (AM_DIFF > 0, quantity = difference) and a draft write-on (Pierakstīts, write-on store → warehouse) for the
+        /// surpluses (AM_DIFF < 0, quantity = −difference). Rows get the item's units, VAT rate, accounts and its last
+        /// purchase price (M_ITEMS.LASTBUYPRICE, kept by posting; the write-on is re-priced when posted,
+        /// CheckDocForPierakstīts); the documents are then edited
+        /// and posted in "Dokuments" as usual. A count already turned into documents can be turned again after a question.
+        /// </summary>
         public void DoMakeStoreDoc()
         {
             ErrorList err;
@@ -767,12 +980,12 @@ namespace KlonsM.FormsM
                 MyMainForm.ShowWarning("Dokumentā nav ievadīti dati.", owner: this);
                 return;
             }
-            if (dr_doc.XState != EInventoryDocState.Melnraksts)
+            if (dr_doc.XState == EInventoryDocState.Melnraksts)
             {
                 MyMainForm.ShowWarning("Datu salīdzināšana nav veikta.", owner: this);
                 return;
             }
-            if (dr_doc.XState != EInventoryDocState.Apstiprināts)
+            if (dr_doc.XState == EInventoryDocState.Salīdzināts)
             {
                 MyMainForm.ShowWarning("Dokuments nav apstiprināts.", owner: this);
                 return;
@@ -810,69 +1023,90 @@ namespace KlonsM.FormsM
                 return;
             }
 
-            var table_docs = MyData.DataSetKlonsM.M_DOCS;
-            var table_rows = MyData.DataSetKlonsM.M_ROWS;
             var drs_rows = dr_doc.GetM_INV_ROWSRows();
             var drs_rows_nor = drs_rows
-                .Where(x => x.AM_DIFF < 0M)
+                .Where(x => x.AM_DIFF > 0M)  // recorded > counted: missing units
                 .ToList();
             var drs_rows_pier = drs_rows
-                .Where(x => x.AM_DIFF > 0M)
+                .Where(x => x.AM_DIFF < 0M)  // counted > recorded: extra units
                 .ToList();
 
-            if(drs_rows_nor.Count > 0)
+            if (drs_rows_nor.Count == 0 && drs_rows_pier.Count == 0)
             {
-                var drnew_doc = table_docs.NewM_DOCSRow();
-                drnew_doc.DT = DateTime.Today;
-                drnew_doc.NR = inventoryDocData1._NR_NOR;
-                drnew_doc.XDocType = EDocType.Norakstīts;
-                drnew_doc.XState = EDocState.Melnraksts;
-                drnew_doc.IDSTOREOUT = dr_doc.IDSTORE;
-                drnew_doc.IDSTOREIN = inventoryDocData1._IDSTORE_NOR;
-                table_docs.AddM_DOCSRow(drnew_doc);
-                foreach (var dr_nor in drs_rows_nor)
-                {
-                    var drnew_row = table_rows.NewM_ROWSRow();
-                    drnew_row.IDDOC = drnew_doc.ID;
-                    drnew_row.M_DOCSRow = drnew_doc;
-                    drnew_row.IDITEM = dr_nor.IDITEM;
-                    drnew_row.UNITS = dr_nor.IDUNITS;
-                    drnew_row.AMOUNT = -dr_nor.AM_DIFF;
-                    drnew_row.PRICE0 = dr_nor.M_ITEMSRow.SELLPRICE;
-                    drnew_row.PRICE = dr_nor.M_ITEMSRow.SELLPRICE;
-                    drnew_row.TPRICE = drnew_row.PRICE * -dr_nor.AM_DIFF;
-                    table_rows.AddM_ROWSRow(drnew_row);
-                }
+                MyMainForm.ShowWarning("Nav atšķirību.", owner: this);
+                return;
             }
+
+            if (drs_rows_nor.Count > 0)
+                MakeStoreDoc(EDocType.Norakstīts, inventoryDocData1._NR_NOR,
+                    dr_doc.IDSTORE, inventoryDocData1._IDSTORE_NOR, drs_rows_nor);
             if (drs_rows_pier.Count > 0)
-            {
-                var drnew_doc = table_docs.NewM_DOCSRow();
-                drnew_doc.DT = DateTime.Today;
-                drnew_doc.NR = inventoryDocData1._NR_PIER;
-                drnew_doc.XDocType = EDocType.Pierakstīts;
-                drnew_doc.XState = EDocState.Melnraksts;
-                drnew_doc.IDSTOREOUT = inventoryDocData1._IDSTORE_NOR;
-                drnew_doc.IDSTOREIN = dr_doc.IDSTORE;
-                table_docs.AddM_DOCSRow(drnew_doc);
-                foreach (var dr_nor in drs_rows_nor)
-                {
-                    var drnew_row = table_rows.NewM_ROWSRow();
-                    drnew_row.IDDOC = drnew_doc.ID;
-                    drnew_row.M_DOCSRow = drnew_doc;
-                    drnew_row.IDITEM = dr_nor.IDITEM;
-                    drnew_row.UNITS = dr_nor.IDUNITS;
-                    drnew_row.AMOUNT = dr_nor.AM_DIFF;
-                    drnew_row.PRICE0 = dr_nor.M_ITEMSRow.SELLPRICE;
-                    drnew_row.PRICE = dr_nor.M_ITEMSRow.SELLPRICE;
-                    drnew_row.TPRICE = drnew_row.PRICE * -dr_nor.AM_DIFF;
-                    table_rows.AddM_ROWSRow(drnew_row);
-                }
-            }
+                MakeStoreDoc(EDocType.Pierakstīts, inventoryDocData1._NR_PIER,
+                    inventoryDocData1._IDSTORE_PIER, dr_doc.IDSTORE, drs_rows_pier);
+
             dr_doc.XState = EInventoryDocState.Iegrāmatots;
             SaveData();
             MyMainForm.ShowInfo("Norakstīšanas / pierakstīšanas dokumenti izveidoti.", owner: this);
         }
 
+        /// <summary>
+        /// One draft write-off or write-on from count rows: quantity = |AM_DIFF|, with the item's units, VAT rate, income and
+        /// expense accounts and last purchase price; VAT type "no VAT" and the stores' stock accounts as on an internal document.
+        /// </summary>
+        private void MakeStoreDoc(EDocType doctype, string nr, int idstoreout, int idstorein,
+            List<KlonsMDataSet.M_INV_ROWSRow> drs_inv)
+        {
+            var table_docs = MyData.DataSetKlonsM.M_DOCS;
+            var table_rows = MyData.DataSetKlonsM.M_ROWS;
+
+            var drnew_doc = table_docs.NewM_DOCSRow();
+            drnew_doc.BeginEdit();
+            drnew_doc.DT = DateTime.Today;
+            drnew_doc.NR = nr;
+            drnew_doc.XDocType = doctype;
+            drnew_doc.XState = EDocState.Melnraksts;
+            drnew_doc.IDSTOREOUT = idstoreout;
+            drnew_doc.IDSTOREIN = idstorein;
+            drnew_doc.XPVNType = EPVNType.Nav_PVN;
+            drnew_doc.IDSEQ = DataTasks.GetNextIdSeq();
+            drnew_doc.EndEdit();
+            table_docs.AddM_DOCSRow(drnew_doc);
+            DataTasks.UpdateDocAcc(drnew_doc);
+
+            foreach (var dr_inv in drs_inv)
+            {
+                var dr_item = dr_inv.M_ITEMSRow;
+                var amount = Math.Abs(dr_inv.AM_DIFF);
+                var price = dr_item.LASTBUYPRICE;
+                var tprice = Math.Round(amount * price, 2, MidpointRounding.AwayFromZero);
+                var drnew_row = table_rows.NewM_ROWSRow();
+                drnew_row.BeginEdit();
+                drnew_row.IDDOC = drnew_doc.ID;
+                drnew_row.M_DOCSRow = drnew_doc;
+                drnew_row.IDITEM = dr_item.ID;
+                drnew_row.UNITS = dr_inv.IDUNITS;
+                drnew_row.IDPVNRATE = dr_item.PVNRATE;
+                drnew_row.ACC6 = dr_item.M_ITEMS_CATRow.ACC6;
+                drnew_row.ACC7 = dr_item.M_ITEMS_CATRow.ACC7;
+                drnew_row.AMOUNT = amount;
+                drnew_row.DISCOUNT = 0f;
+                drnew_row.PRICE0 = price;
+                drnew_row.PRICE = price;
+                drnew_row.TPRICE = tprice;
+                if (doctype == EDocType.Pierakstīts)
+                {
+                    drnew_row.BUYPRICE = price;
+                    drnew_row.TBUYPRICE = tprice;
+                }
+                drnew_row.EndEdit();
+                table_rows.AddM_ROWSRow(drnew_row);
+            }
+            DataTasks.UpdateIdSeq(drnew_doc);
+        }
+
+        /// <summary>
+        /// Shows only rows with a difference, or all rows.
+        /// </summary>
         public void DoFilter(bool applyfilter)
         {
             if (!applyfilter)
@@ -883,21 +1117,33 @@ namespace KlonsM.FormsM
             bsRows.Filter = "AM_DIFF <> 0";
         }
 
+        /// <summary>
+        /// Menu: compare with stock.
+        /// </summary>
         private void miCompareWithDB_Click(object sender, EventArgs e)
         {
             DoCompareWithDB();
         }
 
+        /// <summary>
+        /// Menu: approve.
+        /// </summary>
         private void miCloseDoc_Click(object sender, EventArgs e)
         {
             DoCloseDoc();
         }
 
+        /// <summary>
+        /// Menu: make write-off / write-on documents.
+        /// </summary>
         private void miMakeStoreDoc_Click(object sender, EventArgs e)
         {
             DoMakeStoreDoc();
         }
 
+        /// <summary>
+        /// Menu: toggle the "differences only" filter.
+        /// </summary>
         private void miFilterRows_Click(object sender, EventArgs e)
         {
             bool b = !miFilterRows.Checked;

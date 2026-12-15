@@ -14,6 +14,11 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Unpaid invoices at the accounting start date (F_DOCS0): account (2310, 5310 …), partner, document and
+    /// open amount with VAT; credit-side balances are entered as negative amounts. They feed the
+    /// unpaid-invoice report, so invoices issued before the start date can be matched with later payments.
+    /// </summary>
     public partial class Form_Docs0 : MyFormBaseF
     {
         public Form_Docs0()
@@ -36,6 +41,10 @@ namespace KlonsF.Forms
             return (int)Math.Round((float)w * dgvDocs0.ScaleFactor.Width, 0);
         }
 
+        /// <summary>
+        /// Borrows the journal's column widths (old int-array settings, by position). Form_Docs clears those arrays when
+        /// it saves its widths in the newer format, so after that the designer widths are used.
+        /// </summary>
         private void LoadColumnWidthsFromSettings()
         {
             int[] cw = MyData.Settings.ColumnWidths_Docs;
@@ -58,6 +67,7 @@ namespace KlonsF.Forms
             }
         }
 
+        // Full dates only (no day-only shortcut as in the journal).
         private void dgvDocs0_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex == dgcDate.Index)
@@ -76,6 +86,7 @@ namespace KlonsF.Forms
             }
         }
 
+        /// <summary>F5 / double click: picker for the account (chart of accounts) or the partner.</summary>
         private void dgvDocs0GetCellValue(object sender, int colind)
         {
             Action<string> act =
@@ -121,6 +132,7 @@ namespace KlonsF.Forms
             dgvDocs0GetCellValue(sender, e.ColumnIndex);
         }
 
+        // F5 picker, Shift+Ins new row, Ctrl+Del delete (saved at once: AutoSaveOnDelete).
         private void dgvDocs0_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvDocs0.CurrentCell == null) return;
@@ -150,6 +162,7 @@ namespace KlonsF.Forms
             bnavDocs0.SetSaveButton(tsbSave, red);
         }
 
+        /// <summary>Saves F_DOCS0 through the generated table adapter (plain INSERT/UPDATE/DELETE, no audit log).</summary>
         public override bool SaveData()
         {
             if (!dgvDocs0.EndEditX()) return false;
@@ -207,11 +220,12 @@ namespace KlonsF.Forms
             e.Cancel = !AskCanDelete();
         }
 
+        // Real ID from GEN_F_DOCS0_ID, assigned just before the row is inserted into the database.
         private void bsDocs0_MyBeforeRowInsert(MyRowUpdateEventArgs e)
         {
-            var dr = e.DataRow as klonsDataSet.Bal0Row;
+            var dr = e.DataRow as klonsDataSet.DOCS0Row;
             if (dr == null) return;
-            dr.id = (int)MyData.KlonsFQueriesTableAdapter.SP_DOCS0_ID();
+            dr.ID = (int)MyData.KlonsFQueriesTableAdapter.SP_DOCS0_ID();
         }
 
         private void bsDocs0_ListChanged(object sender, ListChangedEventArgs e)
@@ -220,11 +234,13 @@ namespace KlonsF.Forms
             SetSaveButton(bsDocs0.HasChanges());
         }
 
+        // "Pārlasīt": refills from the database, merged by key into the loaded rows (unsaved edits are not checked first).
         private void tspRefresh_Click(object sender, EventArgs e)
         {
             bsDocs0.Fill();
         }
 
+        /// <summary>Same search as Form_Docs.SearchText, on this list .</summary>
         private int SearchText(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -232,8 +248,6 @@ namespace KlonsF.Forms
             if (bsDocs0.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsDocs0.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsDocs0.Count - 1 && forward) return -1;
             var rv = bsDocs0[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);

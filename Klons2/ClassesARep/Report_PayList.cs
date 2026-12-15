@@ -12,6 +12,7 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>Printed pay lists (ReportA_MaksSar_1/2): one block per list with its rows and the total in words.</summary>
     public class Report_PayList
     {
         private KlonsData MyData => KlonsData.St;
@@ -25,6 +26,7 @@ namespace KlonsA.Classes
             RepPayLists.Add(rr);
         }
 
+        /// <summary>A list's header and rows; TPay is the amount to pay.</summary>
         public RepRowPayList MakeReport(KlonsADataSet.PAYLISTSRow dr_list, KlonsADataSet.PAYLISTS_RRow[] drs_rows)
         {
             var rrList = new RepRowPayList();
@@ -65,6 +67,7 @@ namespace KlonsA.Classes
             RepPayLists = RepPayLists.Select(d => GroupWithoutPositions(d)).ToList();
         }
 
+        /// <summary>One row per person (positions merged). The first row of each group is changed in place and keeps its Nr.</summary>
         public RepRowPayList GroupWithoutPositions(RepRowPayList rr)
         {
             var new_rr = new RepRowPayList();

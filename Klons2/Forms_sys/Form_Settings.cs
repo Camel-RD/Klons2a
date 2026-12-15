@@ -14,6 +14,10 @@ using KlonsF.Forms;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// "Kā strādāsim?" (how we will work): which posting dimensions and currency columns the finance journal
+    /// shows (PARAMS CHCOL/CHCOLCURR), salary options, backup plan and folder, font and colour theme.
+    /// </summary>
     public partial class Form_Settings : MyFormBaseF
     {
         public Form_Settings()

@@ -12,10 +12,20 @@ using Microsoft.Reporting.WinForms;
 namespace KlonsF.Classes
 {
 
+    /// <summary>
+    /// Finance report helpers: post-processing of rows returned by the SP_F_REP_* procedures into the
+    /// klonsRepDataSet tables before an .rdlc report or grid shows them (opening/closing balance columns,
+    /// combined dimension strings, cash-order texts, monthly matrices, balance-sheet line values).
+    /// </summary>
     public class ReportHelperF: KlonsLIB.Forms.ReportHelper
     {
         public klonsRepDataSet MyDataSet { get { return KlonsData.St.DataSetKlonsFRep; } }
 
+        /// <summary>
+        /// Runs a report-building action and shows any exception as a report error. Reports read the database, not
+        /// the in-memory DataSet, so the user is warned first if the journal (OPSd/OPS) holds unsaved changes –
+        /// those would be missing from the report.
+        /// </summary>
         public override bool CheckForErrors(Action act)
         {
             var t1 = KlonsData.St.DataSetKlonsF.OPSd.GetChanges();
@@ -41,6 +51,7 @@ namespace KlonsF.Classes
             return false;
         }
 
+        /// <summary>Builds the "corresponding account" text RAC,RAC2..RAC5 (all five dimensions of the other side) for posting lists.</summary>
         public void PrepareRops1a()
         {
             klonsRepDataSet.ROps1aDataTable dt = MyDataSet.ROps1a;
@@ -53,6 +64,11 @@ namespace KlonsF.Classes
                 rv.SAc1 = string.Format("{0},{1},{2},{3},{4}", rv.RAC, rv.RAC2, rv.RAC3, rv.RAC4, rv.RAC5);
             }
         }
+        /// <summary>
+        /// Prepares cash-order rows: a description combining document type/series/number, the partner (when a
+        /// separate settlement person exists) and the text; the settlement person (CLID2) – who actually paid or
+        /// received the cash – falls back to the partner when not set.
+        /// </summary>
         public void PrepareRops1aForKO()
         {
             klonsRepDataSet.ROps1aDataTable dt = MyDataSet.ROps1a;
@@ -106,6 +122,11 @@ namespace KlonsF.Classes
             }
         }
 
+        /// <summary>
+        /// Turnover rows come from SQL as opening debit/credit sums (SDb/SCr, before the period) and period
+        /// turnover (TDb/TCr). This converts them to the usual turnover-sheet columns: opening balance B0 and its
+        /// debit/credit presentation (ADb/ACr), closing balance shown on the debit or credit side (BDb/BCr).
+        /// </summary>
         public void PrepareRops2a()
         {
             klonsRepDataSet.ROps2aDataTable dt = MyDataSet.ROps2a;
@@ -272,7 +293,7 @@ namespace KlonsF.Classes
                     rv.M5 = rv.M4;
                     rv.M4 = rv.M3;
                     rv.M3 = rv.M2;
-                    rv.M4 = rv.M3;
+                    rv.M2 = rv.M1;
                     rv.M1 = rv.MT - rv.NT;
                 }
                 if (rv.ad == "A" || rv.ad == "D")

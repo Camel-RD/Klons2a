@@ -17,6 +17,7 @@ using KlonsLIB.Data;
 
 namespace KlonsP.Forms
 {
+    /// <summary>Parameters and output of the asset movement report (Report_Movement): period, filters, grouping.</summary>
     public partial class FormPRep_Movement : MyFormBaseF
     {
         public FormPRep_Movement()

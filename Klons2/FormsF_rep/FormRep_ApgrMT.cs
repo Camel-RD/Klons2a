@@ -16,6 +16,7 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>Account turnover or balances broken down by month (12 columns, TRepMT), for balance or cash-flow accounts.</summary>
     public partial class FormRep_ApgrMT : MyFormBaseF
     {
         public FormRep_ApgrMT()

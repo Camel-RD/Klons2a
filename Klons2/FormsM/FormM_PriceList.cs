@@ -16,6 +16,7 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>Price list: item prices and the stores/partner categories the list applies to.</summary>
     public partial class FormM_PriceList : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_PriceList()
@@ -37,12 +38,18 @@ namespace KlonsM.FormsM
 
         private int DecimalsInPrices = 2;
 
+        /// <summary>
+        /// The item and partner grids belong to the selected list; they are disabled while no list is selected.
+        /// </summary>
         private void CheckEnableRows()
         {
             SetControlEnabled(dgvRowsR, bsLists.Count > 0 && bsLists.Current != null);
             SetControlEnabled(dgvRowsP, bsLists.Count > 0 && bsLists.Current != null);
         }
 
+        /// <summary>
+        /// Saves lists, items and partners together: new rows get IDs from the generators first (DataTasks.SetNewIDs).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRowsR.EndEditX()) return false;
@@ -156,6 +163,9 @@ namespace KlonsM.FormsM
             SetCurrentCellValue(dgvRowsP, rt.Value);
         }
 
+        /// <summary>
+        /// The shared navigator (save/delete/new, search) works on whichever grid has focus.
+        /// </summary>
         private void dgvRowsR_Enter(object sender, EventArgs e)
         {
             bNav.BindingSource = bsRowsR;
@@ -170,6 +180,9 @@ namespace KlonsM.FormsM
             tslActiveTable.Text = "Personas";
         }
 
+        /// <summary>
+        /// Search in the item grid: only the item code and name columns are searchable.
+        /// </summary>
         private int SearchRowTextR(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -177,8 +190,6 @@ namespace KlonsM.FormsM
             if (bsRowsR.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsRowsR.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsRowsR.Count - 1 && forward) return -1;
             var rv = bsRowsR[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -223,6 +234,9 @@ namespace KlonsM.FormsM
             dgvRowsR.CurrentCell = dgvRowsR[dgvRowsR.CurrentCell.ColumnIndex, newindex];
         }
 
+        /// <summary>
+        /// Search in the partner grid: store code or store category code.
+        /// </summary>
         private int SearchRowTextP(string text, int colindex,
             int startindex = 0, bool forward = true)
         {
@@ -230,8 +244,6 @@ namespace KlonsM.FormsM
             if (bsRowsP.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsRowsP.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsRowsP.Count - 1 && forward) return -1;
             var rv = bsRowsP[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -245,10 +257,11 @@ namespace KlonsM.FormsM
                 var dr = (bsRowsP[i] as DataRowView).Row as KlonsMDataSet.M_PRICE_LISTS_PRow;
                 if (dr == null) continue;
                 val = null;
-                if (colindex == dgcPIdStore.Index)
-                    val = MyData.DataSetKlonsM.M_STORES.FindByID(dr.IDSTORE).CODE;
-                else if (colindex == dgcPIdStoreCat.Index)
-                    val = MyData.DataSetKlonsM.M_STORES_CAT.FindByID(dr.IDSTORESCAT).CODE;
+                // a row holds either a store or a store category
+                if (colindex == dgcPIdStore.Index && !dr.IsIDSTORENull())
+                    val = MyData.DataSetKlonsM.M_STORES.FindByID(dr.IDSTORE)?.CODE;
+                else if (colindex == dgcPIdStoreCat.Index && !dr.IsIDSTORESCATNull())
+                    val = MyData.DataSetKlonsM.M_STORES_CAT.FindByID(dr.IDSTORESCAT)?.CODE;
                 if (val == null) continue;
                 if (val.ToLower().Contains(text))
                 {
@@ -483,6 +496,10 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Menu "Importēt cenu lapu": sets the selected list's item prices from a pasted code/price table, adding rows for
+        /// items not yet in the list.
+        /// </summary>
         public void DoImportData()
         {
             if (bsLists.Count == 0 || bsLists.Current == null) return;
@@ -495,7 +512,8 @@ namespace KlonsM.FormsM
 
             var table_pricelist_r = MyData.DataSetKlonsM.M_PRICE_LISTS_R;
             var drs_rows = dr_list.GetM_PRICE_LISTS_RRows();
-            var dic_rowsbyid = drs_rows.ToDictionary(x => x.ID, x => x);
+            // keyed by item: the import gives item IDs
+            var dic_rowsbyid = drs_rows.GroupBy(x => x.IDITEM).ToDictionary(x => x.Key, x => x.First());
 
             foreach(var row_price in fm.Result)
             {

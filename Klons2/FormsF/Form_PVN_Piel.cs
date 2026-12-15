@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Grid view of the VAT return annex rows (documents per partner), opened from the VAT return and VAT check reports.</summary>
     public partial class Form_PVN_Piel : MyFormBaseF
     {
         public Form_PVN_Piel()

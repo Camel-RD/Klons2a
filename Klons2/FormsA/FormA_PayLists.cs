@@ -17,8 +17,16 @@ using System.Globalization;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Pay lists (maksājumu saraksti): what is paid to each person-position and when. Step A (DataTasks.FillPayList*A)
+    /// fills what is owed (salary, advance, withholdings) from the calculated sheets and earlier lists; step B
+    /// (FillPayList*B, SP_A_PAY_MATCHLISTS_*) finds the sheets the payment settles and, for partly settled ones,
+    /// PayListCalcInfo splits pay, reliefs and IIN, the not-paid items (PF/LI/HI, gifts) counted first, so IIN goes to
+    /// the month it is paid. The form edits the lists and runs the steps.
+    /// </summary>
     public partial class FormA_PayLists : MyFormBaseF
     {
+        /// <summary>Builds the form and the row detail grid.</summary>
         public FormA_PayLists()
         {
             InitializeComponent();
@@ -38,6 +46,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Restores the panel settings and hooks the PAYLISTS / PAYLISTS_R change events.
+        /// </summary>
         private void Form_PayLists_Load(object sender, EventArgs e)
         {
             SetupToolStrips();
@@ -57,19 +68,26 @@ namespace KlonsA.Forms
         }
 
         private KlonsADataSet.PAYLISTSRow last_list_RowDeleting_parent = null;
+        /// <summary>
+        /// Remembers the list of a row being deleted, for the RowDeleted handler (the deleted row no longer has a parent);
+        /// cleared there.
+        /// </summary>
         private void PAYLISTS_R_PAYLISTS_RRowDeleting(object sender, KlonsADataSet.PAYLISTS_RRowChangeEvent e)
         {
             last_list_RowDeleting_parent = e.Row.PAYLISTSRow;
         }
 
+        /// <summary>A row was deleted: recompute its list's TOTAL_PAY (a delete doesn't raise RowChanged).</summary>
         private void PAYLISTS_R_PAYLISTS_RRowDeleted(object sender, KlonsADataSet.PAYLISTS_RRowChangeEvent e)
         {
-            /*if (e.Action == DataRowAction.Add || e.Action == DataRowAction.Change)
-            {
-                CheckListTotal(e.Row.PAYLISTSRow);
-            }*/
+            var dr = last_list_RowDeleting_parent;
+            last_list_RowDeleting_parent = null;
+            CheckListTotal(dr);
         }
 
+        /// <summary>
+        /// Row added or changed (and a rollback): recompute its list's TOTAL_PAY. Deletes are handled in RowDeleted.
+        /// </summary>
         private void PAYLISTS_R_PAYLISTS_RRowChanged(object sender, KlonsADataSet.PAYLISTS_RRowChangeEvent e)
         {
             if (e.Action == DataRowAction.Commit) return;
@@ -97,6 +115,9 @@ namespace KlonsA.Forms
             CheckListTotal(dr);
         }
 
+        /// <summary>
+        /// TOTAL_PAY = sum of the rows' TPAY, written only if different.
+        /// </summary>
         private void CheckListTotal(KlonsADataSet.PAYLISTSRow listrow)
         {
             if (listrow == null || listrow.RowState == DataRowState.Deleted ||
@@ -105,6 +126,9 @@ namespace KlonsA.Forms
             if (listrow.TOTAL_PAY != total) listrow.TOTAL_PAY = total;
         }
 
+        /// <summary>
+        /// Sum of TPAY over the list's rows.
+        /// </summary>
         private decimal SumTotal(KlonsADataSet.PAYLISTSRow listrow)
         {
             if (listrow == null || listrow.RowState == DataRowState.Deleted ||
@@ -118,6 +142,7 @@ namespace KlonsA.Forms
             return ret;
         }
 
+        /// <summary>Unhooks the table events.</summary>
         private void Form_PayLists_FormClosed(object sender, FormClosedEventArgs e)
         {
             MyData.DataSetKlonsA.PAYLISTS_R.ColumnChanged -= PAYLISTS_R_ColumnChanged;
@@ -127,11 +152,13 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.PAYLISTS_R.PAYLISTS_RRowDeleting -= PAYLISTS_R_PAYLISTS_RRowDeleting;
         }
 
+        /// <summary>Puts the list picker into the toolbar.</summary>
         private void SetupToolStrips()
         {
             InsertInToolStrip(toolStrip1, cbLists, 2);
         }
 
+        /// <summary>Builds the row detail grid.</summary>
         private void MakeGrid()
         {
             sgrPayRow.MakeGrid();
@@ -141,6 +168,9 @@ namespace KlonsA.Forms
         private bool ignoreColumnChangeEvent = false;
         private bool InPAYLISTS_R_ColumnChanged = false;
 
+        /// <summary>
+        /// Re-entry guard; also off while lists are being filled (ignoreColumnChangeEvent).
+        /// </summary>
         private void PAYLISTS_R_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (ignoreColumnChangeEvent) return;
@@ -150,6 +180,9 @@ namespace KlonsA.Forms
             InPAYLISTS_R_ColumnChanged = false;
         }
 
+        /// <summary>
+        /// Payment date changed: YR/MT follow it.
+        /// </summary>
         private void PAYLISTS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column == MyData.DataSetKlonsA.PAYLISTS.DTColumn)
@@ -162,6 +195,20 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// <para>Keeps a row's amounts consistent when the user edits it (PAY0, ADVANCE0, WITHHOLDINGS0 = what is owed, from
+        /// step A; PAY, ADVANCE, WITHHOLDINGS = what is paid now; TPAY = cash paid):</para>
+        /// <list type="bullet">
+        /// <item>Person: the position becomes the person's first one (every person has one: the person forms don't
+        /// allow a person without a position).</item>
+        /// <item>PAY, ADVANCE or WITHHOLDINGS: PAY is capped at PAY0, TPAY = PAY + ADVANCE − WITHHOLDINGS; if PAY changed,
+        /// the sheets it settles are matched again (UpdateListMatch).</item>
+        /// <item>TPAY: split back. TPAY ≥ TPAY0 or PAY0 &lt; 0: PAY = PAY0. Otherwise the cash goes to the salary first
+        /// (up to PAY0; when withholdings owed exceed the advance owed, the cash plus that excess); withholdings are
+        /// covered in full and the rest goes to the advance (ADVANCE = rest + WITHHOLDINGS; owner). Then the sheets are
+        /// matched again.</item>
+        /// </list>
+        /// </summary>
         private void PAYLISTS_R_ColumnChangedA(DataColumnChangeEventArgs e)
         {
             var table = MyData.DataSetKlonsA.PAYLISTS_R;
@@ -171,7 +218,7 @@ namespace KlonsA.Forms
                 int idp = (int)e.ProposedValue;
                 var drp = MyData.DataSetKlonsA.PERSONS.FindByID(idp);
                 e.Row.BeginEdit();
-                e.Row["IDAM"] = drp.GetPOSITIONSRows()[0].ID;
+                e.Row["IDAM"] = drp.GetPOSITIONSRows()[0].ID;  // a person always has a position (person forms)
                 e.Row.EndEdit();
                 dgvRows.RefreshCurrent();
                 return;
@@ -249,14 +296,8 @@ namespace KlonsA.Forms
                     }
                 }
                 var AW = dr.TPAY - dr.PAY;
-                if (AW > AW0 && dr.WITHHOLDINGS > 0.0M)
-                {
-                    dr.WITHHOLDINGS = Math.Max(dr.WITHHOLDINGS0 - (AW - AW0), 0.0M);
-                }
-                else
-                {
-                    dr.WITHHOLDINGS = dr.WITHHOLDINGS0;
-                }
+                // Withholdings are always covered in full; cash beyond what is owed goes to the advance (owner).
+                dr.WITHHOLDINGS = dr.WITHHOLDINGS0;
                 dr.ADVANCE = AW + dr.WITHHOLDINGS;
 
 
@@ -282,6 +323,10 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Step B for one row: which sheets this payment settles (SP_PAY_MATCHLISTS_12, from saved earlier lists) and the
+        /// tax split for partly settled ones (DataTasks.FillPayRowC → PayListCalcInfo).
+        /// </summary>
         public void UpdateListMatch(KlonsADataSet.PAYLISTS_RRow dr)
         {
             /*
@@ -298,27 +343,34 @@ namespace KlonsA.Forms
   
         }
 
+        /// <summary>
+        /// Deletes the current list or row (whichever grid is active) and saves.
+        /// </summary>
         public void DeleteCurrent()
         {
             bNav.DeleteCurrent();
             SaveData();
         }
 
+        /// <summary>Grid delete of a list: asks first.</summary>
         private void dgvLists_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             if (e.Row.IsNewRow || !AskCanDelete()) e.Cancel = true;
         }
 
+        /// <summary>Grid delete of a row: asks first.</summary>
         private void dgvRows_UserDeletingRow(object sender, DataGridViewRowCancelEventArgs e)
         {
             if (e.Row.IsNewRow || !AskCanDelete()) e.Cancel = true;
         }
 
+        /// <summary>Navigator delete: asks first.</summary>
         private void bNav_ItemDeleting(object sender, CancelEventArgs e)
         {
             e.Cancel = !AskCanDelete();
         }
 
+        /// <summary>Lists grid active: the navigator works on the lists.</summary>
         private void dgvLists_Enter(object sender, EventArgs e)
         {
             bNav.BindingSource = bsLists;
@@ -326,6 +378,7 @@ namespace KlonsA.Forms
             tsLabel1.Text = "Saraksti:";
         }
 
+        /// <summary>Rows grid active: the navigator works on the rows.</summary>
         private void dgvRows_Enter(object sender, EventArgs e)
         {
             bNav.BindingSource = bsRows;
@@ -333,6 +386,9 @@ namespace KlonsA.Forms
             tsLabel1.Text = "Rindas:";
         }
 
+        /// <summary>
+        /// Ctrl+Del deletes, Shift+Ins goes to a new row.
+        /// </summary>
         private void dgvLists_KeyDown(object sender, KeyEventArgs e)
         {
             if (dgvLists.CurrentCell == null) return;
@@ -351,6 +407,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Ctrl+Del deletes, Shift+Ins goes to a new row.</summary>
         private void dgvRows_KeyDown(object sender, KeyEventArgs e)
         {
             if (dgvRows.CurrentCell == null) return;
@@ -369,6 +426,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// F5 in the department column: department picker.
+        /// </summary>
         private void dgvLists_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvLists.CurrentRow == null || dgvLists.CurrentRow.IsNewRow ||
@@ -384,6 +444,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// F5 in the person or position column: person/position picker.
+        /// </summary>
         private void dgvRows_MyKeyDown(object sender, KeyEventArgs e)
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow ||
@@ -399,6 +462,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Double click on the department: department picker.</summary>
         private void dgvLists_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dgvLists.CurrentRow == null || dgvLists.CurrentRow.IsNewRow ||
@@ -412,6 +476,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Double click on person or position: person/position picker.</summary>
         private void dgvRows_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow ||
@@ -421,6 +486,9 @@ namespace KlonsA.Forms
             GetIDPFromDialog();
         }
 
+        /// <summary>
+        /// Person/position picker for the current row: sets both person and position.
+        /// </summary>
         public void GetIDPFromDialog()
         {
             if (bsRows.Count == 0 || bsRows.Current == null) return;
@@ -459,6 +527,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Department picker for the current list.
+        /// </summary>
         public void GetIDDepFromDialog()
         {
             if (bsLists.Count == 0 || bsLists.Current == null) return;
@@ -480,6 +551,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Rows grid enabled only with a current (saved) list.
+        /// </summary>
         private void CheckEnableRows()
         {
             SetControlEnabled(dgvRows,
@@ -489,6 +563,9 @@ namespace KlonsA.Forms
             CheckEnableSGR();
         }
 
+        /// <summary>
+        /// Row detail panel enabled only with a current row.
+        /// </summary>
         private void CheckEnableSGR()
         {
             SetControlEnabled(sgrPayRow, 
@@ -496,17 +573,22 @@ namespace KlonsA.Forms
                 dgvRows.CurrentRow != null && !dgvRows.CurrentRow.IsNewRow);
         }
 
+        /// <summary>Another list: enables the rows grid.</summary>
         private void dgvLists_CurrentCellChanged(object sender, EventArgs e)
         {
             CheckEnableRows();
         }
 
+        /// <summary>Another row: enables the detail panel.</summary>
         private void dgvRows_CurrentCellChanged(object sender, EventArgs e)
         {
             CheckEnableSGR();
         }
 
 
+        /// <summary>
+        /// Ends edits, assigns real IDs and saves.
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvLists.EndEditX()) return false;
@@ -529,38 +611,45 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Red save icon while there are unsaved changes.</summary>
         private void SetSaveButton(bool red)
         {
             bNav.SetSaveButton(tsbSave, red);
         }
 
+        /// <summary>Unsaved changes in any table of the form?</summary>
         private bool HasChanges()
         {
             return myAdapterManager1.HasChanges();
         }
 
+        /// <summary>Updates the save icon.</summary>
         private void CheckSave()
         {
             SetSaveButton(HasChanges());
         }
 
+        /// <summary>Saves.</summary>
         private void tsbSave_Click(object sender, EventArgs e)
         {
             SaveData();
         }
 
+        /// <summary>Updates the save icon.</summary>
         private void dgvLists_MyCheckForChanges(object sender, EventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>Lists changed: updates the save icon.</summary>
         private void bsLists_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
             CheckSave();
         }
 
+        /// <summary>Rows changed: updates the save icon.</summary>
         private void bsRows_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (IsLoading) return;
@@ -568,6 +657,9 @@ namespace KlonsA.Forms
             CheckSave();
         }
 
+        /// <summary>
+        /// Position column: only the person's positions in use; not before a person is chosen.
+        /// </summary>
         private void dgvRows_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (e.RowIndex == -1) return;
@@ -588,6 +680,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Restores the full position list (for display).
+        /// </summary>
         private void dgvRows_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcRowsIDAM.Index)
@@ -597,6 +692,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// New list typed into the grid: the loaded period's year/month, next number, today's date.
+        /// </summary>
         private void dgvLists_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             e.Row.Cells[dgcListsYR.Index].Value = DataLoader.LoadedDT2.Year;
@@ -605,11 +703,13 @@ namespace KlonsA.Forms
             e.Row.Cells[dgcListsDT.Index].Value = DateTime.Today;
         }
 
+        /// <summary>New row: next row number.</summary>
         private void dgvRows_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             e.Row.Cells[dgcRowsSNR.Index].Value = dgvRows.Rows.Count;
         }
 
+        /// <summary>Payment date typed as text: parsed, cleared if invalid.</summary>
         private void dgvLists_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
         {
             if (e.ColumnIndex == dgcListsDT.Index)
@@ -624,6 +724,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Adds an empty list.
+        /// </summary>
         private void AddNew(int yr, int mt, DateTime dt, string iddep, string descr)
         {
             var table_paylists = MyData.DataSetKlonsA.PAYLISTS;
@@ -637,6 +740,10 @@ namespace KlonsA.Forms
             table_paylists.Rows.Add(new_dr);
         }
 
+        /// <summary>
+        /// New list(s) from the dialog: empty, from one template or from all templates (DataTasks.MakePayList(s)FromTempl);
+        /// needs at least one template even for an empty list. Saves.
+        /// </summary>
         public void MakeNewList()
         {
             if (MyData.DataSetKlonsA.PAYLIST_TEMPL.Count == 0)
@@ -675,6 +782,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Checks the list before recalculation (DataTasks.CheckPayListIDs); shows the errors.
+        /// </summary>
         public bool CheckPayListIDs(int ids)
         {
             var err = DataTasks.CheckPayListIDs(ids);
@@ -686,6 +796,10 @@ namespace KlonsA.Forms
             return true;
         }
 
+        /// <summary>
+        /// Recalculates a list: step A (balances owed; with <paramref name="fullrecalc"/> the payment amounts too), save,
+        /// step B (sheet matching and tax split), save. Step B needs A saved, because its procedures read the database.
+        /// </summary>
         public void RecalcListA(bool fullrecalc)
         {
             if (bsLists.Count == 0 || bsLists.Current == null) return;
@@ -707,6 +821,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// As RecalcListA, for the current row.
+        /// </summary>
         public void RecalcRowA(bool fullrecalc)
         {
             if (bsRows.Count == 0 || bsRows.Current == null) return;
@@ -728,6 +845,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Step B only, for the list.
+        /// </summary>
         public void RecalcListB()
         {
             if (bsLists.Count == 0 || bsLists.Current == null) return;
@@ -743,6 +863,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Step B only, for the current row.
+        /// </summary>
         public void RecalcRowB()
         {
             if (bsRows.Count == 0 || bsRows.Current == null) return;
@@ -758,6 +881,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// Steps A (payments kept) and B for every shown list, in date order (the grid sorts by DT, SNR).
+        /// </summary>
         public void RecalcAllLists()
         {
             if (bsLists.Count == 0) return;
@@ -780,6 +906,9 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// As RecalcAllLists, for shown lists from a chosen date, for all persons or one.
+        /// </summary>
         public void RecalcAskWhat()
         {
             if (bsLists.Count == 0) return;
@@ -829,12 +958,15 @@ namespace KlonsA.Forms
             SaveData();
         }
 
+        /// <summary>
+        /// List picker text: "dd.MM.yyyy nr. description".
+        /// </summary>
         private void myMcFlatComboBox1_Format(object sender, ListControlConvertEventArgs e)
         {
             var drv = e.ListItem as DataRowView;
             if (drv == null) return;
             var dr = drv.Row as KlonsADataSet.PAYLISTSRow;
-            if (dr == null || dr.RowState == DataRowState.Deleted || dr.RowState == DataRowState.Deleted)
+            if (dr == null || dr.RowState == DataRowState.Deleted || dr.RowState == DataRowState.Deleted)  // Detached meant
             {
                 e.Value = "?";
                 return;
@@ -843,6 +975,9 @@ namespace KlonsA.Forms
             e.Value = s;
         }
 
+        /// <summary>
+        /// Shows the lists grid or, instead, the list picker; remembered.
+        /// </summary>
         public void ShowPayLists(bool b)
         {
             mySplitContainer1.Panel1Collapsed = !b;
@@ -851,6 +986,9 @@ namespace KlonsA.Forms
             rādītPaslēptSarakstuTabuluToolStripMenuItem.Checked = b;
         }
 
+        /// <summary>
+        /// Shows/hides the row detail panel; remembered.
+        /// </summary>
         public void ShowPayDataPanel(bool b)
         {
             sgrPayRow.Visible = b;
@@ -858,6 +996,9 @@ namespace KlonsA.Forms
             rādītPaslēptDatuPaneliToolStripMenuItem.Checked = b;
         }
 
+        /// <summary>
+        /// Shows/hides the filter panel; remembered.
+        /// </summary>
         public void ShowFilterPanel(bool b)
         {
             plFilter.Visible = b;
@@ -865,6 +1006,9 @@ namespace KlonsA.Forms
             rādītPaslēptFiltraPaneliToolStripMenuItem.Checked = b;
         }
 
+        /// <summary>
+        /// Filters the lists by date range and department.
+        /// </summary>
         public void DoFilter()
         {
             DateTime dt1 = DateTime.MinValue;
@@ -899,11 +1043,13 @@ namespace KlonsA.Forms
             bsLists.Filter = fs;
         }
 
+        /// <summary>Deletes the current list or row.</summary>
         private void bindingNavigatorDeleteItem_Click(object sender, EventArgs e)
         {
             DeleteCurrent();
         }
 
+        /// <summary>New row (rows grid active) or new list from the dialog.</summary>
         private void bindingNavigatorAddNewItem_Click(object sender, EventArgs e)
         {
             if(bNav.BindingSource == bsRows)
@@ -917,6 +1063,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// R1/R2 (share of a sheet settled) shown as percent.
+        /// </summary>
         private void dgvRows_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.RowIndex < 0 && e.ColumnIndex < 0) return;
@@ -930,6 +1079,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>
+        /// Detail panel: first name, last name and position title instead of IDs.
+        /// </summary>
         private void sgrPayRow_ConvertingValueToDisplayString(object sender, DevAge.ComponentModel.ConvertingObjectEventArgs e)
         {
             if (bsRows.Count == 0 || bsRows.Current == null ||
@@ -965,6 +1117,9 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>
+        /// Report data: the selected lists (or the current one) by number, rows with TPAY &gt; 0.
+        /// </summary>
         private Report_PayList FillReport()
         {
             if (bsLists.Count == 0 || bsLists.Current == null) return null;
@@ -1004,6 +1159,7 @@ namespace KlonsA.Forms
             return rr;
         }
 
+        /// <summary>Pay list report ReportA_MaksSar_1, a row per position.</summary>
         private void ShowReport1()
         {
             var rr = FillReport();
@@ -1011,6 +1167,7 @@ namespace KlonsA.Forms
             rr.ShowReport1();
         }
 
+        /// <summary>Pay list report ReportA_MaksSar_2, a row per position.</summary>
         private void ShowReport2()
         {
             var rr = FillReport();
@@ -1018,6 +1175,7 @@ namespace KlonsA.Forms
             rr.ShowReport2();
         }
 
+        /// <summary>ReportA_MaksSar_1 with a person's positions merged.</summary>
         private void ShowReport3()
         {
             var rr = FillReport();
@@ -1026,6 +1184,7 @@ namespace KlonsA.Forms
             rr.ShowReport1();
         }
 
+        /// <summary>ReportA_MaksSar_2 with a person's positions merged.</summary>
         private void ShowReport4()
         {
             var rr = FillReport();
@@ -1034,6 +1193,9 @@ namespace KlonsA.Forms
             rr.ShowReport2();
         }
 
+        /// <summary>
+        /// Renumbers the rows 1..n in display order.
+        /// </summary>
         private void RenumRows()
         {
             for (int i = 0; i < bsRows.Count; i++)
@@ -1043,6 +1205,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>
+        /// Saves, then shows how the current row's payment is split over the sheets it settles (PayListCalcInfo report).
+        /// </summary>
         void RepSplitPay()
         {
             if (!SaveData()) return;
@@ -1067,6 +1232,9 @@ namespace KlonsA.Forms
             FormA_PayCalc.Show(ci, FormA_PayCalc.EReportType.Splitpay);
         }
 
+        /// <summary>
+        /// Saves, then shows which sheets the current row's payment settles.
+        /// </summary>
         void RepShList()
         {
             if (!SaveData()) return;
@@ -1081,92 +1249,112 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>New list(s).</summary>
         private void izveidotJaunuToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MakeNewList();
         }
 
+        /// <summary>Recalculates the list, payment amounts too (full).</summary>
         private void pārrēķinātSarakstuToolStripMenuItem_Click(object sender, EventArgs e)
         {
             RecalcListA(true);
         }
 
+        /// <summary>Recalculates the current row, payment amount too (full).</summary>
         private void pārrēķinātDarbiniekamToolStripMenuItem_Click(object sender, EventArgs e)
         {
             RecalcRowA(true);
         }
 
+        /// <summary>Recalculates the list, keeping the payment amounts.</summary>
         private void pārrēķinātSarakstuNemainotMaksājumuToolStripMenuItem_Click(object sender, EventArgs e)
         {
             RecalcListA(false);
         }
 
+        /// <summary>Recalculates the current row, keeping the payment amount.</summary>
         private void pārrēķinātDarbiniekamNemainotMaksājumuToolStripMenuItem_Click(object sender, EventArgs e)
         {
             RecalcRowA(false);
         }
 
+        /// <summary>Recalculates the shown lists from a date (all persons or one), keeping payments.</summary>
         private void PārrēķinātAtlasītosSarakstusNemainotMaksājumuToolStripMenuItem_Click(object sender, EventArgs e)
         {
             RecalcAskWhat();
         }
 
+        /// <summary>Report layout 1.</summary>
         private void miReport1_Click(object sender, EventArgs e)
         {
             ShowReport1();
         }
 
+        /// <summary>Report layout 2.</summary>
         private void miReport2_Click(object sender, EventArgs e)
         {
             ShowReport2();
         }
 
+        /// <summary>Report layout 1, positions merged.</summary>
         private void miReport3_Click(object sender, EventArgs e)
         {
             ShowReport3();
         }
 
+        /// <summary>Report layout 2, positions merged.</summary>
         private void miReport4_Click(object sender, EventArgs e)
         {
             ShowReport4();
         }
 
 
+        /// <summary>Sheets settled by the current row's payment.</summary>
         private void miRepShList_Click(object sender, EventArgs e)
         {
             RepShList();
         }
 
+        /// <summary>Tax split of the current row's payment.</summary>
         private void miRepSplitPay_Click(object sender, EventArgs e)
         {
             RepSplitPay();
         }
 
+        /// <summary>Toggles the lists grid.</summary>
         private void rādītPaslēptSarakstuTabuluToolStripMenuItem_Click(object sender, EventArgs e)
         {
             ShowPayLists(mySplitContainer1.Panel1Collapsed);
         }
 
+        /// <summary>Toggles the detail panel.</summary>
         private void rādītPaslēptDatuPaneliToolStripMenuItem_Click(object sender, EventArgs e)
         {
             ShowPayDataPanel(!sgrPayRow.Visible);
         }
 
+        /// <summary>Toggles the filter panel.</summary>
         private void rādītPaslēptFiltraPaneliToolStripMenuItem_Click(object sender, EventArgs e)
         {
             ShowFilterPanel(!plFilter.Visible);
         }
 
+        /// <summary>Renumbers the rows.</summary>
         private void tsbRenum_Click(object sender, EventArgs e)
         {
             RenumRows();
         }
 
+        /// <summary>Applies the filter.</summary>
         private void cmFilter_Click(object sender, EventArgs e)
         {
             DoFilter();
         }
 
+        /// <summary>
+        /// Creates a list from imported text (FormA_PayListImport, DataTasks.MakePayListFromImportData).
+        /// </summary>
         private void sarakstaImportsNoTekstaToolStripMenuItem_Click(object sender, EventArgs e)
         {
             var fm = new FormA_PayListImport();

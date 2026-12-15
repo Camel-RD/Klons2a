@@ -17,6 +17,10 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Stores and partners in one list (M_STORES): own warehouses as well as customers and suppliers, with
+    /// category (default price/discount lists), VAT type, registration numbers, accounts, addresses, contacts.
+    /// </summary>
     public partial class FormM_Stores : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_Stores()
@@ -71,6 +75,10 @@ namespace KlonsM.FormsM
         private string FilterText = null;
 
 
+        /// <summary>
+        /// Picker: opens the list as a dialog positioned on <paramref name="code"/>, optionally filtered to one store type
+        /// (the "not set" row ID 1 always stays visible); returns the chosen store's code or null on cancel.
+        /// </summary>
         public static string GetStoreCode(string code, EStoreType storetypefilter = EStoreType.Nenoteikts)
         {
             var fm = new FormM_Stores();
@@ -86,6 +94,9 @@ namespace KlonsM.FormsM
             return fm.SelectedCode;
         }
 
+        /// <summary>
+        /// Picker by code; returns the chosen store's ID (see GetStoreCode).
+        /// </summary>
         public static int? GetStoreId(string code, EStoreType storetypefilter = EStoreType.Nenoteikts)
         {
             var fm = new FormM_Stores();
@@ -101,6 +112,9 @@ namespace KlonsM.FormsM
             return fm.SelectedValueInt;
         }
 
+        /// <summary>
+        /// Picker positioned on a store ID; returns the chosen store's ID.
+        /// </summary>
         public static int? GetStoreId(int? idstore, EStoreType storetypefilter = EStoreType.Nenoteikts)
         {
             var fm = new FormM_Stores();
@@ -116,6 +130,10 @@ namespace KlonsM.FormsM
             return fm.SelectedValueInt;
         }
 
+        /// <summary>
+        /// Ctrl+Enter / double click on the code: saves pending edits first (a new store gets its ID on save),
+        /// then returns the current row as the dialog result.
+        /// </summary>
         private void SelectCurrent()
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow) return;
@@ -141,6 +159,9 @@ namespace KlonsM.FormsM
             DoFilterA();
         }
 
+        /// <summary>
+        /// Applies the type filter (TP, always keeping the "not set" placeholder row ID 1) and the text filter (name or address).
+        /// </summary>
         public void DoFilterA()
         {
             if (FilterStoreType == -1 && string.IsNullOrEmpty(FilterText))
@@ -152,6 +173,7 @@ namespace KlonsM.FormsM
             if (FilterStoreType > -1)
                 fb.AddFilterPart($"TP = {FilterStoreType} OR ID = 1");
             if (!string.IsNullOrEmpty(FilterText))
+                // The text goes into the filter expression unescaped: a quote or [ ] * in it makes the filter fail.
                 fb.AddFilterPart($"NAME LIKE '*{FilterText}*' OR ADDR LIKE '*{FilterText}*'");
             bsStores.Filter = fb.FilterString;
         }
@@ -163,8 +185,6 @@ namespace KlonsM.FormsM
             if (bsStores.Count == 0) return -1;
             if (startindex < 0 || startindex >= bsStores.Count) return -1;
             if (string.IsNullOrEmpty(text)) return -1;
-            if (startindex == 0 && !forward) return -1;
-            if (startindex == bsStores.Count - 1 && forward) return -1;
             var rv = bsStores[startindex] as DataRowView;
             if (rv == null) return -1;
             int colnr = rv.Row.Table.Columns.IndexOf(propname);
@@ -249,6 +269,9 @@ namespace KlonsM.FormsM
             return FormM_StoreTypes.GetStoreTypeId(code);
         }
 
+        /// <summary>
+        /// Store category picker (price and discount lists are attached to categories); <paramref name="code"/> is not used.
+        /// </summary>
         public int? GetStoreCatId(string code)
         {
             return FormM_StoresCat.GetStoresCatId();
@@ -297,6 +320,10 @@ namespace KlonsM.FormsM
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// F4/double click on an account column: account picker limited to the column's kind: ACC21 stock account,
+        /// ACC23 receivable, ACC53 payable. These are the accounts DataTasks.UpdateDocAcc and PVNCalc use for the store.
+        /// </summary>
         public void GetAccountCode()
         {
             if (!CanEditCurrentCell()) return;
@@ -338,6 +365,9 @@ namespace KlonsM.FormsM
             SetCurrentCellValue(rt.Value);
         }
 
+        /// <summary>
+        /// Saves the list: new rows get IDs from the generators first (DataTasks.SetNewIDs).
+        /// </summary>
         public override bool SaveData()
         {
             if (!dgvRows.EndEditX()) return false;
@@ -375,6 +405,10 @@ namespace KlonsM.FormsM
             SaveData();
         }
 
+        /// <summary>
+        /// Row ID 1 is the "not set" placeholder (code ".?", name "Nenoteikts") referenced by documents without a store;
+        /// it can't be edited or deleted.
+        /// </summary>
         private bool IsRow0(int rownr)
         {
             if (rownr == dgvRows.NewRowIndex) return false;
@@ -589,6 +623,9 @@ namespace KlonsM.FormsM
             tsbFind.Text = "";
         }
 
+        /// <summary>
+        /// A new row gets the store type the list is filtered by.
+        /// </summary>
         private void dgvRows_DefaultValuesNeeded(object sender, DataGridViewRowEventArgs e)
         {
             if (FilterStoreType > -1)
@@ -597,6 +634,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Current stock of the store (FormM_StoreCurrentStock).
+        /// </summary>
         public void ShowAktuālieAtlikumi()
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow) return;
@@ -605,6 +645,9 @@ namespace KlonsM.FormsM
             frm.MakeReport(dr_store.ID);
         }
 
+        /// <summary>
+        /// Delivery addresses, contacts, bank accounts and vehicles are child lists of a store (not for the placeholder row).
+        /// </summary>
         public void ShowAddresses()
         {
             if (dgvRows.CurrentRow == null || dgvRows.CurrentRow.IsNewRow) return;

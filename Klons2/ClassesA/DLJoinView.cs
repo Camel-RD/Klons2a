@@ -12,16 +12,27 @@ using KlonsF.Classes;
 namespace KlonsA.Classes
 {
     [ToolboxItem(true)]
+    /// <summary>
+    /// Data source of the timesheet grid (FormA_TimeSheet, also Report_TimeSheet1): the TIMESHEET rows of one
+    /// timesheet grouped by person-position, with names and the plan rows. It also adds, edits and deletes a
+    /// person-position's TIMESHEET_LISTS_R and TIMESHEET rows from the edit dialog.
+    /// </summary>
     public class DLJoinView : JoinView
     {
         public KlonsData MyData { get { return KlonsData.St; } }
 
+        /// <summary>
+        /// View over TIMESHEET; each grid row carries an AddToDLJoinViewRow with the timesheet-list row and captions.
+        /// </summary>
         public DLJoinView()
         {
             this.Table = KlonsData.St.DataSetKlonsA.TIMESHEET;
             this.AddedObjectType = typeof(AddToDLJoinViewRow);
         }
 
+        /// <summary>
+        /// Designer constructor.
+        /// </summary>
         public DLJoinView(System.ComponentModel.IContainer container) : this() {
             if (container == null)
                 throw new ArgumentNullException("container");
@@ -29,6 +40,11 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Fills the view for one timesheet: for each person-position row its own TIMESHEET rows (fact, night, overtime,
+        /// individual plan) and, for a fixed plan, the shared plan rows of that plan and month. The rows of one
+        /// person-position form a TimeSheetJoinViewRowSet.
+        /// </summary>
         public void MakeList(KlonsADataSet.TIMESHEET_LISTSRow dr_sar)
         {
             ClearList();
@@ -104,6 +120,17 @@ namespace KlonsA.Classes
             AddFrom(jr_list);
         }
 
+        /// <summary>
+        /// <para>Adds a person-position to the timesheet (FormA_TimeSheet): the TIMESHEET_LISTS_R row and its TIMESHEET
+        /// rows, and shows them. Refused if the person-position already has a row in this month.</para>
+        /// <list type="bullet">
+        /// <item>Plan: individual → copies of the plan's rows (hours V1..V31 and day codes D1..D31), as
+        /// PlanIndividualDay/Night; fixed → the shared plan rows are only shown.</item>
+        /// <item>An empty fact row, plus night and overtime fact rows if asked for.</item>
+        /// </list>
+        /// <para>The NIGHT flag and the night fact row both follow <paramref name="night"/>, as in EditCurrent. The individual
+        /// plan copies get no IDP, unlike those made by EditCurrent.</para>
+        /// </summary>
         public string AddNew(KlonsADataSet.TIMESHEET_LISTSRow dr_sar, out int id,
             int snr, int idp, int idam, int idpl, bool plind, bool night, bool overtime)
         {
@@ -155,7 +182,7 @@ namespace KlonsA.Classes
             new_dr_sar_r.IDPL = idpl;
             new_dr_sar_r.SNR = (short)snr;
             new_dr_sar_r.XPlanType = plind ? EPlanType.Individual : EPlanType.Fixed;
-            new_dr_sar_r.NIGHT = dr_pl.NIGHT;
+            new_dr_sar_r.NIGHT = (short)(night ? 1 : 0);
             new_dr_sar_r.OVERTIME = (short)(overtime ? 1 : 0);
 
             table_sar_r.Rows.Add(new_dr_sar_r);
@@ -293,6 +320,10 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// Extra data of a grid row: the TIMESHEET_LISTS_R row (its columns readable by name, null once deleted) and the
+    /// person/position captions.
+    /// </summary>
     public class AddToDLJoinViewRow
     {
         public KlonsADataSet.TIMESHEET_LISTS_RRow DRV = null;
@@ -327,6 +358,9 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// The grid rows of one person-position, by kind: plan, plan night, fact, fact night, overtime.
+    /// </summary>
     public class TimeSheetJoinViewRowSet
     {
         public TimeSheetJoinViewRow Plan = null;
@@ -344,6 +378,9 @@ namespace KlonsA.Classes
             FactOvertime = null;
         }
 
+        /// <summary>
+        /// Puts the row in its slot by TIMESHEET.KIND1 (group and individual plan rows share the plan slots).
+        /// </summary>
         public void SetRow(TimeSheetJoinViewRow row)
         {
             switch (row.XRow.XKind1)
@@ -369,6 +406,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A grid row: one TIMESHEET row plus its person-position's extra data and row set.
+    /// </summary>
     public class TimeSheetJoinViewRow : JoinViewRow
     {
         public KlonsData MyData { get { return KlonsData.St; } }
@@ -384,6 +424,20 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// <para>Applies the edit dialog to this row's person-position: person, position, number, plan, individual plan,
+        /// night and overtime. Refused if the new person-position already has a row this month. Then:</para>
+        /// <list type="bullet">
+        /// <item>night or overtime off: their rows are deleted (night: also an individual plan night row);</item>
+        /// <item>individual → fixed: the individual plan rows are deleted; fixed → individual or another plan: the shared
+        /// plan rows are removed from the view (not deleted) and the new plan's rows shown or copied;</item>
+        /// <item>night or overtime on: new empty fact rows; for a row that already has an individual plan also a plan night
+        /// row copied from the plan's night row, if there is none (a row switching to an individual plan gets it from
+        /// the plan copy below); all new rows are shown;</item>
+        /// <item>individual plan kept and another plan chosen: the individual plan rows are reloaded from the new plan
+        /// (day from day, night from night) and point to it (IDP).</item>
+        /// </list>
+        /// </summary>
         public string EditCurrent(int snr, int idp, int idam, int idpl, bool plind, bool night, bool overtime)
         {
             string er = "OK";
@@ -550,7 +604,7 @@ namespace KlonsA.Classes
                 if (RowSet.PlanNight != null &&
                     RowSet.PlanNight.XRow.XKind1 == EKind1.PlanGroupaNight)
                 {
-                    RowSet.PlanNight.RemoveFromView();
+                    RowSet.PlanNight.RemoveFromView();  // shared plan row: only taken out of the view
                     RowSet.PlanNight = null;
                 }
             }
@@ -586,7 +640,9 @@ namespace KlonsA.Classes
 
                 table_darba_laiks.Rows.Add(new_dr_darba_laiks);
 
-                if (plind)
+                act_add_row(new_dr_darba_laiks);
+
+                if (plind && cur_plind)
                 {
                     bool have_it = table_darba_laiks.WhereX(d =>
                         !d.IsIDLNull() &&
@@ -596,21 +652,32 @@ namespace KlonsA.Classes
 
                     if (!have_it)
                     {
-                        new_dr_darba_laiks = table_darba_laiks.NewTIMESHEETRow();
-                        new_dr_darba_laiks.IDL = dr_sar_r.ID;
-                        new_dr_darba_laiks.SNR = (short)snr;
-                        new_dr_darba_laiks.IDP = idpl;
-                        new_dr_darba_laiks.XKind1 = EKind1.PlanIndividualNight;
-                        new_dr_darba_laiks.YR = yr;
-                        new_dr_darba_laiks.MT = mt;
-                        new_dr_darba_laiks.PERID = idp;
-                        new_dr_darba_laiks.AMID = idam;
+                        var new_dr_pl_night = table_darba_laiks.NewTIMESHEETRow();
+                        new_dr_pl_night.IDL = dr_sar_r.ID;
+                        new_dr_pl_night.SNR = (short)snr;
+                        new_dr_pl_night.IDP = idpl;
+                        new_dr_pl_night.XKind1 = EKind1.PlanIndividualNight;
+                        new_dr_pl_night.YR = yr;
+                        new_dr_pl_night.MT = mt;
+                        new_dr_pl_night.PERID = idp;
+                        new_dr_pl_night.AMID = idam;
 
-                        table_darba_laiks.Rows.Add(new_dr_darba_laiks);
+                        // planned night hours from the plan's night row (as AddNew and the individual plan copy do)
+                        var dr_pl_night = table_darba_laiks.WhereX(d =>
+                            d.IsIDLNull() &&
+                            !d.IsIDPNull() &&
+                            d.IDP == idpl &&
+                            d.YR == yr &&
+                            d.MT == mt &&
+                            d.XKind1 == EKind1.PlanGroupaNight
+                        ).FirstOrDefault();
+                        if (dr_pl_night != null)
+                            act_copy_darba_laiks_row_data(dr_pl_night, new_dr_pl_night);
+
+                        table_darba_laiks.Rows.Add(new_dr_pl_night);
+                        act_add_row(new_dr_pl_night);
                     }
                 }
-
-                act_add_row(new_dr_darba_laiks);
             }
 
             // add overtime
@@ -647,7 +714,7 @@ namespace KlonsA.Classes
                     new_dr_darba_laiks_plans_r.IDL = dr_sar_r.ID;
                     new_dr_darba_laiks_plans_r.YR = yr;
                     new_dr_darba_laiks_plans_r.MT = mt;
-                    new_dr_darba_laiks_plans_r.IDP = dr_sar_r.IDPL;
+                    new_dr_darba_laiks_plans_r.IDP = idpl;
                     new_dr_darba_laiks_plans_r.SNR = (short)snr;
 
                     act_copy_darba_laiks_row_data(dr_p, new_dr_darba_laiks_plans_r);
@@ -670,13 +737,13 @@ namespace KlonsA.Classes
 
             _view.AddFrom(jr_add_list);
 
-            //update ind plan
-            if (idpl != dr_sar_r.IDPL && plind)
+            //update ind plan: reload the individual plan from the new plan
+            if (idpl != dr_sar_r.IDPL && plind && cur_plind)
             {
                 var drs_pl_cur = table_darba_laiks.WhereX(d =>
-                    !d.IsIDPNull() &&
                     !d.IsIDLNull() &&
-                    d.IDL == id
+                    d.IDL == id &&
+                    (d.XKind1 == EKind1.PlanIndividualDay || d.XKind1 == EKind1.PlanIndividualNight)
                 ).ToArray();
 
                 var drs_pl_new = table_darba_laiks.WhereX(d =>
@@ -689,13 +756,17 @@ namespace KlonsA.Classes
 
                 foreach (var dr_pl_cur in drs_pl_cur)
                 {
+                    var groupkind = dr_pl_cur.XKind1 == EKind1.PlanIndividualDay ?
+                        EKind1.PlanGroupDay : EKind1.PlanGroupaNight;
                     var dr_pl_new = drs_pl_new.Where(d =>
                         d.RowState != DataRowState.Deleted &&
-                        d.KIND1 == dr_pl_cur.KIND1
+                        d.XKind1 == groupkind
                     ).FirstOrDefault();
 
                     if (dr_pl_new == null) continue;
-                    act_copy_darba_laiks_row_data(dr_pl_cur, dr_pl_new);
+                    act_copy_darba_laiks_row_data(dr_pl_new, dr_pl_cur);
+                    dr_pl_cur.K1 = dr_pl_cur.SumV();
+                    if (dr_pl_cur.IsIDPNull() || dr_pl_cur.IDP != idpl) dr_pl_cur.IDP = idpl;
                 }
             }
 
@@ -716,6 +787,10 @@ namespace KlonsA.Classes
             return er;
         }
 
+        /// <summary>
+        /// Deletes the person-position: its own TIMESHEET rows and the TIMESHEET_LISTS_R row; the shared plan rows are
+        /// only removed from the view.
+        /// </summary>
         public void DeleteRowSet()
         {
             var dr_sar_r = XObj.DRV;

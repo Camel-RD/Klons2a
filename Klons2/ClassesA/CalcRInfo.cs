@@ -9,13 +9,29 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Tax situation of one person for a calculation period: statutory rates valid in the period (A_RATES:
+    /// social insurance employer/employee, IIN rates, threshold), pensioner/tax-book status and IIN reliefs
+    /// (untaxed minimum, dependants, disability, repressed persons, national resistance participants …) from the
+    /// person's time-versioned tax data (A_PERSONS_R, A_UNTAXED_MIN). When these change inside the month the
+    /// period is split into sub-periods (CalcRRow) and reliefs are divided between them (ExDivided).
+    /// </summary>
     public class CalcRInfo
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// Report mode: fill the per-relief rows (Cr*) and ReportRows for the calculation report.
+        /// </summary>
         public bool PreparingReport = false;
+        /// <summary>
+        /// Calculation version; version 0 takes the untaxed minimum on the first day, later versions average it over the days.
+        /// </summary>
         public int CalcVer = 0;
         public List<CalcRRow> ReportRows = null;
+        /// <summary>
+        /// Report rows, one per relief kind (filled only in report mode).
+        /// </summary>
         public CalcRRow CrUntaxedMinimum = null;
         public CalcRRow CrDependants = null;
         public CalcRRow CrInvalidity = null;
@@ -23,24 +39,77 @@ namespace KlonsA.Classes
         public CalcRRow CrNationalMovement = null;
         public CalcRRow CrExpenses = null;
 
+        /// <summary>
+        /// Reliefs for a full month: the largest monthly amount of each kind over the sub-periods (report only).
+        /// </summary>
         public CalcRRow2 ExFull = new CalcRRow2();
+        /// <summary>
+        /// Reliefs scaled to the days: monthly amount × calendar days of the sub-period / days in month, summed.
+        /// </summary>
         public CalcRRow2 ExForDays = new CalcRRow2();
+        /// <summary>
+        /// ExForDays with only the largest of the three special reliefs kept (see FindMax): the maximum the row
+        /// may use; written to the salary row as the starting point.
+        /// </summary>
         public CalcRRow2 ExMax2 = new CalcRRow2();
+        /// <summary>
+        /// Reliefs for this row; equal to ExMax2 unless divided (ApplyRatio, unused) or set from a position's share
+        /// (SalaryCalcTInfo.MakeExactIINExSplit).
+        /// </summary>
         public CalcRRow2 ExDivided = new CalcRRow2();
+        /// <summary>
+        /// Reliefs actually used: ExDivided reduced to what the income could absorb (CorrectIINExempts).
+        /// </summary>
         public CalcRRow2 ExCorrect = new CalcRRow2();
 
+        /// <summary>
+        /// Days in the calculation month.
+        /// </summary>
         public int DaysInMonth = 0;
+        /// <summary>
+        /// Calendar days of employment in the period, without days of state-paid sick leave (B sheet).
+        /// </summary>
         public int CalendarDays = 0;
+        /// <summary>
+        /// Employee social insurance rate, % (depends on pensioner / service pensioner / prisoner status).
+        /// </summary>
         public decimal RateDNSN = 0.0M;
+        /// <summary>
+        /// Employer social insurance rate, %.
+        /// </summary>
         public decimal RateDDSN = 0.0M;
+        /// <summary>
+        /// Basic IIN rate, %. In 2018–2024 equal to RateIIN2 when the person's VID record says "full rate" (IIN_RATE_TYPE = 1).
+        /// </summary>
         public decimal RateIIN = 0.0M;
+        /// <summary>
+        /// Higher IIN rate, % (2018–2024); equal to RateIIN in other years.
+        /// </summary>
         public decimal RateIIN2 = 0.0M;
+        /// <summary>
+        /// Monthly threshold for the higher rate (A_RATES IIN_SLIEKSNIS_1).
+        /// </summary>
         public decimal IINMargin = 1667.0M;
+        /// <summary>
+        /// The person is an old-age pensioner (PERSONS_R.PENSIONER) at the start of the period.
+        /// </summary>
         public bool IsPensioner = false;
+        /// <summary>
+        /// The person has given this employer the tax book (TAXDOC_NO filled); reliefs apply only then.
+        /// </summary>
         public bool HasTaxDoc = false;
+        /// <summary>
+        /// The period lies inside 2018–2024 (two-rate withholding).
+        /// </summary>
         public bool UseProgresiveIINRate = false;
+        /// <summary>
+        /// Which special relief is used: disability, repressed person or national resistance participant (only one).
+        /// </summary>
         public EIINExempt2Kind IINEx2Tp = EIINExempt2Kind.None;
 
+        /// <summary>
+        /// New calculator; in report mode the report rows are created.
+        /// </summary>
         public CalcRInfo(bool fillist, int calcver)
         {
             PreparingReport = fillist;
@@ -60,6 +129,20 @@ namespace KlonsA.Classes
         public static DateTime ProgressiveIINStartDate { get; } = new DateTime(2018, 1, 1);
         public static DateTime ProgressiveIINEndDate { get; } = new DateTime(2024, 12, 31);
 
+        /// <summary>
+        /// <para>Works out rates and reliefs for a row and period (dates within one month):</para>
+        /// <list type="number">
+        /// <item>Rates (A_RATES row of the sheet's month, else the one in force on the 1st) and status from the person's
+        /// data at the start of the first employment period; status changes later in the month don't change the rates.</item>
+        /// <item>Employment days are split into sub-periods where the person's data (PERSONS_R) changes; days of
+        /// state-paid sick leave (B sheet, paid by VSAA) are left out.</item>
+        /// <item>For each sub-period the monthly reliefs are scaled by its calendar days / days in month and added up
+        /// (ExForDays), so a part month gets part reliefs. The legal basis of this pro-rating was not checked here.</item>
+        /// <item>Only the largest special relief is kept (FindMax), or the person-level choice for a position row (SetMax).</item>
+        /// </list>
+        /// <para>Result: ExMax2 = ExDivided = ExCorrect; the IIN step later reduces ExCorrect to what is used. Throws if the
+        /// person has no employment in the period (LinkedPeriods[0]).</para>
+        /// </summary>
         public void CalcR(SalarySheetRowInfo sr, DateTime dt1, DateTime dt2)
         {
             if (dt1 > dt2 || dt1.Month != dt2.Month)
@@ -99,7 +182,7 @@ namespace KlonsA.Classes
             HasTaxDoc = wt1.HasTaxDoc;
             UseProgresiveIINRate = wt1.UseProgresiveIINRate;
 
-            fPersonR = fPersonR.SubtractList(sickleaveb);
+            fPersonR = fPersonR.SubtractList(sickleaveb);  // no reliefs for days on state-paid sick leave (B sheet)
 
             if (fPersonR.LinkedPeriods.Count == 0) return;
 
@@ -121,7 +204,7 @@ namespace KlonsA.Classes
                     SaveStateDays(caldays);
                 }
 
-                decimal rt = (decimal)caldays / (decimal)DaysInMonth;
+                decimal rt = (decimal)caldays / (decimal)DaysInMonth;  // part of the month covered by this sub-period
 
                 wt1.Multiply(rt);
 
@@ -160,6 +243,11 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Rates for a person on a date: IIN rate(s) and threshold, and social insurance by status (old-age pensioner,
+        /// service pensioner, prisoner, or the basic rate). In 2018–2024 a person whose untaxed-minimum record (from VID)
+        /// says "full rate" gets the higher rate as the basic one.
+        /// </summary>
         public static void GetRatesForPerson(CalcRRow2 wt, KlonsADataSet.PERSONS_RRow drpr, KlonsADataSet.RATESRow drl, DateTime dt)
         {
             wt.UseProgresiveIINRate = dt >= ProgressiveIINStartDate && dt <= ProgressiveIINEndDate;
@@ -213,6 +301,9 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// Monthly reliefs on one date. Used only by the person-data report; the calculation uses the period overload.
+        /// </summary>
         public static void GetIINDeductionsForPerson(CalcRRow2 wt, KlonsADataSet.PERSONS_RRow drpr,
             KlonsADataSet.RATESRow drl, DateTime dt)
         {
@@ -256,6 +347,17 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// <para>Monthly reliefs for a sub-period, only if the person has given the tax book to this employer:</para>
+        /// <list type="bullet">
+        /// <item>dependants: rate × number of dependants;</item>
+        /// <item>disability: group 1–2 or group 3 rate;</item>
+        /// <item>national resistance participant, repressed person: fixed rates;</item>
+        /// <item>untaxed minimum: none for pensioners (they get it with the pension); before 2018 and from 2025 the
+        /// A_RATES amount; 2018–2024 the person's differentiated minimum from VID (A_UNTAXED_MIN), averaged over the
+        /// days from version 1.</item>
+        /// </list>
+        /// </summary>
         public static void GetIINDeductionsForPerson(CalcRRow2 wt, KlonsADataSet.PERSONS_RRow drpr, 
             KlonsADataSet.RATESRow drl, DateTime dt1, DateTime dt2, int calcver)
         {
@@ -306,6 +408,9 @@ namespace KlonsA.Classes
 
         }
 
+        /// <summary>
+        /// Differentiated untaxed minimum in force on the date (latest A_UNTAXED_MIN record not after it), or 0.
+        /// </summary>
         public static decimal GetIINUntaxedMinimum(KlonsADataSet.PERSONSRow drpr, DateTime dt)
         {
             var dr_um = drpr.GetUNTAXED_MINRows()
@@ -316,6 +421,10 @@ namespace KlonsA.Classes
             return dr_um.UNTAXED_MIN;
         }
 
+        /// <summary>
+        /// Differentiated untaxed minimum for [dt1, dt2] as a monthly amount: the day-weighted average of the records
+        /// in force on those days. The caller then scales it to the days.
+        /// </summary>
         public static decimal GetIINUntaxedMinimum2(KlonsADataSet.PERSONSRow drpr, 
             DateTime dt1, DateTime dt2)
         {
@@ -345,6 +454,8 @@ namespace KlonsA.Classes
             return sum;
         }
 
+        /// <summary>IIN rate type from the person's VID record (A_UNTAXED_MIN, imported from the e-tax book):
+        /// 1 = the whole income at the higher rate (2018–2024).</summary>
         // returns -1 if no data; 0 - reduced rate; 1 - full rate
         public static int GetIINRateType(KlonsADataSet.PERSONSRow drpr, DateTime dt)
         {
@@ -357,6 +468,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Divides the maximum reliefs by a ratio into ExDivided. Not called anywhere.
+        /// </summary>
         public void ApplyRatio(decimal r, SalaryInfo si)
         {
             ExDivided.SetFrom(ExMax2);
@@ -367,6 +481,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Keeps only the given special relief (the kind chosen for the person) and zeroes the other two.
+        /// </summary>
         public void SetMax(EIINExempt2Kind tp)
         {
             IINEx2Tp = tp;
@@ -390,6 +507,10 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Only one special relief may be used: keeps the largest of disability, repressed person and national
+        /// resistance participant (ties: in that order) and records which kind it is (pensioner variants for the last two).
+        /// </summary>
         public void FindMax()
         {
             var max = Math.Max(ExMax2.ExInvalidity, ExMax2.ExRetaliation);
@@ -419,6 +540,10 @@ namespace KlonsA.Classes
             ExMax2.Ex2Tp = IINEx2Tp;
         }
 
+        /// <summary>
+        /// Sets ExCorrect = ExDivided capped at the given amount. The callers pass the reliefs actually used by the
+        /// IIN step (not, as the name says, the income), so ExCorrect becomes the used reliefs by kind.
+        /// </summary>
         public void CorrectIINExempts(decimal amounbeforeiinex)
         {
             ExCorrect.SetFrom(ExDivided);
@@ -426,6 +551,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Report: days of the current sub-period on every relief row.
+        /// </summary>
         public void SaveStateDays(int days)
         {
             if (!PreparingReport) return;
@@ -437,6 +565,9 @@ namespace KlonsA.Classes
             CrExpenses.Days = days;
         }
 
+        /// <summary>
+        /// Report: monthly amounts.
+        /// </summary>
         public void SaveStateForMonth(CalcRRow2 cr)
         {
             if (!PreparingReport) return;
@@ -448,6 +579,9 @@ namespace KlonsA.Classes
             CrExpenses.RateForMonth = cr.ExExpenses;
         }
 
+        /// <summary>
+        /// Report: amounts scaled to the days.
+        /// </summary>
         public void SaveStateForDays(CalcRRow2 cr)
         {
             if (!PreparingReport) return;
@@ -459,6 +593,9 @@ namespace KlonsA.Classes
             CrExpenses.RateForDays = cr.ExExpenses;
         }
 
+        /// <summary>
+        /// Report: special reliefs after keeping the largest.
+        /// </summary>
         public void SaveStateForMax(CalcRRow2 cr)
         {
             if (!PreparingReport) return;
@@ -467,6 +604,9 @@ namespace KlonsA.Classes
             CrNationalMovement.RateMax = cr.ExNationalMovements;
         }
 
+        /// <summary>
+        /// Report: divided amounts. Not called anywhere.
+        /// </summary>
         public void SaveStateForDivided(CalcRRow2 cr)
         {
             if (!PreparingReport) return;
@@ -478,6 +618,9 @@ namespace KlonsA.Classes
             CrExpenses.RateDivided = cr.ExExpenses;
         }
 
+        /// <summary>
+        /// Report: amounts finally used.
+        /// </summary>
         public void SaveStateForFinal(CalcRRow2 cr)
         {
             if (!PreparingReport) return;
@@ -489,6 +632,9 @@ namespace KlonsA.Classes
             CrExpenses.Rate = cr.ExExpenses;
         }
 
+        /// <summary>
+        /// Report: adds the relief rows that have data for a sub-period.
+        /// </summary>
         public void AddToList(DateTime dt1, DateTime dt2)
         {
             if (!PreparingReport) return;
@@ -499,6 +645,9 @@ namespace KlonsA.Classes
             if (CrNationalMovement.HasData()) AddToList(CrNationalMovement, dt1, dt2);
         }
 
+        /// <summary>
+        /// Report: adds the final (total) relief rows.
+        /// </summary>
         public void AddToListT()
         {
             if (!PreparingReport) return;
@@ -510,6 +659,9 @@ namespace KlonsA.Classes
             if (CrExpenses.HasData()) AddToListT(CrExpenses);
         }
 
+        /// <summary>
+        /// Report: a copy of one relief row for a sub-period.
+        /// </summary>
         public void AddToList(CalcRRow cr, DateTime dt1, DateTime dt2)
         {
             var cr1 = new CalcRRow();
@@ -519,6 +671,9 @@ namespace KlonsA.Classes
             ReportRows.Add(cr1);
         }
 
+        /// <summary>
+        /// Report: a copy of one relief row as a total.
+        /// </summary>
         public void AddToListT(CalcRRow cr)
         {
             var cr1 = new CalcRRow();
@@ -527,6 +682,9 @@ namespace KlonsA.Classes
             ReportRows.Add(cr1);
         }
 
+        /// <summary>
+        /// Report: inserts a date heading before each sub-period and a "kopsumma" heading before the totals.
+        /// </summary>
         public void PrepareList()
         {
             if (!PreparingReport) return;
@@ -554,6 +712,9 @@ namespace KlonsA.Classes
             ReportRows = list;
         }
 
+        /// <summary>
+        /// Report for several positions: person rows, then each position's rows. Not called anywhere.
+        /// </summary>
         public void PrepareReportT(SalaryCalcTInfo sct)
         {
             if (!PreparingReport) return;
@@ -574,6 +735,10 @@ namespace KlonsA.Classes
     }
 
 
+    /// <summary>
+    /// One relief line of the calculation report: monthly amount, amount for the days, after keeping the largest,
+    /// divided, and used.
+    /// </summary>
     public class CalcRRow
     {
         public bool IsTitle { get; set; } = false;
@@ -588,11 +753,17 @@ namespace KlonsA.Classes
         public decimal RateDivided { get; set; } = 0.0M;
         public decimal Rate { get; set; } = 0.0M;
 
+        /// <summary>
+        /// Report line with its caption.
+        /// </summary>
         public CalcRRow(string caption = "")
         {
             Caption = caption;
         }
 
+        /// <summary>
+        /// Clears the amounts and days.
+        /// </summary>
         public void Clear()
         {
             Rate = 0.0M;
@@ -603,6 +774,9 @@ namespace KlonsA.Classes
             Days = 0;
         }
 
+        /// <summary>
+        /// Copies the caption, amounts and days (not dates or flags).
+        /// </summary>
         public void SetFrom(CalcRRow cr)
         {
             Caption = cr.Caption;
@@ -614,12 +788,18 @@ namespace KlonsA.Classes
             Days = cr.Days;
         }
 
+        /// <summary>
+        /// True if any amount is positive.
+        /// </summary>
         public bool HasData()
         {
             return RateForMonth > 0.0M || RateForDays > 0.0M || Rate > 0.0M;
         }
     }
 
+    /// <summary>
+    /// A set of rates and IIN reliefs by kind (amounts per month or per period, in EUR).
+    /// </summary>
     public class CalcRRow2
     {
         public int CalendarDays = 0;
@@ -638,6 +818,9 @@ namespace KlonsA.Classes
         public bool UseProgresiveIINRate = false;
         public EIINExempt2Kind Ex2Tp = EIINExempt2Kind.None;
 
+        /// <summary>
+        /// Clears all reliefs and rates.
+        /// </summary>
         public void Clear()
         {
             ExDependants = 0.0M;
@@ -656,6 +839,9 @@ namespace KlonsA.Classes
             UseProgresiveIINRate = false;
         }
 
+        /// <summary>
+        /// True if reliefs, rates and flags are equal (UseProgresiveIINRate not compared).
+        /// </summary>
         public bool Equals(CalcRRow2 cr)
         {
             if (ExDependants != cr.ExDependants) return false;
@@ -674,6 +860,9 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// Copies reliefs, rates and flags.
+        /// </summary>
         public void SetFrom(CalcRRow2 cr)
         {
             ExDependants = cr.ExDependants;
@@ -692,6 +881,9 @@ namespace KlonsA.Classes
             UseProgresiveIINRate = cr.UseProgresiveIINRate;
         }
 
+        /// <summary>
+        /// Scales the reliefs (not expenses) by r, unrounded.
+        /// </summary>
         public void Multiply(decimal r)
         {
             ExDependants *= r;
@@ -701,6 +893,9 @@ namespace KlonsA.Classes
             ExUntaxedMinimum *= r;
         }
 
+        /// <summary>
+        /// Adds the reliefs (not expenses).
+        /// </summary>
         public void Add(CalcRRow2 cr)
         {
             ExDependants += cr.ExDependants;
@@ -710,6 +905,9 @@ namespace KlonsA.Classes
             ExUntaxedMinimum += cr.ExUntaxedMinimum;
         }
 
+        /// <summary>
+        /// Keeps the larger amount of each relief (for the full-month figure).
+        /// </summary>
         public void AddForExFull(CalcRRow2 cr)
         {
             ExDependants = Math.Max(ExDependants, cr.ExDependants);
@@ -719,6 +917,9 @@ namespace KlonsA.Classes
             ExUntaxedMinimum = Math.Max(ExUntaxedMinimum, cr.ExUntaxedMinimum);
         }
 
+        /// <summary>
+        /// Rounds the reliefs to cents.
+        /// </summary>
         public void Round()
         {
             ExDependants = KlonsData.RoundA(ExDependants, 2);
@@ -728,6 +929,9 @@ namespace KlonsA.Classes
             ExUntaxedMinimum = KlonsData.RoundA(ExUntaxedMinimum, 2);
         }
 
+        /// <summary>
+        /// Writes the reliefs to the salary row's "available" columns (*0).
+        /// </summary>
         public void ApplyTo0(SalaryInfo si)
         {
             si._IIN_EXEMPT_UNTAXED_MINIMUM0 = ExUntaxedMinimum;
@@ -738,6 +942,9 @@ namespace KlonsA.Classes
             si._IIN_EXEMPT_20 = ExInvalidity + ExRetaliation + ExNationalMovements;
         }
 
+        /// <summary>
+        /// Writes the reliefs to the salary row's "used" columns and the special-relief kind.
+        /// </summary>
         public void ApplyTo(SalaryInfo si)
         {
             si._IIN_EXEMPT_UNTAXED_MINIMUM = ExUntaxedMinimum;
@@ -750,6 +957,9 @@ namespace KlonsA.Classes
             si.IINExempt2Kind = Ex2Tp;
         }
 
+        /// <summary>
+        /// Reads the used reliefs back from a salary row.
+        /// </summary>
         public void SetFrom(SalaryInfo si)
         {
             ExUntaxedMinimum = si._IIN_EXEMPT_UNTAXED_MINIMUM;
@@ -762,6 +972,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Sum of the reliefs without expenses.
+        /// </summary>
         public decimal SumIINExempts()
         {
             return ExDependants +
@@ -771,32 +984,26 @@ namespace KlonsA.Classes
                 ExUntaxedMinimum;
         }
 
+        /// <summary>
+        /// Sum of the reliefs including expenses (never set in this class).
+        /// </summary>
         public decimal SumIINExemptsAll()
         {
             return SumIINExempts() + ExExpenses;
         }
 
+        /// <summary>
+        /// Takes d (the reliefs the income can't use) off the reliefs in the reverse of the order they are applied: VID
+        /// applies the untaxed minimum first, then dependants, then the additional reliefs, so the unused part comes off
+        /// expenses, the additional reliefs (repressed, national resistance, disability), dependants, and the untaxed
+        /// minimum last. The tax is not affected; the used amounts by kind (stored and sent in the monthly IIN report) are.
+        /// </summary>
         private void MinusIINExempts(decimal d)
         {
             decimal d1;
 
-            d1 = Math.Min(d, ExUntaxedMinimum);
-            ExUntaxedMinimum -= d1;
-            d -= d1;
-            if (d == 0.0M) return;
-
-            d1 = Math.Min(d, ExDependants);
-            ExDependants -= d1;
-            d -= d1;
-            if (d == 0.0M) return;
-
-            d1 = Math.Min(d, ExInvalidity);
-            ExInvalidity -= d1;
-            d -= d1;
-            if (d == 0.0M) return;
-
-            d1 = Math.Min(d, ExNationalMovements);
-            ExNationalMovements -= d1;
+            d1 = Math.Min(d, ExExpenses);
+            ExExpenses -= d1;
             d -= d1;
             if (d == 0.0M) return;
 
@@ -805,12 +1012,31 @@ namespace KlonsA.Classes
             d -= d1;
             if (d == 0.0M) return;
 
-            d1 = Math.Min(d, ExExpenses);
-            ExExpenses -= d1;
+            d1 = Math.Min(d, ExNationalMovements);
+            ExNationalMovements -= d1;
+            d -= d1;
+            if (d == 0.0M) return;
+
+            d1 = Math.Min(d, ExInvalidity);
+            ExInvalidity -= d1;
+            d -= d1;
+            if (d == 0.0M) return;
+
+            d1 = Math.Min(d, ExDependants);
+            ExDependants -= d1;
+            d -= d1;
+            if (d == 0.0M) return;
+
+            d1 = Math.Min(d, ExUntaxedMinimum);
+            ExUntaxedMinimum -= d1;
             d -= d1;
             if (d == 0.0M) return;
         }
 
+        /// <summary>
+        /// Caps the sum of the reliefs at the given amount (see MinusIINExempts for which kind is reduced); clears
+        /// the special-relief kind if none is left.
+        /// </summary>
         public void CorrectIINExempts(decimal amounbeforeiinex)
         {
             var d = SumIINExemptsAll();
@@ -820,6 +1046,9 @@ namespace KlonsA.Classes
                 Ex2Tp = EIINExempt2Kind.None;
         }
 
+        /// <summary>
+        /// Scales and rounds the reliefs by r.
+        /// </summary>
         public void ApplyRatio(decimal r)
         {
             ExDependants = KlonsData.RoundA(r * ExDependants, 2);

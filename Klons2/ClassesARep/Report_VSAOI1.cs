@@ -12,6 +12,10 @@ using KlonsLIB;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Monthly report on employees' social insurance (VSAOI) and IIN for VID (FormARep_VSAOI): one line per person from the
+    /// month-end totals sheet (the single position row or the KOPĀ row), grouped by insurance type into six lists.
+    /// </summary>
     public class Report_VSAOI1
     {
         public static KlonsData MyData => KlonsData.St;
@@ -20,7 +24,13 @@ namespace KlonsA.Classes
         public List<VSAOIReportRow1>[] RowsX = new List<VSAOIReportRow1>[6];
         public VSAOIReportRow1 TotalRow = null;
         public VSAOIReportRow1[] TotalRowsX = new VSAOIReportRow1[6];
+        /// <summary>IIN per person from the pay lists, used when PARAMS IINSimple is off (see DoMaksSar).</summary>
         public Dictionary<int, decimal> IINInPayLists = new Dictionary<int, decimal>();
+        /// <summary>
+        /// Builds the lines: income subject to insurance, VSAOI, IIN (calculated IIN, or the pay lists' IIN when IINSimple
+        /// is off), corrections, hours, the business-risk fee (URVN) and whether the person was paid in cash in the previous
+        /// month's pay lists. One person without personal data for the date empties the whole report.
+        /// </summary>
         public void MakeReport(DateTime dt1, DateTime dt2)
         {
             Rows1 = new List<VSAOIReportRow1>();
@@ -105,6 +115,10 @@ namespace KlonsA.Classes
             return pk.Replace("-", "");
         }
 
+        /// <summary>
+        /// IIN per person from the loaded pay lists dated outside the report period (as intended for this mode, owner,
+        /// ISSUES.md #A-72). Only used with IINSimple off; that mode is no longer used.
+        /// </summary>
         public void DoMaksSar(DateTime dt1, DateTime dt2)
         {
             IINInPayLists.Clear();
@@ -112,7 +126,7 @@ namespace KlonsA.Classes
                 d =>
                 {
                     var drl = d.PAYLISTSRow;
-                    return drl.DT < dt1 || drl.DT > dt2;
+                    return drl.DT < dt1 || drl.DT > dt2;  // outside the period on purpose (ISSUES.md #A-72)
                 }).ToArray();
 
             //drs.GroupBy(d => d.IDP).Select(d => new { idp = d.Key, iin = d.Sum(d2 => d2.IIN)});
@@ -124,6 +138,7 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>The person's data version valid on the date.</summary>
         public KlonsADataSet.PERSONS_RRow GetPersonR(KlonsADataSet.PERSONSRow drp, DateTime dt)
         {
             var dr = drp.GetPERSONS_RRows().WhereX(
@@ -133,6 +148,7 @@ namespace KlonsA.Classes
             return dr;
         }
 
+        /// <summary>Lists 1..6 by insurance type (Tp).</summary>
         public void SplitRows()
         {
             for (int i = 0; i < 6; i++)
@@ -147,6 +163,9 @@ namespace KlonsA.Classes
     }
 
 
+    /// <summary>One person's line. Tp2: insurance type code (1 DN employee, 2 DI service-pension receiver, 3 DP
+    /// old-age pensioner, 5 CN / 6 CP employed prisoner, not pensioner / pensioner); Tp: the list, 4 for persons not
+    /// subject to mandatory insurance (NOT_OSA), otherwise Tp2.</summary>
     public class VSAOIReportRow1
     {
         private static string[] CTP2s = new string[] { "?", "DN", "DI", "DP", "?", "CN", "CP" };
@@ -178,6 +197,7 @@ namespace KlonsA.Classes
             URVN += r.URVN;
         }
 
+        /// <summary>Insurance type from the person's flags (later flags win).</summary>
         public void SetSAIType(KlonsADataSet.PERSONS_RRow drpr)
         {
             var dr = drpr;

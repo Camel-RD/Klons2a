@@ -13,49 +13,101 @@ namespace KlonsA.Classes
 {
     // initialization has to be done as required by called functions
 
+    /// <summary>
+    /// One row of a salary sheet (A_SALARY_SHEETS_R): one person in one position for the sheet's month, with
+    /// everything needed to calculate it – person and position data valid in the month, timesheet rows, events
+    /// (vacation, sick leave, hire/dismissal), additions/deductions (A_SALARY_PLUSMINUS) and links to the same
+    /// person's rows in other positions or sheets. A person with several positions also has a total row (TYPE_TAG)
+    /// that carries the tax calculation for the person as a whole.
+    /// </summary>
     public class SalarySheetRowInfo
     {
         public static KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// The person's set of rows in the sheet (all positions + KOPĀ); set by CheckLinkedRows.
+        /// </summary>
         public SalarySheetRowSetInfo SalarySheetRowSet = null;
 
+        /// <summary>
+        /// The sheet: dates (DT1/DT2 = the sheet's own period, MDT1/MDT2 = the whole month) and the month's rates.
+        /// </summary>
         public SalarySheetInfo SalarySheet = null;
 
+        /// <summary>
+        /// Template row, when the row is being created from a sheet template (error messages name it).
+        /// </summary>
         public KlonsADataSet.SALARY_SHEET_TEMPL_RRow DR_salary_sheet_r_templ = null;
+        /// <summary>
+        /// Person data version in force at the end of the month.
+        /// </summary>
         public KlonsADataSet.PERSONS_RRow DR_Person_r = null;
 
+        /// <summary>
+        /// The sheet row (A_SALARY_SHEETS_R).
+        /// </summary>
         public KlonsADataSet.SALARY_SHEETS_RRow Row = null;
 
+        /// <summary>
+        /// The person's data versions (PERSONS_R) over the month, as periods.
+        /// </summary>
         public PeriodInfo PersonR = new PeriodInfo();
+        /// <summary>
+        /// The position's data versions (POSITIONS_R: rate, rate type) over the month, as periods.
+        /// </summary>
         public PeriodInfo PositionsR = new PeriodInfo();
 
+        /// <summary>
+        /// The row's results: read from the row at set-up, replaced by the calculator's SalaryInfo during calculation.
+        /// </summary>
         public SalaryInfo TotalPositionPay = null;
 
+        /// <summary>
+        /// The position's timesheet rows for the month (plan, fact, night, overtime).
+        /// </summary>
         public TimeSheetRowSet DLRows = null;
 
+        /// <summary>
+        /// The person's events in the sheet period (employment, vacation, sick leave, ...).
+        /// </summary>
         public EventsInfo Events = null;
 
+        /// <summary>
+        /// Empty row info; SetUpFromRowX sets everything.
+        /// </summary>
         public SalarySheetRowInfo()
         {
         }
 
+        /// <summary>
+        /// Row info for a sheet; the row is set up or created later.
+        /// </summary>
         public SalarySheetRowInfo(SalarySheetInfo salarySheet)
         {
             SalarySheet = salarySheet;
         }
 
+        /// <summary>
+        /// Row info for an existing row of a known sheet.
+        /// </summary>
         public SalarySheetRowInfo(SalarySheetInfo salarySheet, KlonsADataSet.SALARY_SHEETS_RRow dr_r)
         {
             SalarySheet = salarySheet;
             Row = dr_r;
         }
 
+        /// <summary>
+        /// Sets up from an existing position row of an already known sheet.
+        /// </summary>
         public ErrorList SetUpFromRow(KlonsADataSet.SALARY_SHEETS_RRow dr_r)
         {
             Row = dr_r;
             return SetUp(dr_r.IDP, dr_r.IDAM);
         }
 
+        /// <summary>
+        /// Sets up from a row alone: loads its sheet (light set-up), then a KOPĀ row via SetUpT, a position row via SetUp.
+        /// </summary>
         public ErrorList SetUpFromRowX(KlonsADataSet.SALARY_SHEETS_RRow dr_r)
         {
             Row = dr_r;
@@ -75,12 +127,18 @@ namespace KlonsA.Classes
             return SetUp(dr_r.IDP, dr_r.IDAM);
         }
 
+        /// <summary>
+        /// Sets up for a new row from a sheet template row.
+        /// </summary>
         public ErrorList SetUpFromSHRow(KlonsADataSet.SALARY_SHEET_TEMPL_RRow dr_sh_r)
         {
             DR_salary_sheet_r_templ = dr_sh_r;
             return SetUp(dr_sh_r.IDP, dr_sh_r.IDAM);
         }
 
+        /// <summary>
+        /// Finds the person data version in force at the end of the month.
+        /// </summary>
         public void GetPersonRow(int idp)
         {
             var table_persons = MyData.DataSetKlonsA.PERSONS;
@@ -94,6 +152,18 @@ namespace KlonsA.Classes
                 dt2, d => d.EDIT_DATE);
         }
 
+        /// <summary>
+        /// <para>Loads and checks what a position row needs; each failed check returns an error for the row:</para>
+        /// <list type="bullet">
+        /// <item>person and position exist; person data exists for the month (version at month end, and the versions over
+        /// the month); position data (rate) exists;</item>
+        /// <item>exactly one timesheet row for the position this month, with plan and fact rows (and night/overtime rows if
+        /// the timesheet has them);</item>
+        /// <item>the events; the rate type may not switch between aggregated and other during a vacation (reported, but
+        /// set-up continues);</item>
+        /// <item>a vacation paid in advance has timesheet plans for the following months it covers.</item>
+        /// </list>
+        /// </summary>
         public ErrorList SetUp(int idp, int idam)
         {
             if (SalarySheet == null)
@@ -250,6 +320,9 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>
+        /// Set-up for a person's KOPĀ row: person, person data and events only (no position or timesheet).
+        /// </summary>
         public ErrorList SetUpT(int idp)
         {
             if (SalarySheet == null)
@@ -321,6 +394,7 @@ namespace KlonsA.Classes
             return error_list;
         }
 
+        /// <summary>Dates on which the position's rate type switches between aggregated working time and another type.</summary>
         //summētais <= => akordalga
         public IEnumerable<DateTime> GetPositionRateTypeChangeList(KlonsADataSet.POSITIONS_RRow[] drs_amats_r)
         {
@@ -345,6 +419,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// True if such a switch falls inside a vacation (the vacation pay basis would change mid-vacation).
+        /// </summary>
         public bool IsRateTypeChangedDuringVacation(KlonsADataSet.POSITIONS_RRow[] drs_amats_r)
         {
             if (Events.Vacations.LinkedPeriods.Count == 0) return false;
@@ -355,6 +432,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Start of the employment period that contains dt. Not called anywhere.
+        /// </summary>
         public bool GetLastHireDate(DateTime dt, out DateTime hdt)
         {
             hdt = DateTime.MinValue;
@@ -366,6 +446,9 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// Timesheet rows of a position addmt months after the sheet's month (0 = this month's, already loaded).
+        /// </summary>
         public TimeSheetRowSet GetDLRowSet(int addmt, int idam)
         {
             if (addmt == 0) return DLRows;
@@ -375,6 +458,10 @@ namespace KlonsA.Classes
             return GetDLRowSet(yr, mt, idam);
         }
 
+        /// <summary>
+        /// Timesheet rows for every position of the person, addmt months ahead; one entry per position, null where
+        /// that month has no timesheet.
+        /// </summary>
         public TimeSheetRowSetList GetDLRowSetList(int addmt = 0)
         {
             if (IsSingleRow())
@@ -400,6 +487,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// The position's timesheet rows for a given month, or null.
+        /// </summary>
         public TimeSheetRowSet GetDLRowSet(int yr, int mt, int idam)
         {
             var drs_dl_sar_r = DR_Person_r.PERSONSRow.GetTIMESHEET_LISTS_RRows()
@@ -414,6 +504,11 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// <para>Previous month's results for this row (used to carry the vacation advance over). For a KOPĀ row: the
+        /// person's total row in the previous month's final "total" sheet; for a position row see GetPrevRowA. Interim
+        /// sheets (IS_TEMP) are not used. Null if there is none.</para>
+        /// </summary>
         public SalaryInfo GetPrevRow()
         {
             if (Row.XType != ESalarySheetRowType.Total) return GetPrevRowA();
@@ -444,6 +539,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Previous month's row of the same position in a final non-total sheet (latest end date).
+        /// </summary>
         private SalaryInfo GetPrevRowA()
         {
             var dt1 = SalarySheet.DT1;
@@ -474,6 +572,10 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// The same person and position's row in the sheet addmt months away, set up; true with row = null if there
+        /// is none, false if it can't be set up.
+        /// </summary>
         public bool GetRow(int addmt, out SalarySheetRowInfo row)
         {
             row = null;
@@ -514,6 +616,9 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// Sets up the person's row set (all positions in the sheet) once, or again with force.
+        /// </summary>
         public ErrorList CheckLinkedRows(int idp, bool force = false)
         {
             if (SalarySheetRowSet != null && !force) return new ErrorList();
@@ -521,6 +626,9 @@ namespace KlonsA.Classes
             return SalarySheetRowSet.SetUpFromRowA(this);
         }
 
+        /// <summary>
+        /// Creates the sheet row from the template row.
+        /// </summary>
         public void MakeRowFromSH()
         {
             if (DR_salary_sheet_r_templ == null)
@@ -528,6 +636,9 @@ namespace KlonsA.Classes
             MakeRow(DR_salary_sheet_r_templ.IDP, DR_salary_sheet_r_templ.IDAM, DR_salary_sheet_r_templ.SNR);
         }
 
+        /// <summary>
+        /// Title of a position, or null.
+        /// </summary>
         public string GetPositionTitle(int idam)
         {
             var dr_amats = MyData.DataSetKlonsA.POSITIONS.FindByID(idam);
@@ -535,6 +646,9 @@ namespace KlonsA.Classes
             return dr_amats.TITLE;
         }
 
+        /// <summary>
+        /// Title of this row's position; "KOPĀ" for a total row.
+        /// </summary>
         public string GetPositionTitle()
         {
             if (Row == null) return null;
@@ -545,6 +659,10 @@ namespace KlonsA.Classes
             return dr_amats.TITLE;
         }
 
+        /// <summary>
+        /// Creates a new sheet row with a generated ID; IDSX (the person's link) starts as its own ID. Then sets up the
+        /// person's rows and syncs the additions.
+        /// </summary>
         public void MakeRow(int idp, int idam, int snr)
         {
             var table_sar_r = MyData.DataSetKlonsA.SALARY_SHEETS_R;
@@ -559,6 +677,7 @@ namespace KlonsA.Classes
             new_dr_sar_r.FNAME = DR_Person_r.FNAME;
             new_dr_sar_r.LNAME = DR_Person_r.LNAME;
             new_dr_sar_r.IS_TEMP = SalarySheet.DR_algas_lapa.IS_TEMP;
+            new_dr_sar_r.CALC_VER = KlonsData.CalcVersion;
 
             var s1 = GetPositionTitle(idam);
             if (s1 != null)
@@ -581,6 +700,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// The additions/deductions defined in the employee's data (POSITIONS_PLUSMINUS) whose dates overlap the month.
+        /// </summary>
         public KlonsADataSet.POSITIONS_PLUSMINUSRow[] GetRelevantPersonPSRows()
         {
             var dt1 = SalarySheet.MDT1;
@@ -595,6 +717,9 @@ namespace KlonsA.Classes
             return drs_amps;
         }
 
+        /// <summary>
+        /// The person's KOPĀ row (via IDSX), or this row if it is the only one.
+        /// </summary>
         public KlonsADataSet.SALARY_SHEETS_RRow GetTotalRow()
         {
             if (Row.IsIDSXNull()) return null;
@@ -602,6 +727,9 @@ namespace KlonsA.Classes
             return MyData.DataSetKlonsA.SALARY_SHEETS_R.FindByID(Row.IDSX);
         }
 
+        /// <summary>
+        /// The sheet's additions/deductions for the person: they hang on the KOPĀ row (or the only row), ordered by ID.
+        /// </summary>
         public KlonsADataSet.SALARY_PLUSMINUSRow[] GetAlgasAllPSRows()
         {
             var totalrow = GetTotalRow();
@@ -621,6 +749,9 @@ namespace KlonsA.Classes
             return drs2;
         }
 
+        /// <summary>
+        /// Rows not tied to a position. Not called anywhere.
+        /// </summary>
         public KlonsADataSet.SALARY_PLUSMINUSRow[] GetAlgasPSRowsT()
         {
             return GetAlgasAllPSRows().Where(
@@ -628,6 +759,9 @@ namespace KlonsA.Classes
                 ).ToArray();
         }
 
+        /// <summary>
+        /// Rows tied to the given position. Not called anywhere.
+        /// </summary>
         public KlonsADataSet.SALARY_PLUSMINUSRow[] GetAlgasPSRows(int ida)
         {
             return GetAlgasAllPSRows().Where(
@@ -637,6 +771,9 @@ namespace KlonsA.Classes
                 ).ToArray();
         }
 
+        /// <summary>
+        /// Rows for a position: those tied to it plus those not tied to any position.
+        /// </summary>
         public KlonsADataSet.SALARY_PLUSMINUSRow[] GetAlgasPSRowsX(int ida)
         {
             return GetAlgasAllPSRows().Where(
@@ -647,6 +784,13 @@ namespace KlonsA.Classes
                 ).ToArray();
         }
 
+        /// <summary>
+        /// <para>Syncs the sheet's additions with the employee's data (POSITIONS_PLUSMINUS) for the month: rows that came
+        /// from a definition (IDAP) no longer in force are deleted; rows from definitions are updated from them (so edits
+        /// made in the sheet to such rows are overwritten). Rows added by hand in the sheet (no IDAP) are kept.</para>
+        /// <para>A definition without a sheet row gets a new row on the person's KOPĀ row (or the only row), added to the
+        /// table after its fields are set.</para>
+        /// </summary>
         public void CheckAlgasPS()
         {
             var table_algas_papildsummas = MyData.DataSetKlonsA.SALARY_PLUSMINUS;
@@ -681,7 +825,8 @@ namespace KlonsA.Classes
                     !d.IsIDAPNull() &&
                     d.IDAP == dr.ID
                     ).FirstOrDefault();
-                if (dr2 == null)
+                bool isnew = dr2 == null;
+                if (isnew)
                 {
                     dr2 = table_algas_papildsummas.NewSALARY_PLUSMINUSRow();
                     dr2.IDAP = dr.ID;
@@ -689,7 +834,7 @@ namespace KlonsA.Classes
                     dr2.IDP = Row.IDP;
                 }
 
-                if (dr2["IDA"] != dr["IDA"]) dr2["IDA"] = dr["IDA"];
+                if (!Equals(dr2["IDA"], dr["IDA"])) dr2["IDA"] = dr["IDA"];
                 if (dr2.IDSV != dr.IDSV) dr2.IDSV = dr.IDSV;
                 if (dr2.IDNO != dr.IDNO) dr2.IDNO = dr.IDNO;
                 if (dr2.DESCR != dr.DESCR) dr2.DESCR = dr.DESCR;
@@ -697,9 +842,13 @@ namespace KlonsA.Classes
                 if (dr2.RATE_TYPE != dr.RATE_TYPE) dr2.RATE_TYPE = dr.RATE_TYPE;
                 if (dr2.IS_PAID != dr.IS_PAID) dr2.IS_PAID = dr.IS_PAID;
                 if (dr2.IS_INAVPAY != dr.IS_INAVPAY) dr2.IS_INAVPAY = dr.IS_INAVPAY;
+                if (isnew) table_algas_papildsummas.AddSALARY_PLUSMINUSRow(dr2);
             }
         }
 
+        /// <summary>
+        /// Re-links this row's additions to another person link (IDSX).
+        /// </summary>
         public void ChangeIDSXForAlgasPSRows(int new_idsx)
         {
             var drs_ps = Row.GetSALARY_PLUSMINUSRows();
@@ -709,6 +858,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Deletes this row's additions.
+        /// </summary>
         public void DeleteAlgasPSRows()
         {
             var drs_ps = Row.GetSALARY_PLUSMINUSRows();
@@ -718,11 +870,17 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Sets the timesheet rows.
+        /// </summary>
         public void SetDLRows(TimeSheetRowSet dlrowset)
         {
             DLRows = dlrowset;
         }
 
+        /// <summary>
+        /// Loads the person's events for the sheet period; on failure adds the message and returns false.
+        /// </summary>
         public bool GetEventList(ErrorList errorlist, int idp)
         {
             Events = new EventsInfo();
@@ -732,6 +890,9 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Number of the person's position rows in the sheet (1 if the set isn't set up).
+        /// </summary>
         public int GetLinkedRowsCount()
         {
             if (SalarySheetRowSet == null || SalarySheetRowSet.DrLinkedRows == null)
@@ -739,11 +900,17 @@ namespace KlonsA.Classes
             return SalarySheetRowSet.DrLinkedRows.Length;
         }
 
+        /// <summary>
+        /// The person has one position in the sheet.
+        /// </summary>
         public bool IsSingleRow()
         {
             return GetLinkedRowsCount() == 1;
         }
 
+        /// <summary>
+        /// Calculates the person this row belongs to (all positions).
+        /// </summary>
         public ErrorList FillRowX()
         {
             var err = CheckLinkedRows(Row.IDP);
@@ -752,11 +919,18 @@ namespace KlonsA.Classes
             return err;
         }
 
+        /// <summary>
+        /// Calendar days of employment in the sheet period.
+        /// </summary>
         public int CountCalendarDays()
         {
             return this.Events.HireFire.CountDates(SalarySheet.DT1, SalarySheet.DT2);
         }
 
+        /// <summary>
+        /// For each vacation paid in this sheet but reaching into later months, checks that each of those months has a
+        /// timesheet plan for the position (the advance is priced from it).
+        /// </summary>
         public string CheckVacationTimePlan(int idam)
         {
             var dt1 = SalarySheet.DT1;
@@ -819,6 +993,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// All of the person's timesheet rows for the sheet's month (all positions).
+        /// </summary>
         public TimeSheetRowSet[] GetAllDLRowSet()
         {
             if (SalarySheet == null || Row == null)

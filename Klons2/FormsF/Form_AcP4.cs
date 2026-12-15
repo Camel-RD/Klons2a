@@ -15,6 +15,11 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Products / sectors (4th posting dimension, F_ACP24) with optional unit and price. When a posting has a
+    /// product and a quantity, Form_Docs computes amount = quantity × price and prefixes the text with the unit.
+    /// Editor and picker.
+    /// </summary>
     public partial class Form_AcP4 : MyFormBaseF
     {
         public Form_AcP4()

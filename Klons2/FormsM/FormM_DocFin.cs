@@ -17,6 +17,12 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Accounting view of a warehouse document: shows the VAT summary and the proposed finance postings
+    /// (accounts from the partner, item categories, VAT rate mapping), checks that every account, VAT code,
+    /// document type and partner exists in finance, and creates or removes the linked finance document.
+    /// Document types without automatic postings are booked in finance as a monthly summary instead.
+    /// </summary>
     public partial class FormM_DocFin : MyFormBaseF
     {
         public FormM_DocFin()
@@ -48,6 +54,11 @@ namespace KlonsM.FormsM
             fm.ShowDialog();
         }
 
+        /// <summary>
+        /// Runs the VAT/posting calculation (PVNCalc.GetPVNData) and fills the two grids: VAT per rate with a total row, and
+        /// the proposed postings (one line per debit/credit account and VAT-code combination). On calculation errors the error
+        /// list is shown, both grids stay empty and "Iekontēt" refuses (DocFinData stays null).
+        /// </summary>
         public void GetData()
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(IdDoc);
@@ -56,6 +67,7 @@ namespace KlonsM.FormsM
                 Close();
                 return;
             }
+            DocFinData = null;
             var pvndata = PVNCalc.GetPVNData(dr_doc);
             if (pvndata.Err.HasErrors)
             {
@@ -88,6 +100,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Saves the finance document and postings (adapter manager of F_OPSD/F_OPS).
+        /// </summary>
         public bool SaveDataF()
         {
             //if (!dgvAcc.EndEditX()) return false;
@@ -105,6 +120,9 @@ namespace KlonsM.FormsM
             }
         }
 
+        /// <summary>
+        /// Saves the warehouse document's state; the result is not checked by the callers.
+        /// </summary>
         public bool SaveDataM()
         {
             //if (!dgvAcc.EndEditX()) return false;
@@ -123,15 +141,24 @@ namespace KlonsM.FormsM
         }
 
 
-        public int GetPartnerId(int iddoc)
+        /// <summary>
+        /// The finance document's partner: the issuing store when it is a partner (purchases, services received), otherwise
+        /// the receiving store when it is one; null when neither side is a partner (write-ons, write-offs): the finance
+        /// document then has no partner, for VAT reporting it is the company itself, the user may fill it in (owner, #M-39).
+        /// </summary>
+        public int? GetPartnerId(int iddoc)
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
             if (SomeDataDefs.IsStorePartner(dr_doc.XStoreOutType))
                 return dr_doc.IDSTOREOUT;
-            else
+            if (SomeDataDefs.IsStorePartner(dr_doc.XStoreInType))
                 return dr_doc.IDSTOREIN;
+            return null;
         }
 
+        /// <summary>
+        /// Balance accounts used by the proposed postings (debit and credit).
+        /// </summary>
         public string[] GetAccFinList()
         {
             var ret = DocAccRepRows.Select(x => x.DebFin)
@@ -140,6 +167,9 @@ namespace KlonsM.FormsM
             return ret;
         }
 
+        /// <summary>
+        /// VAT codes used by the proposed postings; empty codes are allowed.
+        /// </summary>
         public string[] GetAccPVNList()
         {
             var ret = DocAccRepRows.Select(x => x.DebPVN)
@@ -149,6 +179,9 @@ namespace KlonsM.FormsM
             return ret;
         }
 
+        /// <summary>
+        /// "OK" when every account is in the finance chart of accounts (AcP21), else a message listing the missing ones.
+        /// </summary>
         public string TestAccFin(string[] accs)
         {
             var missingacc = new List<string>();
@@ -164,6 +197,9 @@ namespace KlonsM.FormsM
             return ret;
         }
 
+        /// <summary>
+        /// "OK" when every VAT code is in the finance VAT code list (Acp25), else a message listing the missing ones.
+        /// </summary>
         public string TestAccPVN(string[] accs)
         {
             var missingacc = new List<string>();
@@ -179,27 +215,45 @@ namespace KlonsM.FormsM
             return ret;
         }
         
+        /// <summary>
+        /// The partner store's code, or null without a partner.
+        /// </summary>
         public string GetPartnerCode(int iddoc)
         {
-            int idpartner = GetPartnerId(iddoc);
-            string clid = MyData.DataSetKlonsM.M_STORES.FindByID(idpartner).CODE;
+            int? idpartner = GetPartnerId(iddoc);
+            if (idpartner == null) return null;
+            string clid = MyData.DataSetKlonsM.M_STORES.FindByID(idpartner.Value).CODE;
             return clid;
         }
 
+        /// <summary>
+        /// The partner store's code must also exist as a finance person (F_PERSONS.ClId); there is no automatic copy.
+        /// Without a partner there is nothing to check.
+        /// </summary>
         public string TestPartnerCode(int iddoc)
         {
             string clid = GetPartnerCode(iddoc);
+            if (clid == null) return "OK";
             if (MyData.DataSetKlonsF.Persons.FindByClId(clid) == null)
                 return $"Personu sarakstā nav personas ar kodu {clid}";
             return "OK";
         }
 
+        /// <summary>
+        /// Removes the warehouse document's finance document: the loaded copy (DataTasks.DetachFinDocByIdDocM) and the
+        /// database rows at once (SP_M_DEL_FINDOC, by IDDOCM), outside the later save.
+        /// </summary>
         public void DoDeleteFinDocA(int iddocm)
         {
             DataTasks.DetachFinDocByIdDocM(IdDoc);
             MyData.KlonsMQueriesTableAdapter.SP_M_DEL_FINDOC(iddocm);
         }
 
+        /// <summary>
+        /// Finance document type (F_DOCTYP) for each warehouse document type: waybills PPRks (purchase), PPRdi (sale), PPR
+        /// (returns, external warehouse), credit notes, IPP (transfer), Akts (internal acts), Rēķ (services and invoices).
+        /// The code must exist in the finance list (TestDocTypeCode).
+        /// </summary>
         public string GetDocTypeCode(int iddoc)
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
@@ -247,6 +301,9 @@ namespace KlonsM.FormsM
             return ret;
         }
 
+        /// <summary>
+        /// Finance document text: the transaction type's name, or the document type's name when no transaction type is set.
+        /// </summary>
         public string GetDocDescription(int iddoc)
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
@@ -257,6 +314,11 @@ namespace KlonsM.FormsM
             return descr;
         }
 
+        /// <summary>
+        /// Checks before "Iekontēt": the document is posted to stock and not yet to finance, its type gets automatic postings,
+        /// finance has no unsaved document edits, and the partner, accounts, VAT codes and document type exist in finance.
+        /// The calculation must have succeeded and produced posting lines.
+        /// </summary>
         public ErrorList CanDoAccounting(int iddoc)
         {
             var ret = new ErrorList();
@@ -281,6 +343,17 @@ namespace KlonsM.FormsM
                 return ret;
             }
 
+            if (DocFinData == null || DocFinData.Err.HasErrors)
+            {
+                ret.AddError("", "Kontējumu neizdevās aprēķināt.");
+                return ret;
+            }
+            if (DocAccRepRows == null || DocAccRepRows.Count == 0)
+            {
+                ret.AddError("", "Nav kontējuma ierakstu.");
+                return ret;
+            }
+
             var table_fdocs = MyData.DataSetKlonsF.OPSd;
             var table_frows = MyData.DataSetKlonsF.OPS;
             if (table_fdocs.HasChanges() || table_frows.HasChanges())
@@ -300,9 +373,19 @@ namespace KlonsM.FormsM
             err = TestDocTypeCode(iddoc);
             if (err != "OK") ret.AddError("", err);
 
+            // the finance columns are shorter than the warehouse ones
+            if (!dr_doc.SR.IsNOE() && dr_doc.SR.Length > 6)
+                ret.AddError("", "Dokumenta sērija garāka par 6 zīmēm, finanšu dokumentā to nevar ierakstīt.");
+            if (!dr_doc.NR.IsNOE() && dr_doc.NR.Length > 15)
+                ret.AddError("", "Dokumenta numurs garāks par 15 zīmēm, finanšu dokumentā to nevar ierakstīt.");
+
             return ret;
         }
 
+        /// <summary>
+        /// Marks the document "posted to finance"; <paramref name="hasautofinops"/> false means the accountant posts it by hand
+        /// (no linked finance document).
+        /// </summary>
         public void SetDocIekontēts(int iddoc, bool hasautofinops)
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
@@ -310,6 +393,9 @@ namespace KlonsM.FormsM
             dr_doc.XDoAutoFinOps = hasautofinops;
         }
 
+        /// <summary>
+        /// Back to "posted to stock".
+        /// </summary>
         public void ClearDocIekontēts(int iddoc)
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
@@ -317,12 +403,13 @@ namespace KlonsM.FormsM
             dr_doc.XDoAutoFinOps = false;
         }
 
-        public void DoAccountingA(int iddoc)
+        /// <summary>Builds (does not save) the finance document and postings from DocAccRepRows; false when there are none.</summary>
+        public bool DoAccountingA(int iddoc)
         {
-            if (DocAccRepRows.Count == 0)
+            if (DocAccRepRows == null || DocAccRepRows.Count == 0)
             {
                 MyMainForm.ShowWarning("Nav kontējuma ierakstu.");
-                return;
+                return false;
             }
 
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(iddoc);
@@ -337,11 +424,21 @@ namespace KlonsM.FormsM
             dr_fdoc.ZU = MyData.CurrentUserName;
             dr_fdoc.ZDt = DateTime.Now;
             dr_fdoc.DocTyp = GetDocTypeCode(iddoc);
+            // The finance columns are shorter than the warehouse ones (series 6 vs 10, number 15 vs 20, text 80 vs 200):
+            // series and number are checked in CanDoAccounting, the generated text is cut.
             dr_fdoc.DocSt = dr_doc.SR;
             dr_fdoc.DocNr = dr_doc.NR;
-            dr_fdoc.ClId = GetPartnerCode(iddoc);
-            dr_fdoc.Descr = GetDocDescription(iddoc);
-            dr_fdoc.Summ = DocFinData.PVNBase + DocFinData.PVN;
+            var clid = GetPartnerCode(iddoc);
+            if (clid == null)
+                dr_fdoc.SetClIdNull();
+            else
+                dr_fdoc.ClId = clid;
+            var descr = GetDocDescription(iddoc);
+            if (descr != null && descr.Length > 80) descr = descr.Substring(0, 80);
+            dr_fdoc.Descr = descr;
+            // As finance keeps them: total = the posting lines without self-assessed VAT, VAT = the VAT lines; both signed
+            // as posted (#M-33).
+            dr_fdoc.Summ = DocFinData.SumTotalRows();
             dr_fdoc.PVN = DocFinData.SumPVNRows();
             dr_fdoc.IDDOCM = iddoc;
             table_fdocs.Rows.Add(dr_fdoc);
@@ -360,9 +457,16 @@ namespace KlonsM.FormsM
                 dr_frow.Cur = "EUR";
                 table_frows.Rows.Add(dr_frow);
             }
-
+            return true;
         }
 
+        /// <summary>
+        /// "Iekontēt": creates the finance document for a posted warehouse document. Any previous finance document
+        /// of it is deleted first; a new F_OPSD row (IDDOCM = warehouse document id, next yearly ZNR) and one F_OPS
+        /// row per account/VAT-code combination from the VAT/accounting calculation are added and saved, then the
+        /// warehouse document is marked Iekontēts. On save failure the new finance rows are removed again.
+        /// Only balance accounts and VAT codes are filled – cash-flow and IIN dimensions do not apply to invoices.
+        /// </summary>
         public bool DoAccounting()
         {
             var err = CanDoAccounting(IdDoc);
@@ -372,7 +476,7 @@ namespace KlonsM.FormsM
                 return false;
             }
             DoDeleteFinDocA(IdDoc);
-            DoAccountingA(IdDoc);
+            if (!DoAccountingA(IdDoc)) return false;
             bool rt = SaveDataF();
             if (!rt)
             {
@@ -384,6 +488,10 @@ namespace KlonsM.FormsM
             return true;
         }
 
+        /// <summary>
+        /// "Manual posting": marks a posted document as posted to finance without creating a finance document
+        /// (XDoAutoFinOps = false); the accountant books it by hand.
+        /// </summary>
         public void DoUseManualAccounting()
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(IdDoc);
@@ -417,6 +525,10 @@ namespace KlonsM.FormsM
             SaveDataM();
         }
 
+        /// <summary>
+        /// "Remove posting": deletes the linked finance document and returns the document to "posted to stock". For a
+        /// manually posted document there is nothing linked; the user is told to remove those postings by hand.
+        /// </summary>
         public void DoClearAccounting()
         {
             var dr_doc = MyData.DataSetKlonsM.M_DOCS.FindByID(IdDoc);
@@ -467,6 +579,9 @@ namespace KlonsM.FormsM
         }
     }
 
+    /// <summary>
+    /// VAT summary grid row: one per VAT rate code, plus the "Kopā" total row.
+    /// </summary>
     public class DocPVNRateRepRow
     {
         public string PVNRateId { get; set; } = null;
@@ -492,6 +607,9 @@ namespace KlonsM.FormsM
         }
     }
 
+    /// <summary>
+    /// Proposed finance posting line: debit/credit account and VAT code, amount.
+    /// </summary>
     public class DocAccRepRow
     {
         public string DebFin { get; set; } = null;

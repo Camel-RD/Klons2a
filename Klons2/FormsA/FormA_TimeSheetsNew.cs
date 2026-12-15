@@ -53,6 +53,7 @@ namespace KlonsA.Forms
 
         }
 
+        /// <summary>Input checks for a new timesheet (month loaded, template if needed).</summary>
         public string Check(bool idsneeded)
         {
             if (string.IsNullOrEmpty(cbYr.Text) || !int.TryParse(cbYr.Text, out Year)

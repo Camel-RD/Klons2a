@@ -19,6 +19,12 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// "Meklēt izmaiņas": finds documents dated within a period that were changed after a given date – e.g. to
+    /// see what was altered in a month after its VAT return was submitted. Compares the state as of that date
+    /// (reconstructed from F_LOPS/F_LOPSD by SP_F_DIFF_11/12) with the current data; optional partner and account
+    /// conditions narrow the search.
+    /// </summary>
     public partial class Form_LogDiff : MyFormBaseF
     {
         public Form_LogDiff()

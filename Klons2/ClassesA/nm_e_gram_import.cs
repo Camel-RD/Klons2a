@@ -15,11 +15,22 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Imports tax-book data from EDS: matches employees, and proposes updates to the differentiated untaxed
+    /// minimum (A_UNTAXED_MIN) and to the time-versioned tax data (A_PERSONS_R: dependants, reliefs) where they
+    /// differ from what is stored.
+    /// </summary>
     public class EGrmUntMinImporter
     {
         KlonsData MyData => KlonsData.St;
 
+        /// <summary>
+        /// The last file read (XML model in nm_e_gramatinas.cs).
+        /// </summary>
         public nm_e_gramatinas EGramatinas = null;
+        /// <summary>
+        /// Untaxed-minimum changes from the last GetUntMinResult.
+        /// </summary>
         public List<UntMinImportData> UntMinChanges = null;
 
         private T DeserializeA<T>(string serializedResults)
@@ -29,6 +40,9 @@ namespace KlonsA.Classes
                 return (T)serializer.Deserialize(stringReader);
         }
 
+        /// <summary>
+        /// Reads the EDS XML; null if it doesn't parse.
+        /// </summary>
         public nm_e_gramatinas Deserialize(string xmltext)
         {
             try
@@ -41,6 +55,10 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// The one person with this personal code, or, among persons without a code, with this name (case-insensitive);
+        /// null if none or several.
+        /// </summary>
         public KlonsADataSet.PERSONSRow FindPerson(string name, string personscode)
         {
             name = name.ToLower();
@@ -54,6 +72,10 @@ namespace KlonsA.Classes
             return drs[0];
         }
 
+        /// <summary>
+        /// Finds the person for each tax-book entry (gigv). The code is an XML number, so a leading zero is restored and
+        /// the dash inserted (DDMMYY-NNNNN). Unmatched names go to <paramref name="missingnames"/>.
+        /// </summary>
         public void MatchPersonLists(nm_e_gramatinas egrm,
             out Dictionary<nm_e_gramatinasGigv, KlonsADataSet.PERSONSRow> dict,
             out List<string> missingnames)
@@ -77,6 +99,10 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Stored untaxed minimum and IIN-rate type (A_UNTAXED_MIN) as periods covering dt1..dt2; one zero period if
+        /// nothing is stored.
+        /// </summary>
         private List<UntMinData> GetUntMinFromDB(KlonsADataSet.PERSONSRow drpr, DateTime dt1, DateTime dt2)
         {
             var ret = new List<UntMinData>();
@@ -114,6 +140,10 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Stored tax-book data (A_PERSONS_R versions) as periods: tax book (TAXDOC_NO filled), dependants, extra relief and
+        /// pension type, mapped to the EDS texts. Disability group 3 wins over repressed person / resistance member.
+        /// </summary>
         private List<EgrData> GetEgrDataFromDB(KlonsADataSet.PERSONSRow drpr, DateTime dt1, DateTime dt2)
         {
             var ret = new List<EgrData>();
@@ -168,6 +198,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Forecast untaxed minimum (prognozētais MNM) from one tax-book entry, clipped to dt1..dt2; one zero period if none.
+        /// </summary>
         private List<UntMinData> GetUntMinFromEgrm(nm_e_gramatinasGigv egrm, DateTime dt1, DateTime dt2)
         {
             var ret = new List<UntMinData>();
@@ -202,6 +235,9 @@ namespace KlonsA.Classes
             return ums1;
         }
 
+        /// <summary>
+        /// Mark for the higher progressive IIN rate (IINRateType = 1) from one entry; only one mark is read.
+        /// </summary>
         private List<UntMinData> GetIINRateFromEgrm(nm_e_gramatinasGigv egrm, DateTime dt1, DateTime dt2)
         {
             var ret = new List<UntMinData>();
@@ -227,6 +263,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Periods in which the person has a tax book with this employer (the entries' own dates).
+        /// </summary>
         private List<EgrData> GetHasItFromEgrm(nm_e_gramatinasGigv[] egrms, DateTime dt1, DateTime dt2)
         {
             var ret = new List<EgrData>();
@@ -260,6 +299,10 @@ namespace KlonsA.Classes
             return data1;
         }
 
+        /// <summary>
+        /// Number of dependants per period: the dependants' date ranges are cut into periods and counted. Periods with
+        /// none are left out (filled as 0 when merged).
+        /// </summary>
         private List<EgrData> GetApgSkFromEgrm(nm_e_gramatinasGigv[] egrms, DateTime dt1, DateTime dt2)
         {
             var ret = new List<EgrData>();
@@ -292,7 +335,7 @@ namespace KlonsA.Classes
 
             if (data1.Count == 0) return ret;
 
-            var merged_date_list = new List<DateTime>();
+            var merged_date_list = new List<DateTime>();  // not used
             merged_date_list.Add(dt1);
             merged_date_list.Add(dt2);
             var dts1 = data1.Select(x => x.Dt1);
@@ -330,6 +373,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Extra reliefs (disability, repressed person ...) with their periods.
+        /// </summary>
         private List<EgrData> GetPapAtvFromEgrm(nm_e_gramatinasGigv[] egrms, DateTime dt1, DateTime dt2)
         {
             var ret = new List<EgrData>();
@@ -365,6 +411,9 @@ namespace KlonsA.Classes
             return data1;
         }
 
+        /// <summary>
+        /// Pension type with its period (one pension per entry).
+        /// </summary>
         private List<EgrData> GetPensijasVeidsFromEgrm(nm_e_gramatinasGigv[] egrms, DateTime dt1, DateTime dt2)
         {
             var ret = new List<EgrData>();
@@ -400,6 +449,10 @@ namespace KlonsA.Classes
             return data1;
         }
 
+        /// <summary>
+        /// Combines the four EDS lists into periods covering dt1..dt2, each period taking the first matching item of
+        /// each list (one extra relief per period).
+        /// </summary>
         private List<EgrData> MergeEgrData(List<EgrData> hasit, List<EgrData> apgsk,
             List<EgrData> papatv, List<EgrData> pensijas, DateTime dt1, DateTime dt2)
         {
@@ -452,6 +505,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Combines the untaxed minimum and the IIN-rate mark into common periods.
+        /// </summary>
         private List<UntMinData> MergeUntMinAndIINRateData(List<UntMinData> pi_untmin, 
             List<UntMinData> pi_iinrate, DateTime dt1, DateTime dt2)
         {
@@ -506,6 +562,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Fills gaps between periods with copies of <paramref name="um0"/>. Not called anywhere.
+        /// </summary>
         private List<UntMinData> FillGaps(List<UntMinData> data_um, UntMinData um0)
         {
             var ret = new List<UntMinData>();
@@ -524,6 +583,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// As FillGaps, also before the first and after the last period up to dt1..dt2. Not called anywhere.
+        /// </summary>
         private List<UntMinData> FillGaps2(List<UntMinData> data_um,
             UntMinData um0, DateTime dt1, DateTime dt2)
         {
@@ -566,6 +628,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Stored and EDS values side by side, in periods cut at every date of either list.
+        /// </summary>
         private List<UntMinData2> MergeUntMinData(List<UntMinData> data_db,
             List<UntMinData> data_eds, DateTime dt1, DateTime dt2)
         {
@@ -621,6 +686,9 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Stored and EDS tax-book data side by side, in periods cut at every date of either list.
+        /// </summary>
         private List<EgrData2> MergeEgrData(List<EgrData> data_db, 
             List<EgrData> data_eds, DateTime dt1, DateTime dt2)
         {
@@ -680,6 +748,11 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Changes to write: for each period where the EDS value differs, a new value from the period's start. A copy of the
+        /// stored values is updated after each change (to the end of that stored period), so a later period is compared with
+        /// what the database will hold then, and a return to the old value gets its own change.
+        /// </summary>
         private List<UntMinData> GetUntMinChanges(List<UntMinData2> data_merged,
             List<UntMinData> data_db)
         {
@@ -728,6 +801,11 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Periods where stored and EDS tax-book data differ, for display (FormA_Persons_Egr only shows them; nothing is
+        /// written). Each period is compared with the stored data as it is, which is right for a comparison; the updated
+        /// copy (list_merged_var, add_update) built as in GetUntMinChanges is not used.
+        /// </summary>
         private List<EgrData2> GetEgrChanges(List<EgrData2> data_merged, List<EgrData> data_db)
         {
             var ret = new List<EgrData2>();
@@ -767,7 +845,7 @@ namespace KlonsA.Classes
                 update.SetDataFrom(egr_eds);
                 var egr_change = egr2.Copy();
                 egr_change.Dt1 = egr_db.Dt1;
-                egr_change.Dt2 = egr_db.Dt1;
+                egr_change.Dt2 = egr_db.Dt1;  // Dt2 = Dt1, but only Dt1 is used
 
                 ret.Add(egr_change);
                 add_update(update);
@@ -775,6 +853,13 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// <para>Untaxed-minimum import (FormA_UntaxedMinimumImport): reads the file, checks that its period covers
+        /// dt1..dt2, and lists for each matched person the changes to A_UNTAXED_MIN (value and IIN-rate type from a date).
+        /// The form writes them in list order, a later change for the same person and date overwriting an earlier one.</para>
+        /// <para>Each tax-book entry (gigv) is compared on its own. The files have one entry per person, which holds all
+        /// of that person's changes (owner), so this is per person; GetEgrResult groups by person anyway.</para>
+        /// </summary>
         public string GetUntMinResult(string filename,
             DateTime dt1,
             DateTime dt2,
@@ -792,7 +877,7 @@ namespace KlonsA.Classes
             var edt2 = Utils.StringToDate(egrms.pamatdati.periods_lidz);
             if (edt1 > dt1 || edt2 < dt2) return "EDS pārskata periods neatbilst pieprasītajam.";
             MatchPersonLists(egrms, out var dict_pr, out missingnames);
-            foreach (var egrm in egrms.gigv)
+            foreach (var egrm in egrms.gigv)  // one entry per person (owner)
             {
                 if (!dict_pr.TryGetValue(egrm, out var drpr)) continue;
                 var data_db = GetUntMinFromDB(drpr, dt1, dt2);
@@ -816,6 +901,11 @@ namespace KlonsA.Classes
             return "OK";
         }
 
+        /// <summary>
+        /// Tax-book comparison (FormA_Persons_Egr): for each matched person (all their entries together), the periods where
+        /// the stored tax book, dependants, extra relief or pension differ from EDS. Display only: the user enters the
+        /// changes in the persons' tax data (A_PERSONS_R) by hand (intended).
+        /// </summary>
         public string GetEgrResult(string filename,
             DateTime dt1,
             DateTime dt2,
@@ -873,6 +963,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// Untaxed minimum and IIN-rate type (1 = higher progressive rate) for a period.
+    /// </summary>
     public class UntMinData
     {
         public DateTime Dt1 { get; set; } = DateTime.MinValue;
@@ -892,6 +985,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A period with stored (DbData) and EDS values.
+    /// </summary>
     public class UntMinData2
     {
         public DateTime Dt1 { get; set; } = DateTime.MinValue;
@@ -911,6 +1007,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A proposed A_UNTAXED_MIN row: person, from date, value, IIN-rate type.
+    /// </summary>
     public class UntMinImportData
     {
         public int IDP { get; set; } = -1;
@@ -921,6 +1020,9 @@ namespace KlonsA.Classes
         public int IINRateType { get; set; } = 0;
     }
 
+    /// <summary>
+    /// Tax-book data for a period: tax book with this employer, dependants, extra relief and pension type (EDS texts).
+    /// </summary>
     public class EgrData
     {
         public DateTime Dt1 { get; set; } = DateTime.MinValue;
@@ -943,6 +1045,9 @@ namespace KlonsA.Classes
             };
         }
 
+        /// <summary>
+        /// Same data; an EDS disability pension counts as no pension (not stored).
+        /// </summary>
         public bool SameData(EgrData egr)
         {
             var pensijasveids = egr.PensijasVeids;
@@ -963,6 +1068,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A period with stored and EDS tax-book data.
+    /// </summary>
     public class EgrData2
     {
         public DateTime Dt1 { get; set; } = DateTime.MinValue;
@@ -993,6 +1101,9 @@ namespace KlonsA.Classes
         }
     }
 
+    /// <summary>
+    /// A row of the tax-book comparison.
+    /// </summary>
     public class EgrImportData
     {
         public int IDP { get; set; } = -1;

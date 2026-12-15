@@ -11,21 +11,58 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Date-interval algebra for employment periods (hire–dismissal), vacations, sick leave and rate validity:
+    /// building period lists from events, intersecting and subtracting them, and finding the period for a date.
+    /// </summary>
+        /// <remarks>
+        /// A PeriodInfo is used two ways: as one period (DateFirst..DateLast, both inclusive, with the data row it came
+        /// from in Item1/Item2), and as a list of periods (LinkedPeriods) with an outer range. Most methods return a
+        /// new list; the source is not changed. Lists are expected to be sorted and not overlapping.
+        /// </remarks>
     public class PeriodInfo
     {
+        /// <summary>
+        /// The data row of the period: a data version (PERSONS_R, POSITIONS_R, ...), an event, or for an employment
+        /// period the hire event.
+        /// </summary>
         public object Item1 = null;
+        /// <summary>
+        /// For an employment period: the dismissal event (null while still employed).
+        /// </summary>
         public object Item2 = null;
+        /// <summary>
+        /// First day (inclusive).
+        /// </summary>
         public DateTime DateFirst = DateTime.MinValue;
+        /// <summary>
+        /// Last day (inclusive); MaxValue = open-ended.
+        /// </summary>
         public DateTime DateLast = DateTime.MaxValue;
+        /// <summary>
+        /// Kind of period (employed, ...), where used.
+        /// </summary>
         public EPeriodId PeriodId = EPeriodId.None;
+        /// <summary>
+        /// The event type the period came from (vacation kind, sick-leave sheet A/B, ...).
+        /// </summary>
         public EEventId EEventId = EEventId.None;
 
+        /// <summary>
+        /// The periods of the list.
+        /// </summary>
         public List<PeriodInfo> LinkedPeriods = new List<PeriodInfo>();
 
+        /// <summary>
+        /// Empty, open-ended period or list.
+        /// </summary>
         public PeriodInfo()
         {
         }
 
+        /// <summary>
+        /// Copies the period's dates, items and kinds, but not its LinkedPeriods.
+        /// </summary>
         public PeriodInfo(PeriodInfo pi)
         {
             Item1 = pi.Item1;
@@ -36,6 +73,9 @@ namespace KlonsA.Classes
             EEventId = pi.EEventId;
         }
 
+        /// <summary>
+        /// Item1 of the period containing the date, or null.
+        /// </summary>
         public object GetItemByDate(DateTime date)
         {
             foreach (var pi in LinkedPeriods)
@@ -46,6 +86,9 @@ namespace KlonsA.Classes
             return null;
         }
 
+        /// <summary>
+        /// The periods for which the predicate is true (copies).
+        /// </summary>
         public PeriodInfo Filter(Func<PeriodInfo, bool> func_filter)
         {
             var retpi = new PeriodInfo();
@@ -62,6 +105,9 @@ namespace KlonsA.Classes
             return retpi;
         }
 
+        /// <summary>
+        /// The periods overlapping [dt1, dt2], clipped to it; the result's outer range becomes [dt1, dt2].
+        /// </summary>
         public PeriodInfo FilterListWithDates(DateTime dt1, DateTime dt2)
         {
             var retpi = new PeriodInfo(this);
@@ -80,6 +126,9 @@ namespace KlonsA.Classes
             return retpi;
         }
 
+        /// <summary>
+        /// This single period cut into the parts that overlap each period of pif.
+        /// </summary>
         public PeriodInfo FilterThisWithList(PeriodInfo pif)
         {
             var retpi = new PeriodInfo(this);
@@ -96,11 +145,17 @@ namespace KlonsA.Classes
             return retpi;
         }
 
+        /// <summary>
+        /// Intersection: each period clipped to each overlapping period of pif (keeps this list's items).
+        /// </summary>
         public PeriodInfo FilterWithList(PeriodInfo pif)
         {
             return FilterWithList(pif.LinkedPeriods);
         }
 
+        /// <summary>
+        /// Intersection with a sequence of periods; null pif returns an empty list with this outer range.
+        /// </summary>
         public PeriodInfo FilterWithList(IEnumerable<PeriodInfo> pif)
         {
             var retpi = new PeriodInfo(this);
@@ -120,6 +175,9 @@ namespace KlonsA.Classes
             return retpi;
         }
 
+        /// <summary>
+        /// Intersection with plain date ranges.
+        /// </summary>
         public PeriodInfo FilterWithDateList(IEnumerable<DatesFromTo> el)
         {
             var retpi = new PeriodInfo(this);
@@ -140,8 +198,15 @@ namespace KlonsA.Classes
         }
 
         private static object _skipValue = new object();
+        /// <summary>
+        /// Marker returned by the comparison function of FilterValueListWithDates for "same value, merge".
+        /// </summary>
         public static object SkipValue => _skipValue;
 
+        /// <summary>
+        /// Merges neighbouring periods whose value (as judged by f) doesn't change: f(first of the run, next) returns
+        /// SkipValue to extend the run, anything else to start a new period. Not called anywhere.
+        /// </summary>
         //for sequancing some value form Item1
         //func f must return value A if PI1.A != PI2.A, or SkipValue if PI1.A == PI2.A
         public PeriodInfo FilterValueListWithDates(Func<PeriodInfo, PeriodInfo, object> f)
@@ -174,6 +239,10 @@ namespace KlonsA.Classes
             return retpi;
         }
 
+        /// <summary>
+        /// The days of this list not covered by pif (e.g. employment minus sick-leave days), as periods with this list's
+        /// items. Uses DateList, which assumes sorted, non-overlapping lists.
+        /// </summary>
         public PeriodInfo SubtractList(IEnumerable<PeriodInfo> pif)
         {
             var dl = new DateList(LinkedPeriods);
@@ -182,6 +251,9 @@ namespace KlonsA.Classes
             return FilterWithDateList(dlf.List);
         }
 
+        /// <summary>
+        /// Number of days of the list inside [dt1, dt2].
+        /// </summary>
         public int CountDates(DateTime dt1, DateTime dt2)
         {
             DateTime d1, d2;
@@ -200,6 +272,11 @@ namespace KlonsA.Classes
             return ret;
         }
 
+        /// <summary>
+        /// Meant to cut two lists on each other's boundaries into aligned pairs. Not called anywhere, and it cannot
+        /// work as written: pi1 is a copy without LinkedPeriods, so pi1.LinkedPeriods[0] throws at once; kpi2 is taken from
+        /// pi1 instead of pic; and k1/k2 start at −1, so the next period read is the first again.
+        /// </summary>
         public void CrossWith(PeriodInfo pic, out PeriodInfo pi1, out PeriodInfo pi2)
         {
             if (LinkedPeriods.Count == 0 || pic.LinkedPeriods.Count == 0 ||
@@ -398,6 +475,9 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Writes mark into days[] (index 0 = dt1) for every day of the list inside [dt1, dt2].
+        /// </summary>
         public void MarkDates<T>(T[] days, DateTime dt1, DateTime dt2, T mark)
         {
             if (dt1 > dt2)
@@ -423,6 +503,9 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// Like MarkDates, with the mark taken from each period (e.g. its event type).
+        /// </summary>
         public void MarkDatesA<T>(T[] days, DateTime dt1, DateTime dt2, Func<PeriodInfo, T> getmarkfunc)
         {
             if (dt1 > dt2)
@@ -448,16 +531,25 @@ namespace KlonsA.Classes
             }
         }
 
+        /// <summary>
+        /// The single period contains the date.
+        /// </summary>
         public bool ContainsDate(DateTime dt)
         {
             return DateFirst <= dt && DateLast >= dt;
         }
 
+        /// <summary>
+        /// The single period overlaps pi (despite the name, overlap is enough).
+        /// </summary>
         public bool ContainsThis(PeriodInfo pi)
         {
             return !(DateFirst > pi.DateLast || DateLast < pi.DateFirst);
         }
 
+        /// <summary>
+        /// This single period overlaps every period of pi. Not called anywhere.
+        /// </summary>
         public bool ContainsList(PeriodInfo pi)
         {
             if (pi.LinkedPeriods.Count == 0) return true;
@@ -465,6 +557,9 @@ namespace KlonsA.Classes
                 if (!ContainsThis(p)) return false;
             return true;
         }
+        /// <summary>
+        /// Some period of the list overlaps pi.
+        /// </summary>
         public bool ListContainsThis(PeriodInfo pi)
         {
             if (LinkedPeriods.Count == 0) return false;
@@ -473,6 +568,10 @@ namespace KlonsA.Classes
             return false;
         }
 
+        /// <summary>
+        /// Every period of pi overlaps some period of the list (overlapping is enough; used for position events, see
+        /// ListContainsListFully for vacation and sick leave).
+        /// </summary>
         public bool ListContainsList(PeriodInfo pi)
         {
             if (pi.LinkedPeriods.Count == 0) return true;
@@ -482,11 +581,33 @@ namespace KlonsA.Classes
             return true;
         }
 
+        /// <summary>
+        /// Every period of pi lies wholly inside one period of the list (vacation and sick leave within employment).
+        /// </summary>
+        public bool ListContainsListFully(PeriodInfo pi)
+        {
+            if (pi.LinkedPeriods.Count == 0) return true;
+            if (LinkedPeriods.Count == 0) return false;
+            foreach (var e in pi.LinkedPeriods)
+            {
+                if (!LinkedPeriods.Any(p => p.DateFirst <= e.DateFirst && e.DateLast <= p.DateLast))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Result of reading a list from data rows.
+        /// </summary>
         public enum ERetReadStartEndList
         {
             OK, BadStart, BadEnd, BadDates, EmptyList
         }
 
+        /// <summary>
+        /// The last item dated on or before the date (the version in force), or default. Items must be sorted by date;
+        /// throws otherwise.
+        /// </summary>
         public static TItem FindNearestBefore<TItem>(TItem[] items,
             DateTime date, Func<TItem, DateTime> getItemDate)
         {
@@ -512,6 +633,13 @@ namespace KlonsA.Classes
             return default(TItem);
         }
 
+        /// <summary>
+        /// Builds the versions in force within [DateFirst, DateLast] from rows with a "valid from" date (sorted, distinct):
+        /// the version in force on DateFirst (if any) from DateFirst, then each later version from its date; each period
+        /// ends the day before the next one, the last at DateLast. If no version exists before DateFirst, the list starts
+        /// at the first version's date (the days before are not covered). BadDates if dates repeat or are unsorted, or
+        /// nothing is in force.
+        /// </summary>
         // filtered with DateFirst, DateLast
         public ERetReadStartEndList ReadDateListFilter<TItem>(TItem[] items,
             Func<TItem, DateTime> getItemDate)
@@ -596,6 +724,10 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// All versions from rows with a "valid from" date, without filtering: each until the day before the next, the
+        /// last open-ended.
+        /// </summary>
         public ERetReadStartEndList ReadDateListAll<TItem>(TItem[] items,
             Func<TItem, DateTime> getItemDate)
         {
@@ -641,6 +773,11 @@ namespace KlonsA.Classes
         }
 
 
+        /// <summary>
+        /// Builds employment periods from alternating start/end rows (hire, dismissal), sorted by date: each period
+        /// is [start, end] with Item1 = start row, Item2 = end row; a final start without end is open-ended. BadStart/
+        /// BadEnd if the order breaks, BadDates if dates go back. Doesn't clear LinkedPeriods first.
+        /// </summary>
         //not filtered
         public ERetReadStartEndList ReadStartEndList<TItem>(TItem[] items,
             Func<TItem, bool> isStartItem, Func<TItem, DateTime> getItemDate)
@@ -701,10 +838,17 @@ namespace KlonsA.Classes
             }
             return ERetReadStartEndList.OK;
         }
+        /// <summary>
+        /// Result of ReadPeriodList.
+        /// </summary>
         public enum ERetReadPeriodList
         {
             OK, BadDates, PeriodsOverlap
         }
+        /// <summary>
+        /// Periods from rows with from/to dates (sorted); BadDates if from &gt; to, PeriodsOverlap if a period starts on or
+        /// before the previous end.
+        /// </summary>
         public ERetReadPeriodList ReadPeriodList<TItem>(TItem[] items,
             Func<TItem, DateTime> getItemDate1, Func<TItem, DateTime> getItemDate2)
         {

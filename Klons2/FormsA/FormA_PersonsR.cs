@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Employee card: time-versioned personal and tax data (A_PERSONS_R, effective from the change date),
+    /// positions and their terms, recurring additions/deductions and events, with consistency checks of events.
+    /// </summary>
     public partial class FormA_PersonsR : MyFormBaseF
     {
         public FormA_PersonsR()
@@ -125,6 +129,8 @@ namespace KlonsA.Forms
             MyData.DataSetKlonsA.POSITIONS_PLUSMINUS.ColumnChanged -= POSITIONS_PLUSMINUS_ColumnChanged;
         }
 
+        /// <summary>DataTable rule (hooked while the form is open): when a recurring addition's type changes, its base
+        /// (IDNO) is reset to the first base allowed for the type, or cleared if the type has none.</summary>
         private void POSITIONS_PLUSMINUS_ColumnChanged(object sender, DataColumnChangeEventArgs e)
         {
             if (e.Column == MyData.DataSetKlonsA.POSITIONS_PLUSMINUS.IDSVColumn)
@@ -177,6 +183,7 @@ namespace KlonsA.Forms
             sgrAmati.ArrangeLinkedControls();
         }
 
+        /// <summary>Assigns IDs to new rows and saves all tables of the form.</summary>
         public override bool SaveData()
         {
             if (!this.Validate()) return false;
@@ -302,6 +309,8 @@ namespace KlonsA.Forms
                 bsAmatiR.Position = 0;
         }
 
+        /// <summary>New version of the personal data dated today: a copy of the latest version (bsPersonsR[0]) with the
+        /// person's current name and code; only one version per day.</summary>
         private void AddPersonsRRow()
         {
             var drv_cur_p = bsPersons.Current as DataRowView;
@@ -334,6 +343,7 @@ namespace KlonsA.Forms
             bsPersonsR.Position = 0;
         }
 
+        /// <summary>New version of the position's terms dated today, copied from the latest one (as AddPersonsRRow).</summary>
         private void AddAmatiRRow()
         {
             var drv_cur_am = bsAmati.Current as DataRowView;
@@ -386,6 +396,8 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Deletes the current version / addition / event and saves at once; the only data version can't be
+        /// deleted.</summary>
         public void DeleteCurrent()
         {
             if (!Validate()) return;
@@ -475,6 +487,9 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>Switches the page: personal data, additions (TP1 1) or deductions (TP1 0) — only types with TP3 = 1, the
+        /// retired ones are hidden —, or events filtered by group (hire/dismissal, vacation, sick leave, other, all) with
+        /// the columns that group needs.</summary>
         private void cbSelectTab_SelectedIndexChanged(object sender, EventArgs e)
         {
             int k = cbSelectTab.SelectedIndex;
@@ -622,6 +637,8 @@ namespace KlonsA.Forms
             //CheckdgvNotikumiColumns();
         }
 
+        /// <summary>After the start date of an event with a pay date (vacation): prefills the pay date as the day before
+        /// (empty start date: empty pay date). After the event type: clears end date, pay date and days for one-day events.</summary>
         private void dgvNotikumi_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
             if (e.ColumnIndex == dgcNotDate1.Index)
@@ -630,7 +647,7 @@ namespace KlonsA.Forms
                 if (oidn != null && oidn != DBNull.Value && SomeDataDefs.EventHasPayDate((EEventId)oidn))
                 {
                     var dt = dgvNotikumi[e.ColumnIndex, e.RowIndex].Value;
-                    if (dt == null || dt != DBNull.Value) dt = DBNull.Value;
+                    if (dt == null || dt == DBNull.Value) dt = DBNull.Value;
                     else dt = ((DateTime)dt).AddDays(-1);
                     dgvNotikumi[dgcNotDT3.Index, e.RowIndex].Value = dt;
                 }
@@ -651,6 +668,9 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>Event row checks: type set; from–to dates for period events (1950..2100, from ≤ to); pay date not after
+        /// the start; position for position events; report code (SCODE) and occupation code where the type needs them.
+        /// Only while the grid has the focus.</summary>
         private void dgvNotikumi_RowValidating(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (IsLoading || InSwitchingTabs || ActiveControl != mySplitContainer1 || !dgvNotikumi.Focused) return;
@@ -765,6 +785,8 @@ namespace KlonsA.Forms
             */
         }
 
+        /// <summary>The base column offers only the bases allowed for the row's type (GetAllowedEBonusFrom); restored to
+        /// the full list after editing.</summary>
         private void dgvPapildSummas_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
             if (e.ColumnIndex == dgcPSIDNO.Index)
@@ -815,6 +837,7 @@ namespace KlonsA.Forms
             lbArrow1.Visible = !b;
         }
 
+        /// <summary>Event consistency check for the current person (DataTasks.CheckEvents); errors are listed.</summary>
         public bool CheckEventsForCurrent()
         {
             if (bsPersons.Count == 0 || bsPersons.Current == null) return true;
@@ -872,6 +895,7 @@ namespace KlonsA.Forms
             }
         }
 
+        /// <summary>New person via FormA_PersonNew (not while the persons list form is open, which adds its own rows).</summary>
         public void DoAddPerson()
         {
             if (!SaveData()) return;
@@ -889,6 +913,7 @@ namespace KlonsA.Forms
         }
 
 
+        /// <summary>New position for the current person with its first terms version dated today.</summary>
         public void DoAddPosition()
         {
             if (!SaveData()) return;
@@ -973,6 +998,7 @@ namespace KlonsA.Forms
             rep.ShowReport(dr.ID, DateTime.Today);
         }
 
+        /// <summary>Show only persons and positions marked as used (USED = 1).</summary>
         public bool ShowOnlyUsed
         {
             get { return MyData.Params.PersDataOnlyUsed; }
@@ -982,7 +1008,7 @@ namespace KlonsA.Forms
                 {
                     var fs = "USED = 1";
                     if (bsPersons.Filter != fs) bsPersons.Filter = fs;
-                    if (bsAmati.Filter != fs) bsPersons.Filter = fs;
+                    if (bsAmati.Filter != fs) bsAmati.Filter = fs;
                 }
                 else
                 {
@@ -999,6 +1025,7 @@ namespace KlonsA.Forms
             ShowOnlyUsed = !ShowOnlyUsed;
         }
 
+        /// <summary>Marks in red the fields that differ from the previous version (versions are listed newest first).</summary>
         public void CheckPersonRedRows()
         {
             var dr = bsPersonsR.CurrentDataRow as KlonsADataSet.PERSONS_RRow;
@@ -1171,6 +1198,7 @@ namespace KlonsA.Forms
             return -1;
         }
 
+        /// <summary>Vacation balance of the person on a chosen date (Report_VacDays.GetVacDaysNotUsed).</summary>
         public void ShowVacationUseData()
         {
             if (bsPersons.Position == -1 || bsPersons.Current == null || !Validate()) return;

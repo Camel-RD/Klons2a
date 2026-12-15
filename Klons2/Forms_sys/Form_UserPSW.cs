@@ -11,6 +11,7 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>Change the current application user's password.</summary>
     public partial class Form_UserPSW : MyFormBaseF
     {
         public Form_UserPSW()

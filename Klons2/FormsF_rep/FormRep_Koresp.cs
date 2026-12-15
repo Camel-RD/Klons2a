@@ -17,6 +17,11 @@ using KlonsF.FormsF_rep;
 
 namespace KlonsF.FormsReportParams
 {
+    /// <summary>
+    /// Account correspondence: for an account (optionally a partner), the postings or totals by corresponding
+    /// account on the other side – "where did the money on 2620 come from and go to". Several layouts: by
+    /// document, by corresponding account, with partner breakdown, full.
+    /// </summary>
     public partial class FormRep_Koresp : MyFormBaseF
     {
         public FormRep_Koresp()

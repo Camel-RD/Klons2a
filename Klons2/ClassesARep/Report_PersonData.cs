@@ -14,6 +14,10 @@ using KlonsF.Classes;
 
 namespace KlonsA.Classes
 {
+    /// <summary>
+    /// Employee card report (ReportA_Kartite_1, menu "Darbinieka kartīte" in FormA_PersonsR): personal data, current
+    /// rates and reliefs, positions with their rate history, the history of status and rate changes, and all events.
+    /// </summary>
     public class Report_PersonData
     {
         public static KlonsData MyData => KlonsData.St;
@@ -21,6 +25,13 @@ namespace KlonsA.Classes
         public RepRowPosition[] rrs_positions = null;
         public RepRowEvent[] rrs_events = null;
 
+        /// <summary>
+        /// <para>Builds and shows the card for person <paramref name="idp"/>; rates and reliefs as at
+        /// <paramref name="dt"/> (today from the form).</para>
+        /// <para>Personal and position data come from the latest version (highest EDIT_DATE), even one dated after
+        /// <paramref name="dt"/>, while the rates use the version valid at <paramref name="dt"/>. Assumes the person
+        /// has at least one PERSONS_R version. Subreports: 1a status changes, 1b rate changes, 1c a position's history.</para>
+        /// </summary>
         public void ShowReport(int idp, DateTime dt)
         {
             var table_persons = MyData.DataSetKlonsA.PERSONS;
@@ -108,12 +119,18 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// A status change (tax book, dependants, pension, disability ...) on a date.
+    /// </summary>
     public class RepRowPersonStatusChange
     {
         public DateTime Date { get; set; }
         public string Descr { get; set; } = null;
     }
 
+    /// <summary>
+    /// A change of a rate or relief on a date: old R1, new R2.
+    /// </summary>
     public class RepRowPersonRatesChange
     {
         public DateTime Date { get; set; }
@@ -122,6 +139,9 @@ namespace KlonsA.Classes
         public decimal R2 { get; set; } = 0.0M;
     }
 
+    /// <summary>
+    /// A change of a position's pay terms on a date: old R1, new R2 as text.
+    /// </summary>
     public class RepRowPositionChange
     {
         public DateTime Date { get; set; }
@@ -130,6 +150,9 @@ namespace KlonsA.Classes
         public string R2 { get; set; } = null;
     }
 
+    /// <summary>
+    /// Report row for the person: PERSONS and latest PERSONS_R data, current rates and reliefs.
+    /// </summary>
     public class RepRowPerson
     {
         public static KlonsData MyData => KlonsData.St;
@@ -171,6 +194,9 @@ namespace KlonsA.Classes
         public Int16 PRISONER_SP { get; set; } = 0;
         public Int16 NOT_OSA { get; set; } = 0;
 
+        /// <summary>
+        /// Status text: disability group, pensioner, repressed person, resistance member, prisoner.
+        /// </summary>
         public string STATUS
         {
             get
@@ -218,6 +244,9 @@ namespace KlonsA.Classes
         public decimal ADVANCE { get; set; } = 0.0M;
         public Single VACATION_DAYS { get; set; } = 0;
 
+        /// <summary>
+        /// Base data from PERSONS (address, bank, passport, opening balances).
+        /// </summary>
         public void SetFromPersonsDataRow(KlonsADataSet.PERSONSRow dr)
         {
             ID = dr.ID;
@@ -247,6 +276,10 @@ namespace KlonsA.Classes
             VACATION_DAYS = dr.VACATION_DAYS;
         }
 
+        /// <summary>
+        /// Versioned data from a PERSONS_R row (name, codes, tax book, status flags, dependants). Overwrites ID with the
+        /// version's ID and sets IDP.
+        /// </summary>
         public void SetFromPersonsDataRow(KlonsADataSet.PERSONS_RRow dr)
         {
             ID = dr.ID;
@@ -278,6 +311,9 @@ namespace KlonsA.Classes
             BANK_NAME = dr.NAME;
         }
 
+        /// <summary>
+        /// Social insurance and IIN rates and the relief amounts as at <paramref name="dt"/> (CalcRInfo).
+        /// </summary>
         public void SetCurrentRates(DateTime dt)
         {
             var dr_persons_r = DataTasks.GetPersonsR(IDP, dt);
@@ -299,6 +335,9 @@ namespace KlonsA.Classes
             UseProgresiveIINRate = cr.UseProgresiveIINRate;
         }
 
+        /// <summary>
+        /// Status changes between consecutive PERSONS_R versions.
+        /// </summary>
         public RepRowPersonStatusChange[] GetStatusChangeRep()
         {
             var rt = new List<RepRowPersonStatusChange>();
@@ -332,7 +371,10 @@ namespace KlonsA.Classes
                 if (dr_cur.PENSIONER != dr_prev.PENSIONER)
                 {
                     if (s != "") s += "\n";
-                    s += "iegūts pensionāra status";
+                    if (dr_cur.PENSIONER == 0)
+                        s += "zaudēts pensionāra status";
+                    else
+                        s += "iegūts pensionāra status";
                 }
                 if (dr_cur.INVALID != dr_prev.INVALID)
                 {
@@ -377,6 +419,9 @@ namespace KlonsA.Classes
             return rt.ToArray();
         }
 
+        /// <summary>
+        /// Changes of rates and relief amounts between consecutive dates of GetDatesAndRates.
+        /// </summary>
         public RepRowPersonRatesChange[] GetPersonRatesChangeRep(DateTime dte)
         {
             var cr = GetDatesAndRates(dte);
@@ -490,6 +535,13 @@ namespace KlonsA.Classes
             return list_cr.ToArray();
         }
 
+        /// <summary>
+        /// <para>Rates and reliefs at each date something may change, up to <paramref name="dte"/>: hire dates,
+        /// PERSONS_R versions, general rate changes (RATES) inside employment periods, untaxed-minimum rows; a date is
+        /// kept when the result differs from the previous one. Null if there are no hire/dismissal events.</para>
+        /// <para>Employment periods pair the hire and dismissal events in date order (the last open one runs to dte). The
+        /// untaxed-minimum dates are taken from all persons (only extra dates; the values are the person's).</para>
+        /// </summary>
         public List<KeyValuePair<DateTime, CalcRRow2>> GetDatesAndRates(DateTime dte)
         {
             var table_persons = MyData.DataSetKlonsA.PERSONS;
@@ -524,7 +576,7 @@ namespace KlonsA.Classes
                 dt1 = drsn_hirefire[i].DATE1;
                 dt2 = i + 1 == drsn_hirefire.Length ?
                     dte :
-                    drsn_hirefire[i].DATE1;
+                    drsn_hirefire[i + 1].DATE1;
                 dd.List.Add(new DatesFromTo(dt1, dt2));
             }
 
@@ -549,7 +601,7 @@ namespace KlonsA.Classes
                 .ToArray();
 
             var drs_untaxedmin = table_untaxedmin
-                .WhereX(d => d.ONDATE <= dte)
+                .WhereX(d => d.ONDATE <= dte)  // all persons' rows (only adds dates)
                 .OrderBy(d => d.ONDATE)
                 .ToArray();
 
@@ -585,6 +637,10 @@ namespace KlonsA.Classes
     }
 
 
+    /// <summary>
+    /// Report row for a position: POSITIONS data and its latest POSITIONS_R version, with the history of its
+    /// pay terms.
+    /// </summary>
     public class RepRowPosition
     {
         public static KlonsData MyData => KlonsData.St;
@@ -635,24 +691,33 @@ namespace KlonsA.Classes
         
         public List<RepRowPositionChange> RatesHistory = null;
 
+        /// <summary>
+        /// Salary type text (ESalaryType: Month 0, Day 1, Hour 2, Aggregated 3, Piece 4).
+        /// </summary>
         public string GetSalaryTypeStr(Int16 st)
         {
             switch (st)
             {
                 case 0: return "mēneša";
-                case 1: return "stundas";
-                case 2: return "dienas";
+                case 1: return "dienas";
+                case 2: return "stundas";
                 case 3: return "summētais";
                 case 4: return "gabaldarba";
             }
             return "?";
         }
 
+        /// <summary>
+        /// Bonus rate as text: % (type 0) or € (other).
+        /// </summary>
         public string GetBonusStr(decimal d, Int16 tp)
         {
             return d.ToString("N2") + (tp == 0 ? "%" : "€");
         }
 
+        /// <summary>
+        /// Base data from POSITIONS.
+        /// </summary>
         public void SetFromPositionDataRow(KlonsADataSet.POSITIONSRow dr)
         {
             ID = dr.ID;
@@ -665,6 +730,9 @@ namespace KlonsA.Classes
             USED = dr.USED;
         }
 
+        /// <summary>
+        /// Pay terms from a POSITIONS_R version, with department and occupation names.
+        /// </summary>
         public void SetFromPositionDataRow(KlonsADataSet.POSITIONS_RRow dr)
         {
             IDR = dr.ID;
@@ -698,6 +766,10 @@ namespace KlonsA.Classes
             
         }
 
+        /// <summary>
+        /// Changes of salary type, hours and rates between consecutive POSITIONS_R versions. A change of a bonus's type
+        /// (% / €) alone is not listed.
+        /// </summary>
         public void GetRatesHistory()
         {
             RatesHistory = new List<RepRowPositionChange>();
@@ -816,6 +888,9 @@ namespace KlonsA.Classes
 
     }
 
+    /// <summary>
+    /// Report row for an event, with position title and event names.
+    /// </summary>
     public class RepRowEvent
     {
         public KlonsData MyData => KlonsData.St;
