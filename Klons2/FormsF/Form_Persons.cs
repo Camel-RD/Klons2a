@@ -23,8 +23,6 @@ namespace KlonsF.Forms
         {
             InitializeComponent();
             CheckMyFontAndColors();
-            bsBanks.Fill();
-            bsPersons.Fill();
             cbAct.SelectedIndex = 0;
             CheckFilter();
         }
@@ -50,6 +48,7 @@ namespace KlonsF.Forms
         }
         private void FormPersons_Shown(object sender, EventArgs e)
         {
+            dgvPersons.DataSource = bsPersons;
         }
 
         public void FindPerson(string clid)
@@ -91,7 +90,7 @@ namespace KlonsF.Forms
 
         private void tbSearch_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (e.KeyChar == (char) Keys.Return)
+            if (e.KeyChar == (char)Keys.Return)
             {
                 CheckFilter();
             }
@@ -240,6 +239,21 @@ namespace KlonsF.Forms
             SetSaveButton(bsPersons.HasChanges());
         }
 
-
+        private void button1_Click(object sender, EventArgs e)
+        {
+            dgvPersons.DataSource = null;
+            var table = MyData.DataSetKlonsF.Persons;
+            for (int i = 130002; i < 200000; i++)
+            {
+                var new_dr = table.NewPersonsRow();
+                new_dr.ClId = $"client {i:000000}";
+                new_dr.Name  = $"Client {i:000000}";
+                table.AddPersonsRow(new_dr);
+                if (i % 10000 == 0)
+                    bsPersons.SaveTable();
+            }
+            bsPersons.SaveTable();
+            dgvPersons.DataSource = bsPersons;
+        }
     }
 }

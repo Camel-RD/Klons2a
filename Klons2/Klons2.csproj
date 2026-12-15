@@ -189,13 +189,6 @@
     <PackageReference Include="UblSharp" Version="1.1.1" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="FormsF\Form_OpsFilter.Designer - Copy.cs" />
-    <Compile Remove="Forms_sys\1\Form1.cs" />
-    <Compile Remove="Forms_sys\1\Form1.Designer.cs" />
-    <Compile Remove="Forms_sys\Form_Main.Designer - Copy.cs" />
-    <EmbeddedResource Remove="Forms_sys\1\Form1.resx" />
-  </ItemGroup>
-  <ItemGroup>
     <None Remove="SQL\SQLV023.txt" />
     <None Remove="SQL\SQLV024.txt" />
     <None Remove="SQL\SQLV027.txt" />

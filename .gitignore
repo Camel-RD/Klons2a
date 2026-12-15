@@ -24,6 +24,12 @@ Klons2/FBembed4x64
 DllExport/
 appsettings.json
 secrets.json
+docs/ISSUES.md
+docs/ISSUES-LIB.md
+docs/plan
+docs/tools
+
+
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs

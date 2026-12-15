@@ -1,4 +1,5 @@
-﻿using Refit;
+﻿using KlonsChatAdmin.Client;
+using Refit;
 using System;
 using System.Collections.Generic;
 using System.DirectoryServices;

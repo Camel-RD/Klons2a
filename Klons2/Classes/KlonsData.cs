@@ -163,7 +163,7 @@ namespace KlonsF.Classes
             _klonsARepDataSetHelper = new DataSetHelper(
                 typeof(KlonsARepDataSet),
                 typeof(KlonsARepAdapters.TableAdapterManager),
-                null,
+                typeof(KlonsARepAdapters.QueriesTableAdapter),
                 "ConnectionString1",
                 setting);
 

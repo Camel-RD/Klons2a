@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Test2.Client
+namespace KlonsChatAdmin.Client
 {
     public class SafeHttpHandler : DelegatingHandler
     {
