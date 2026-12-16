@@ -12,7 +12,6 @@ using KlonsF.DataSets;
 using KlonsLIB.Data;
 using KlonsLIB.Forms;
 using KlonsLIB.Misc;
-using NPOI.SS.Formula.Functions;
 
 namespace KlonsA.Forms
 {

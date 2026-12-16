@@ -142,7 +142,7 @@ namespace EInvoiceLib
             string xsl_filename, string result_filename)
         {
             var xml = File.ReadAllText(xml_filename);
-            var call_ret = Native.TransformXmlDocumentToFile(xml, xsl_filename, result_filename);
+            var call_ret = RunSaxon(() => XmlTools.SaxonValidator.TransformXmlDocumentToFile(xml, xsl_filename, result_filename));
             if (call_ret != "Ok")
             {
                 var ret = new List<XmlDocumentValidationError>();
@@ -160,7 +160,7 @@ namespace EInvoiceLib
         {
             string result = null;
             var xml = File.ReadAllText(xml_filename);
-            var call_ret = Native.TransformXmlDocumentToString(xml, xsl_filename, ref result);
+            var call_ret = RunSaxon(() => result = XmlTools.SaxonValidator.TransformXmlDocumentToString(xml, xsl_filename));
             if (call_ret != "Ok")
             {
                 var ret = new List<XmlDocumentValidationError>();
@@ -171,6 +171,20 @@ namespace EInvoiceLib
 
             var errors = ReadErrorsFromString(result);
             return errors;
+        }
+
+        /// <summary>Runs a Saxon transformation; "Ok" or the exception message.</summary>
+        static string RunSaxon(Action action)
+        {
+            try
+            {
+                action();
+                return "Ok";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         }
 
         public static List<XmlDocumentValidationError> ReadErrorsFromFile(string filename)

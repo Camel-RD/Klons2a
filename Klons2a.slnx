@@ -20,10 +20,6 @@
       <Platform Solution="*|x64" Project="x64" />
       <Platform Solution="*|x86" Project="x86" />
     </Project>
-    <Project Path="XmlTools/XmlValidatorDll/XmlValidatorDll.csproj">
-      <Platform Solution="Debug|x64" Project="x64" />
-      <Platform Solution="Debug|x86" Project="x86" />
-    </Project>
   </Folder>
   <Project Path="DataObjects/DataObjects.csproj">
     <Platform Solution="*|x64" Project="x64" />

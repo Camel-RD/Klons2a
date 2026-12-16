@@ -1,3 +1,7 @@
+v2026.12.#03
+	E-rēķini:
+		pārbaude pārcelta uz SaxonCS-HE bibliotēku (XmlValidatorDll.dll vairs nav vajadzīgs)
+
 v2026.12.#02
 	pievienoti AI koda komentāri
 	un dažādi labojumi

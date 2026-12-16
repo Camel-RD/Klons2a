@@ -4,8 +4,6 @@ using KlonsF.Forms;
 using KlonsLIB;
 using KlonsLIB.Forms;
 using KlonsLIB.Misc;
-using NPOI.SS.Formula.Functions;
-using Org.BouncyCastle.Crypto.Macs;
 using SourceGrid;
 using System;
 using System.Collections.Generic;

@@ -1,103 +1,80 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Xml;
-using System.Xml.Schema;
-using System.Xml.Serialization;
-using net.sf.saxon.ma.trie;
-using net.sf.saxon.pattern;
 using Saxon.Api;
 
 namespace XmlTools
 {
+    /// <summary>
+    /// Runs XSLT 2.0/3.0 stylesheets (the EN 16931 / Peppol Schematron rules) with SaxonCS-HE.
+    /// Compiled stylesheets are cached per file name; XsltExecutable is thread-safe,
+    /// a new Xslt30Transformer is loaded for every run.
+    /// </summary>
     public static class SaxonValidator
     {
-        static Processor Processor = new Processor();
-        static Dictionary<string, XsltTransformer> CachedTransformers = new Dictionary<string, XsltTransformer>();
+        static readonly Processor Processor = new Processor();
+        static readonly ConcurrentDictionary<string, XsltExecutable> CachedExecutables =
+            new ConcurrentDictionary<string, XsltExecutable>(StringComparer.OrdinalIgnoreCase);
 
-        static SaxonValidator()
-        {
-            Processor.SetProperty("http://saxon.sf.net/feature/preferJaxpParser", "true");
-        }
+        // Base URI given to the in-memory source document (the rules don't resolve relative URIs from it).
+        static readonly Uri SourceBaseUri = new Uri("file:///input.xml");
 
         public static void TransformXmlDocumentToFile(string xml, string xsl_filename, string result_filename)
         {
-            var result = TransformXmlDocumentToString(xml, xsl_filename);
-            File.WriteAllText(result_filename, result);
+            var executable = GetExecutable(xsl_filename);
+            using (var writer = File.CreateText(result_filename))
+            {
+                Transform(executable, xml, writer);
+            }
         }
 
         public static string TransformXmlDocumentToString(string xml, string xsl_filename)
         {
-            if (!CachedTransformers.TryGetValue(xsl_filename, out var xslttransformer))
+            var executable = GetExecutable(xsl_filename);
+            using (var writer = new StringWriter())
             {
-                xslttransformer = CreateTransformer(xsl_filename);
-                CachedTransformers[xsl_filename] = xslttransformer;
+                Transform(executable, xml, writer);
+                return writer.ToString();
             }
-            string result;
-            TransformToString(xslttransformer, xml, out result);
-            return result;
         }
 
-        public static XsltTransformer CreateTransformer(string xsl_filename)
+        /// <summary>Compiled stylesheet from the cache, compiled from the file on first use.</summary>
+        public static XsltExecutable GetExecutable(string xsl_filename)
         {
-            XsltTransformer xsltTransformer;
-            using (var sr1 = File.OpenRead(xsl_filename))
-            {
-                xsltTransformer = Processor.NewXsltCompiler().Compile(sr1).Load();
-            }
-            return xsltTransformer;
+            var fullpath = Path.GetFullPath(xsl_filename);
+            return CachedExecutables.GetOrAdd(fullpath, CompileStylesheet);
         }
 
-        public static void TransformToString(XsltTransformer xslttransformer, string input, out string output)
+        /// <summary>Compiles a stylesheet from a file (its file URI is the base URI for includes).</summary>
+        public static XsltExecutable CompileStylesheet(string xsl_filename)
         {
-            XdmNode initialContextNode;
-            using (StringReader stringReader = new StringReader(input))
-            {
-                using (XmlTextReader xmlTextReader = new XmlTextReader(stringReader))
-                {
-                    initialContextNode = Processor.NewDocumentBuilder().Build(xmlTextReader);
-                }
-            }
-            xslttransformer.InitialContextNode = initialContextNode;
-            Serializer serializer = Processor.NewSerializer();
-            using (MemoryStream memoryStream = new MemoryStream())
-            {
-                using (StreamWriter streamWriter = new StreamWriter(memoryStream))
-                {
-                    serializer.SetOutputWriter(streamWriter);
-                    xslttransformer.Run(serializer);
-                    output = Encoding.UTF8.GetString(memoryStream.ToArray());
-                }
-            }
+            var compiler = Processor.NewXsltCompiler();
+            return compiler.Compile(new Uri(Path.GetFullPath(xsl_filename)));
         }
 
-
-        public static void TransformToFile(XsltTransformer xslttransformer, string input, string output_filename)
+        static void Transform(XsltExecutable executable, string xml, TextWriter output)
         {
-            XdmNode initialContextNode;
-            using (StringReader stringReader = new StringReader(input))
-            {
-                using (XmlTextReader xmlTextReader = new XmlTextReader(stringReader))
-                {
-                    initialContextNode = Processor.NewDocumentBuilder().Build(xmlTextReader);
-                }
-            }
-            xslttransformer.InitialContextNode = initialContextNode;
-            Serializer serializer = Processor.NewSerializer();
-            
-            using (var filestream = File.OpenWrite(output_filename))
-            {
-                using (StreamWriter streamWriter = new StreamWriter(filestream))
-                {
-                    serializer.SetOutputWriter(streamWriter);
-                    xslttransformer.Run(serializer);
-                }
-            }
+            // The rules' global variables (e.g. /*/cbc:ProfileID) need the document as the
+            // global context item; ApplyTemplates(TextReader, ...) does not set it.
+            var document = BuildDocument(xml);
+            var transformer = executable.Load30();
+            transformer.GlobalContextItem = document;
+            var serializer = Processor.NewSerializer(output);
+            transformer.ApplyTemplates(document, serializer);
+            output.Flush();
         }
 
+        static XdmNode BuildDocument(string xml)
+        {
+            var builder = Processor.NewDocumentBuilder();
+            builder.BaseUri = SourceBaseUri;
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit };
+            using (var stringReader = new StringReader(xml))
+            using (var xmlReader = XmlReader.Create(stringReader, settings, SourceBaseUri.ToString()))
+            {
+                return builder.Build(xmlReader);
+            }
+        }
     }
 }

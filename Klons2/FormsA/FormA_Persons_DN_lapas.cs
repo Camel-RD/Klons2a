@@ -13,7 +13,6 @@ using KlonsF.DataSets;
 using KlonsLIB.Data;
 using KlonsLIB.Forms;
 using KlonsLIB.Misc;
-using NPOI.OpenXmlFormats.Wordprocessing;
 
 namespace KlonsA.Forms
 {

@@ -19,7 +19,6 @@ using KlonsLIB.Forms;
 using KlonsLIB.Misc;
 using KlonsLIB.Components;
 using OPSdTableAdapter = KlonsF.DataSets.klonsDataSetTableAdapters.OPSdTableAdapter;
-using NPOI.OpenXmlFormats.Dml;
 using KlonsM.Classes;
 using KlonsM.FormsM;
 
