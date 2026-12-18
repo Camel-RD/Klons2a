@@ -7,6 +7,11 @@ using KlonsLIB.Misc;
 namespace KlonsLIB.Components
 {
 
+    /// <summary>
+    /// Grid column with a MyMcComboBox editor (MyDgvMcCBEditingControl). Unlike MyDgvMcComboBoxColumn the cell is a text
+    /// cell: it stores and shows the value itself (e.g. an account code) as a string, and the multi-column list only helps to
+    /// pick it. List settings (DataSource or ItemStrings, members, columns, widths, LimitToList) are copied to every cell.
+    /// </summary>
     public class MyDgvMcCBColumn : DataGridViewColumn
     {
         public MyDgvMcCBColumn()
@@ -421,6 +426,7 @@ namespace KlonsLIB.Components
     }
 
 
+    /// <summary>Text cell of MyDgvMcCBColumn; the editing control is filled with the column's list on each edit.</summary>
     public class MyDgvMcCBCell : DataGridViewTextBoxCell
     {
         private MyDgvMcCBEditingControl m_EditingComboBox = null;
@@ -459,6 +465,7 @@ namespace KlonsLIB.Components
             return cell;
         }
 
+        /// <summary>Rebinds the shared editing control to this cell's list and columns, scales it with the grid and selects the cell value.</summary>
         public override void InitializeEditingControl(int rowIndex, object
             initialFormattedValue, DataGridViewCellStyle dataGridViewCellStyle)
         {
@@ -694,6 +701,10 @@ namespace KlonsLIB.Components
     }
 
     [ToolboxItem(false)]
+    /// <summary>
+    /// MyMcComboBox as a grid editor. With LimitToList the cell gets the selected item's value as text (null when nothing is
+    /// selected, so text that matches no item empties the cell); without it the typed text is stored as is.
+    /// </summary>
     public class MyDgvMcCBEditingControl : MyMcComboBox, IDataGridViewEditingControl
     {
         private DataGridView dataGridView;

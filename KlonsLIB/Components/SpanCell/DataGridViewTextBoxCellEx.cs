@@ -6,6 +6,9 @@ namespace KlonsLIB.Components.SpanCell
 
     // !!!!!  Dosnt work on doublebuffered datagridview
 
+    /// <summary>
+    /// Text grid cell that can span several columns/rows (ISpannedCell).
+    /// </summary>
     public class DataGridViewTextBoxCellEx: DataGridViewTextBoxCell, ISpannedCell
     {
         #region Fields

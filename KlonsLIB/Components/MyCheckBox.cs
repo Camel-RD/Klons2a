@@ -7,6 +7,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Check box drawn with theme colors and scaled check mark.
+    /// </summary>
     public class MyCheckBox : CheckBox
     {
         private int CheckBoxSize => Font.Height;

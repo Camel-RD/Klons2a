@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Vendored third-party code: BindingListView (Equin.ApplicationFramework, Andrew Davey), adapted; not commented here.
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;

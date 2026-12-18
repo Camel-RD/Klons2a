@@ -19,6 +19,10 @@ using KlonsM.Classes;
 
 namespace KlonsM.FormsEI
 {
+    /// <summary>
+    /// Sends the selected e-invoices by e-mail to the customers' addresses with the chosen template, and
+    /// shows the status of each; returns the invoices sent.
+    /// </summary>
     public partial class Form_SendingEmails : MyFormBaseF
     {
         public Form_SendingEmails()

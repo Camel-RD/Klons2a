@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "PROFESSIONS (occupation classifier codes)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// Filter by category.
+    /// </summary>
     public partial class FormA_Professions : MyFormBaseF
     {
         public FormA_Professions()

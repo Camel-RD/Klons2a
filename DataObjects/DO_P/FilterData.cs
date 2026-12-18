@@ -6,6 +6,10 @@ using NotyfyProp;
 
 namespace DataObjectsP
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Filter of the asset forms.
+    /// </summary>
     public class FilterData : BindableComponent
     {
         public DateTime? fDATE1 { get; set; } = null;

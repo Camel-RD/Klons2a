@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Vendored third-party code: ObservableBindingList (see the copyright header where present); not commented here.
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;

@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Report: how an item's outgoing rows are linked to incoming rows (the cost links, SP_M_REP_ITEMLINKS_1).
+    /// </summary>
     public partial class FormM_RepItemLinks : MyFormBaseF
     {
         public FormM_RepItemLinks()

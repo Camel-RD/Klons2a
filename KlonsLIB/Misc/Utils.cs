@@ -16,6 +16,12 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement.TextBox;
 
 namespace KlonsLIB.Misc
 {
+    /// <summary>
+    /// Small static helpers used across the solution: file names, the app folder, the date format the UI uses (d.M.yyyy),
+    /// Latvian month names, month arithmetic, null/empty string shorthands (Nz, Zn, IsNOE), reflection access to private
+    /// framework members, XML (de)serialisation of settings files, DBNull-safe casts and the cent-distribution helper
+    /// MakeExactSum used by the salary calculation.
+    /// </summary>
     public static class Utils
     {
 
@@ -35,6 +41,10 @@ namespace KlonsLIB.Misc
             //return Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().CodeBase);
         }
 
+        /// <summary>
+        /// The project folder when running from a build output folder (bin\x86\debug\net10.0-windows etc. cut off), otherwise
+        /// the executable folder. Returned in lower case.
+        /// </summary>
         public static string GetMyFolderX()
         {
             string s1 = GetMyFolder().ToLower();
@@ -75,6 +85,7 @@ namespace KlonsLIB.Misc
             return url;
         }
 
+        /// <summary>File name without its last extension; a dot in a folder name is not taken as one.</summary>
         public static string RemoveExt(string filename)
         {
             int i, k = filename.Length - 1;
@@ -101,6 +112,7 @@ namespace KlonsLIB.Misc
             return "";
         }
 
+        /// <summary>First free file name folder\prefix{n}.ext, n counting from 1.</summary>
         public static string GetNextFile(string folder, string prefix, string ext)
         {
             string fnm = Path.Combine(folder, prefix);
@@ -147,6 +159,10 @@ namespace KlonsLIB.Misc
 
         public static bool IsNOE(this string s) => string.IsNullOrEmpty(s);
 
+        /// <summary>
+        /// Parses the UI date format d.M.yyyy (one- or two-digit day and month, four-digit year, dots). Nothing else is accepted:
+        /// no two-digit years, no other separators, no time part.
+        /// </summary>
         public static bool StringToDate(string value, out DateTime date)
         {
             return DateTime.TryParseExact(value, "d.M.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out date);
@@ -167,6 +183,7 @@ namespace KlonsLIB.Misc
             return date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Latvian long date, e.g. "2026. gada 18. decembris" (nominative month name).</summary>
         public static string DateToLongString(DateTime date)
         {
             return $"{date.Year}. gada {date.Day}. {MonthNames[date.Month - 1]}";
@@ -185,6 +202,7 @@ namespace KlonsLIB.Misc
             "jūlijs", "augusts", "septembris", "oktobris", "novembris", "decembris"
         };
 
+        /// <summary>Month names in the accusative ("par janvāri").</summary>
         public static string[] MonthNamesAcc = new string[]
         {
             "janvāri", "februāri", "martu", "aprīli", "maiju", "jūniju",
@@ -217,6 +235,9 @@ namespace KlonsLIB.Misc
             return dt >= dt1 && dt <= dt2;
         }
 
+        /// <summary>
+        /// Moves year/month by addmt months (any sign).
+        /// </summary>
         public static void AddMonths(ref int yr, ref int mt, int addmt)
         {
             yr += (addmt - 1) / 12;
@@ -224,7 +245,7 @@ namespace KlonsLIB.Misc
             if (mt < 1)
             {
                 yr--;
-                mt = 12 - mt;
+                mt = 12 + mt;
             }
             else if (mt > 12)
             {
@@ -233,6 +254,7 @@ namespace KlonsLIB.Misc
             }
         }
 
+        /// <summary>Number of calendar months from dtsmall to dtbig (days ignored).</summary>
         public static int MonthDiff(DateTime dtsmall, DateTime dtbig)
         {
             return (dtbig.Year - dtsmall.Year) * 12 + dtbig.Month - dtsmall.Month;
@@ -246,10 +268,12 @@ namespace KlonsLIB.Misc
             return s.Substring(ls - lend) == end;
         }
 
+        /// <summary>null → "".</summary>
         public static string Nz(this string s)
         {
             return s == null ? "" : s;
         }
+        /// <summary>"" → null (the form used for empty DB values).</summary>
         public static string Zn(this string s)
         {
             return string.IsNullOrEmpty(s) ? null : s;
@@ -302,6 +326,10 @@ namespace KlonsLIB.Misc
                 action(item);
         }
 
+        /// <summary>
+        /// Drops consecutive duplicates from an ordered sequence: an element equal to the one before it is skipped. Same for
+        /// the two overloads below.
+        /// </summary>
         public static IEnumerable<TSource> DistinctByForOrdered<TSource, TKey>(this IEnumerable<TSource> source,
                   Func<TSource, TSource, bool> fequals)
         {
@@ -319,6 +347,7 @@ namespace KlonsLIB.Misc
                     continue;
                 }
                 if (fequals(element, prevobj)) continue;
+                prevobj = element;
                 yield return element;
             }
         }
@@ -340,6 +369,7 @@ namespace KlonsLIB.Misc
                     continue;
                 }
                 if (object.Equals(keySelector(element), keySelector(prevobj))) continue;
+                prevobj = element;
                 yield return element;
             }
         }
@@ -359,10 +389,12 @@ namespace KlonsLIB.Misc
                     continue;
                 }
                 if (object.Equals(element, prevobj)) continue;
+                prevobj = element;
                 yield return element;
             }
         }
 
+        /// <summary>Element with the largest key (nulls skipped; the first one wins on ties), or defaultvalue if none.</summary>
         public static TSource WithMaxOrDefault<TSource>(this IEnumerable<TSource> source,
             Func<TSource, IComparable> fgetcomparable, TSource defaultvalue = default(TSource))
         {
@@ -416,6 +448,10 @@ namespace KlonsLIB.Misc
         }
 
         //for example: can remove Click events from ToolStripMenuItem (eventname: EventClick)
+        /// <summary>
+        /// Removes all handlers of a Control/Component event by clearing its entry in the private Events list; eventName is the
+        /// name of the static key field (e.g. "EventClick").
+        /// </summary>
         public static void ClearEventInvocations(object obj, string eventName)
         {
             PropertyInfo prop = GetProp(obj.GetType(), "Events");
@@ -481,6 +517,10 @@ namespace KlonsLIB.Misc
             }
         }
 
+        /// <summary>
+        /// Reads a property through TypeDescriptor (so it also sees DataRowView columns and other custom descriptors); false if
+        /// there is no such property or the getter throws.
+        /// </summary>
         public static bool GetPublicPropertyValue(object obj, string propname, out object value)
         {
             value = null;
@@ -492,7 +532,7 @@ namespace KlonsLIB.Misc
             if (prop == null)
             {
                 var prop2 = obj.GetType().GetProperty(propname);
-                if (prop != null)
+                if (prop != null)  // dead check: prop is null here, prop2 was meant (debug leftover)
                 {
                     Debug.Print("GetProperty shit");
                     throw new Exception("GetProperty shit");
@@ -512,6 +552,7 @@ namespace KlonsLIB.Misc
             }
         }
 
+        /// <summary>Index of the first list item whose property propname equals value (object.Equals), -1 if none.</summary>
         public static int FindValue(IList list, string propname, object value)
         {
             if (list == null || list.Count == 0 || string.IsNullOrEmpty(propname)) return -1;
@@ -553,6 +594,10 @@ namespace KlonsLIB.Misc
             return evinfo;
         }
 
+        /// <summary>
+        /// Reflection lookups that include non-public and static members and walk up the base types (GetProp, GetField,
+        /// GetMethod). Used to reach WinForms internals; they depend on private member names of the framework version.
+        /// </summary>
         public static PropertyInfo GetProp(this Type type, string propName)
         {
             PropertyInfo prop = null;
@@ -600,6 +645,10 @@ namespace KlonsLIB.Misc
 
         private static readonly Dictionary<Type, XmlSerializer> _xmlSerializerCache = new Dictionary<Type, XmlSerializer>();
 
+        /// <summary>
+        /// Cached XmlSerializer per type (built through XmlReflectionImporter so that each type gets one generated assembly).
+        /// The cache is not thread-safe; it is only used from the UI thread.
+        /// </summary>
         public static XmlSerializer CreateDefaultXmlSerializer(Type type)
         {
             XmlSerializer serializer;
@@ -623,6 +672,10 @@ namespace KlonsLIB.Misc
             return new T();
         }
 
+        /// <summary>
+        /// Deserialises a settings file; default(T) if the file is missing or cannot be read (the error is swallowed, so a damaged
+        /// file silently gives empty settings and is overwritten on the next save).
+        /// </summary>
         public static T LoadDataFromXML<T>(string filename) where T : new()
         {
             T data = default;
@@ -646,6 +699,7 @@ namespace KlonsLIB.Misc
             }
         }
 
+        /// <summary>Serialises data to filename (UTF-8, overwrites); false on any error.</summary>
         public static bool SaveDataToXML<T>(T data, string filename)
         {
             XmlSerializer xs = Utils.CreateDefaultXmlSerializer(typeof(T));
@@ -666,6 +720,10 @@ namespace KlonsLIB.Misc
             return true;
         }
 
+        /// <summary>
+        /// DBNull-safe casts for row values: null/DBNull → null, 0 or 0.0. Any other value must already have the exact type
+        /// (a direct cast, no conversion: an Int16 column read with AsInt throws).
+        /// </summary>
         public static string AsString(this object o)
         {
             if (o == null || o == DBNull.Value) return null;
@@ -687,6 +745,7 @@ namespace KlonsLIB.Misc
             if (o == null || o == DBNull.Value) return 0.00f;
             return (float)o;
         }
+        /// <summary>ISO day of week: Monday 1 … Sunday 7.</summary>
         public static int DayOfWeekA(this DateTime dt)
         {
             int wd = (int)dt.DayOfWeek;
@@ -700,6 +759,10 @@ namespace KlonsLIB.Misc
             return asm.GetTypes().Where(t => t.IsSubclassOf(type)).FirstOrDefault();
         }
 
+        /// <summary>
+        /// CellParsing helper for date columns: parses d.M.yyyy text into a DateTime; false (the grid parses as usual) for empty or
+        /// unparsable text.
+        /// </summary>
         public static bool DGVParseDateCell(DataGridViewCellParsingEventArgs e)
         {
             if (e.Value == null || e.Value == DBNull.Value) return false;
@@ -746,38 +809,58 @@ namespace KlonsLIB.Misc
     
 
         //for small differences
+        /// <summary>
+        /// Makes the parts add up to sum by moving 0.01 at a time over the items in list order, round after round (zero items
+        /// are skipped unless all are zero, or all have become zero). Meant for a few cents of rounding residue; the cents go
+        /// to the first items. A remainder below a cent goes to the first non-zero item. Always ends; an empty list is left
+        /// as it is.
+        /// </summary>
         public static decimal MakeExactSum<T>(decimal sum, IEnumerable<T> list,
             Func<T, decimal> fgetval, Action<T, decimal> fsetval)
         {
-            decimal cursum = list.Sum(d => fgetval(d));
-            if (cursum == sum) return cursum;
+            var items = list as IList<T> ?? list.ToList();
+            decimal cursum = items.Sum(d => fgetval(d));
+            if (cursum == sum || items.Count == 0) return cursum;
             decimal addsumd = cursum < sum ? 0.01M : -0.01M;
-            if (cursum == 0.0M)
+            // Same order as before (whole-cent cases give the same result): all items if the parts add up to 0, otherwise
+            // only the non-zero ones; when every item has become 0 the rounds go over all of them.
+            bool allitems = cursum == 0.0M;
+            while (Math.Abs(sum - cursum) >= 0.01M)
             {
-                while (true)
-                {
-                    foreach (var pfx in list)
-                    {
-                        decimal curval = fgetval(pfx);
-                        fsetval(pfx, curval + addsumd);
-                        cursum += addsumd;
-                        if (cursum == sum) return cursum;
-                    }
-                }
-            }
-            while (true)
-            {
-                foreach (var pfx in list)
+                bool stepped = false;
+                foreach (var pfx in items)
                 {
                     decimal curval = fgetval(pfx);
-                    if (curval == 0.0M) continue;
+                    if (!allitems && curval == 0.0M) continue;
                     fsetval(pfx, curval + addsumd);
                     cursum += addsumd;
-                    if (cursum == sum) return cursum;
+                    stepped = true;
+                    if (Math.Abs(sum - cursum) < 0.01M) break;
                 }
+                if (!stepped) allitems = true;
             }
+            if (cursum != sum)
+            {
+                // a remainder below one cent (amounts with more decimals)
+                T target = items[0];
+                foreach (var pfx in items)
+                {
+                    if (fgetval(pfx) != 0.0M)
+                    {
+                        target = pfx;
+                        break;
+                    }
+                }
+                fsetval(target, fgetval(target) + (sum - cursum));
+                cursum = sum;
+            }
+            return cursum;
         }
 		
+        /// <summary>
+        /// PropertyGrid label column width through private members (_gridView.labelWidth / MoveSplitterTo); breaks silently or
+        /// throws if the framework renames them.
+        /// </summary>
         public static void SetLabelColumnWidth(PropertyGrid grid, int width)
         {
             if (grid == null)

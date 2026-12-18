@@ -76,6 +76,10 @@ namespace KlonsF
             get { return MyData.Settings.ColorTheme; }
         }
 
+        /// <summary>
+        /// "Nomainīt saimniecību" and start-up: saves and closes all windows (stops if a save fails) and shows Form_StartUp (database and login).
+        /// Cancelling it exits the program.
+        /// </summary>
         public void ChangeDB()
         {
             if (!CloseAllForms()) return;
@@ -110,6 +114,10 @@ namespace KlonsF
         }
 
         private int klonsverURLNr = -1;
+        /// <summary>
+        /// New-version check, if switched on in settings and not done in the last two days: the KlonsVerURLS settings are tried in
+        /// turn (next one on failure) until one returns a 3-character version number.
+        /// </summary>
         private void DoVersionCheck()
         {
             if (MyData.Settings.DoVersionCheck != "YES") return;
@@ -133,6 +141,7 @@ namespace KlonsF
         }
 
         // Versions are 3-digit strings (e.g. "051"), so an ordinal string comparison orders them correctly.
+        /// <summary>Records today as the check date and tells the user if the published version is newer than this one.</summary>
         private void CheckVersionNr(string ver)
         {
             MyData.Settings.LastVersionCheckDate = Utils.DateToString(DateTime.Today);
@@ -162,6 +171,11 @@ namespace KlonsF
             //MyData.Dispose();
         }
 
+        /// <summary>
+        /// Closing the program: all windows save their data and close (a failed save cancels closing); then the user's PARAMS, the chat
+        /// history and the local settings (window state) are saved and the Firebird connection pools cleared. Save errors are
+        /// ignored.
+        /// </summary>
         private void FormMain_FormClosing(object sender, FormClosingEventArgs e)
         {
             if (!CloseAllForms())
@@ -198,6 +212,7 @@ namespace KlonsF
         }
 
 
+        /// <summary>Salary data load dialog (period to load); also the "Algas → ielādēt datus" menu.</summary>
         public void LoadDataA()
         {
             var fs = new KlonsA.Forms.FormA_DataLoad();
@@ -217,6 +232,7 @@ namespace KlonsF
             return KlonsA.Classes.DataLoader.HasDataA() && KlonsA.Classes.DataLoader.DataLoaded;
         }
 
+        /// <summary>Ensures the fixed-asset data is loaded (all of it, on first use); false if the module has no data.</summary>
         public bool CheckDataP()
         {
             KlonsP.Classes.DataLoader.CheckData();
@@ -248,6 +264,10 @@ namespace KlonsF
             tsWindowList.Visible = b;
         }
 
+        /// <summary>
+        /// Support chat: asks the server for new messages, at start-up or (timer) when the interval chosen in the chat settings has
+        /// passed since the last check, and highlights the "Atbalsts" menu if there are new ones.
+        /// </summary>
         async void CheckForChatUpdates(bool onappstart)
         {
             var chatdata = MyData.ChatApi.GetChatData();
@@ -312,6 +332,10 @@ namespace KlonsF
         {
             var f = ShowForm(typeof(Form_Persons)) as Form_Persons;
         }
+        /// <summary>
+        /// The ShowForm…Dialog methods open a code-list form as a picker: the form calls onselectedvalue with the chosen code
+        /// when the user picks a row (used by the F5/button pickers of the editing forms).
+        /// </summary>
         public void ShowFormPersonsDialog(Action<string> onselectedvalue)
         {
             var f = ShowFormDialog(typeof(Form_Persons)) as Form_Persons;
@@ -412,6 +436,7 @@ namespace KlonsF
             var f = ShowForm(typeof(T)) as MyFormBaseF;
             return (T)f;
         }
+        /// <summary>Warehouse code list as a picker (string or, in the overload below, integer key); loads warehouse data first.</summary>
         public T ShowFormMDialog<T>(Action<string> onselectedvalue) where T : MyFormBaseF
         {
             KlonsM.Classes.DataMLoader.CheckLoad();
@@ -428,12 +453,14 @@ namespace KlonsF
             f.OnSelectedValueInt = onselectedvalue;
             return (T)f;
         }
+        /// <summary>Opens a salary form once salary data is loaded; null if the user did not load any.</summary>
         public T ShowFormA<T>() where T : MyFormBaseF
         {
             if (!CheckDataA()) return null;
             var f = ShowForm(typeof(T)) as MyFormBaseF;
             return (T)f;
         }
+        /// <summary>Opens a fixed-asset form once the asset data is loaded.</summary>
         public T ShowFormP<T>() where T : MyFormBaseF
         {
             if (!CheckDataP()) return null;
@@ -488,6 +515,8 @@ namespace KlonsF
             var myfolder = MyData.GetBackUpFolder();
             try { Process.Start("explorer.exe", myfolder); } catch (Exception) { }
         }
+        // "Atcelt izmaiņas": drops all unsaved changes of one module's DataSet (or all of them) at once, without asking;
+        // open windows keep showing the reverted data.
         private void miRejectChangesF_Click(object sender, EventArgs e)
         {
             MyData.DataSetKlonsF.RejectChanges();
@@ -511,6 +540,7 @@ namespace KlonsF
             MyData.DataSetKlonsP.RejectChanges();
             MyData.DataSetKlonsM.RejectChanges();
         }
+        /// <summary>Before "Pārlādēt datus": all windows must close, then the user confirms that the data is thrown away.</summary>
         private bool AskBeforeDataReload()
         {
             if (!CloseAllForms()) return false;
@@ -526,13 +556,13 @@ namespace KlonsF
         private void miReloadDataA_Click(object sender, EventArgs e)
         {
             if (!AskBeforeDataReload()) return;
-            MyData.DataSetKlonsM.Clear();
+            MyData.DataSetKlonsA.Clear();  // all salary data, so the code lists and persons are reloaded too
             KlonsA.Classes.DataLoader.LoadSomeData();
         }
         private void miReloadDataM_Click(object sender, EventArgs e)
         {
             if (!AskBeforeDataReload()) return;
-            MyData.DataSetKlonsA.Clear();
+            MyData.DataSetKlonsM.Clear();
             KlonsM.Classes.DataMLoader.FillAll();
         }
         private void miAizvērt_Click(object sender, EventArgs e)
@@ -1024,20 +1054,27 @@ namespace KlonsF
             var fm = new KlonsM.FormsM.FormM_PVNTexts();
             fm.ShowDialog();
         }
+        // Warehouse recalculations (full re-linking, stock amounts, "used up" flags) run in FormM_SPRunner after the data is
+        // loaded. Errors inside the procedure are shown by the runner; other errors come back as the result text.
+        private void ShowRecalcResult(string rt)
+        {
+            if (string.IsNullOrEmpty(rt) || rt == "OK" || rt == "Canceled" || rt == "Aborted") return;
+            ShowWarning(rt);
+        }
         private void miMPilnsPārrēķins_Click(object sender, EventArgs e)
         {
             KlonsM.Classes.DataMLoader.CheckLoad();
-            KlonsM.Classes.DataTasks.FullRecalc();
+            ShowRecalcResult(KlonsM.Classes.DataTasks.FullRecalc());
         }
         private void miMAtlikumuPārrēķins_Click(object sender, EventArgs e)
         {
             KlonsM.Classes.DataMLoader.CheckLoad();
-            KlonsM.Classes.DataTasks.RecalcAmounts();
+            ShowRecalcResult(KlonsM.Classes.DataTasks.RecalcAmounts());
         }
         private void miMIsGonePārrēķins_Click(object sender, EventArgs e)
         {
             KlonsM.Classes.DataMLoader.CheckLoad();
-            KlonsM.Classes.DataTasks.RecalcIsGone(true);
+            ShowRecalcResult(KlonsM.Classes.DataTasks.RecalcIsGone(true));
         }
         private void miMIzlietojumaPārskats_Click(object sender, EventArgs e)
         {

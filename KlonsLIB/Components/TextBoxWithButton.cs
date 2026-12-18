@@ -7,6 +7,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// MyTextBox with a small button at the right ("…"), raising ButtonClicked.
+    /// </summary>
     public class TextBoxWithButton : MyTextBox
     {
         private bool m_ShowButton = false;

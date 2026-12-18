@@ -13,6 +13,9 @@ using System.ComponentModel;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// SourceGrid controller that writes a cell's new value to a bound property.
+    /// </summary>
     public class BindProperty : ControllerBase
     {
         public BindProperty(string p_PropertyName, object p_LinkObject)

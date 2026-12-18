@@ -14,6 +14,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsM.FormsEI
 {
+    /// <summary>
+    /// Chooses the target folder when the e-invoice manager moves the selected files to another folder (it must differ
+    /// from the current one).
+    /// </summary>
     public partial class Form_SelectFolder : MyFormBaseF
     {
         public Form_SelectFolder()

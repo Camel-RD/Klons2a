@@ -7,6 +7,10 @@ using NotyfyProp;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Tax and social rates on a date (RATES).
+    /// </summary>
     public class LikmesData : BindableComponent
     {
         public DateTime _ONDATE { get; set; } = DateTime.Today;

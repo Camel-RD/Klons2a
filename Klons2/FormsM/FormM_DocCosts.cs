@@ -17,6 +17,11 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Cost-of-sales entries of a sale, customer return or credit note: per non-service row D ACC7 (expense) / K the
+    /// document's outgoing store account, amount TBUYPRICE. A preview only; the actual posting follows the posting
+    /// schemes (FormM_DocFin), where later-month returns use the opposite sides (M-31).
+    /// </summary>
     public partial class FormM_DocCosts : MyFormBaseF
     {
         public FormM_DocCosts()

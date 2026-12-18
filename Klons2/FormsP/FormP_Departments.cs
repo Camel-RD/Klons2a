@@ -13,6 +13,10 @@ using KlonsLIB.Forms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Fixed-asset departments (DEPARTMENTS of the asset module): edited in the grid, saved on row change; row 1 ("?")
+    /// cannot be deleted.
+    /// </summary>
     public partial class FormP_Departments : MyFormBaseF
     {
         public FormP_Departments()

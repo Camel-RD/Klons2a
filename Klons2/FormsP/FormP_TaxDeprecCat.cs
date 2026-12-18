@@ -15,6 +15,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Tax depreciation per tax category and year (TAXDEPRECYEAR), the category chosen on the left.
+    /// </summary>
     public partial class FormP_TaxDeprecCat : MyFormBaseF
     {
         public FormP_TaxDeprecCat()

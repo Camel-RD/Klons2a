@@ -11,6 +11,14 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Multi-column combo box: the drop-down list is owner-drawn as a small table (ColumnNames, ColumnWidths "w1;w2;…",
+    /// optional grid lines). The list is a bound DataSource or a fixed list of ItemStrings ("a;b;c" per item, shown as
+    /// MyItem with Col1..Col4). Typing autocompletes from the first item starting with the text; Backspace/Delete on the
+    /// completed part clears the selection. CustomDropDownStyle: DropDown = free text allowed, DropDownList = keys that
+    /// match no item are swallowed, DropDownListSimple = plain ComboBox behaviour. Enter selects the exact match (or none).
+    /// BeginUpdateX/EndUpdateX keep the selected value across a list change. Also the base of MyDgvMcCBEditingControl.
+    /// </summary>
     public class MyMcComboBox : ComboBox
     {
 
@@ -80,6 +88,7 @@ namespace KlonsLIB.Components
         public Color SelectionForeColor { get; set; } = SystemColors.HighlightText;
 
 
+        /// <summary>Sets columns, list and members in one update; the selected value is kept if it is still in the list.</summary>
         public void SetListBinding(object datasource, string displaymember, string valuemember, string[] columnnames)
         {
             BeginUpdateX();
@@ -170,6 +179,7 @@ namespace KlonsLIB.Components
         [RefreshProperties(RefreshProperties.All)]
         [DefaultValue(null)]
         [Category("Data")]
+        /// <summary>Fixed list instead of a DataSource: each string is "col1;col2;…" and becomes a MyItem.</summary>
         public string[] ItemStrings
         {
             get { return m_ItemStrings; }
@@ -283,6 +293,7 @@ namespace KlonsLIB.Components
             ScaleControlA(factor);
         }
 
+        /// <summary>Column count from ColumnNames (or all list properties); missing widths default to 100; sets the drop-down width.</summary>
         private void CheckColumns()
         {
             int i, w1, totalwidth;
@@ -317,6 +328,7 @@ namespace KlonsLIB.Components
 
         }
 
+        /// <summary>Maps each shown column to its index among the list item's properties (by lower-case name; -1 if unknown).</summary>
         private void CheckColumnIndexes()
         {
             if (!this.DesignMode)
@@ -365,6 +377,7 @@ namespace KlonsLIB.Components
         }
 
 
+        /// <summary>Reads the property names of the list items (DataSource, data manager or Items) and refreshes the column mapping.</summary>
         public void TryDataBinding()
         {
             int i;
@@ -476,6 +489,10 @@ namespace KlonsLIB.Components
             Bindable(true),
             Category("Data")
         ]
+        /// <summary>
+        /// With ItemStrings: the ValueMember column (Col1..Col4) of the selected MyItem as text, set by a case-insensitive text
+        /// match. Otherwise ComboBox.SelectedValue, and the text is refreshed after setting it.
+        /// </summary>
         public new object SelectedValue
         {
             get
@@ -528,6 +545,10 @@ namespace KlonsLIB.Components
         private int updateCountA = 0;
         private object selectedValueBeforeUpdate = null;
 
+        /// <summary>
+        /// BeginUpdateX/EndUpdateX bracket a change of the list: the selected value is remembered and restored at the end, and
+        /// SelectedIndexChanged/SelectedValueChanged are suppressed in between.
+        /// </summary>
         public void BeginUpdateX()
         {
             if (updateCountA == 0)
@@ -725,6 +746,10 @@ namespace KlonsLIB.Components
 
         }
 
+        /// <summary>
+        /// Esc closes the drop-down. DropDown: free typing (Backspace over the whole selected text clears the selection).
+        /// DropDownList: a key that would make the text match no item is swallowed. The completion itself happens in OnKeyUp.
+        /// </summary>
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
             //Debug.WriteLine("OnKeyPress " + Text);
@@ -822,6 +847,10 @@ namespace KlonsLIB.Components
 
         }
 
+        /// <summary>
+        /// Enter selects the item whose text equals the typed text (case-insensitive), or none, and closes the drop-down.
+        /// Delete on the whole selected text clears the selection.
+        /// </summary>
         protected override void OnKeyDown(KeyEventArgs e)
         {
             //Debug.WriteLine("OnKeyDown " + Text);
@@ -833,7 +862,7 @@ namespace KlonsLIB.Components
                 SelectedIndex = iFoundIndex;
                 if (DroppedDown) DroppedDown = false;
                 e.Handled = true;
-                base.OnKeyUp(e);
+                base.OnKeyUp(e);  // OnKeyDown was meant: this raises KeyUp from a key-down and skips the KeyDown handlers
                 return;
             }
 
@@ -870,6 +899,10 @@ namespace KlonsLIB.Components
                 OnSelectedIndexChanged(new EventArgs());
         }
 
+        /// <summary>
+        /// Autocomplete after a typed key: the first item starting with the text is completed and the added part selected;
+        /// after Backspace only an exact match is kept. No match clears the selection (and raises SelectedIndexChanged).
+        /// </summary>
         protected override void OnKeyUp(KeyEventArgs e)
         {
             //Debug.WriteLine("OnKeyUp " + Text);
@@ -949,11 +982,13 @@ namespace KlonsLIB.Components
             base.OnSelectedValueChanged(e);
         }
 
+        /// <summary>Selects all text. base.OnEnter is not called, so the Enter event is not raised (no form uses it).</summary>
         protected override void OnEnter(EventArgs e)
         {
             SelectAll();
         }
 
+        /// <summary>Looks up the exact match but no longer uses it (the old reselect-on-leave is commented out).</summary>
         protected override void OnLeave(EventArgs e)
         {
             string currentText = AccessibilityObject.Value;
@@ -998,6 +1033,7 @@ namespace KlonsLIB.Components
 
         private DateTime lastMouseClick = DateTime.Now;
 
+        /// <summary>A second click within 500 ms is raised as MouseDoubleClick instead of MouseClick.</summary>
         protected override void OnMouseClick(MouseEventArgs e)
         {
             if (DateTime.Now.AddMilliseconds(-500) < lastMouseClick)
@@ -1011,6 +1047,7 @@ namespace KlonsLIB.Components
 
         }
 
+        /// <summary>Keeps the typed text when the items are replaced (unless _AllowSelection), and re-reads the columns.</summary>
         protected override void SetItemsCore(IList value)
         {
             string sv = Text;
@@ -1051,6 +1088,7 @@ namespace KlonsLIB.Components
         private const UInt32 WM_CTLCOLORLISTBOX = 0x0134;
 
         
+        /// <summary>Moves the drop-down list left when it would run past the right edge of the primary screen.</summary>
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_CTLCOLORLISTBOX)

@@ -6,6 +6,7 @@ using System.Xml.Serialization;
 
 namespace EInvoiceLib.SchematronOutput
 {
+	/// <summary>SVRL report element "fired-rule"; generated XML model.</summary>
 	[XmlType(AnonymousType = true, Namespace = "http://purl.oclc.org/dsdl/svrl")]
 	[XmlRoot("fired-rule", Namespace = "http://purl.oclc.org/dsdl/svrl", IsNullable = false)]
 	public class firedrule

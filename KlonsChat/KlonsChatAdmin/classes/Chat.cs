@@ -8,6 +8,9 @@ using System.Xml.Serialization;
 
 namespace KlonsChatAdmin.classes
 {
+    /// <summary>
+    /// Local copy of one chat in the support app (messages, settings), saved to a file.
+    /// </summary>
     public class Chat
     {
         public string UserGuid;

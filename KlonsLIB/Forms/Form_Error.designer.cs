@@ -2,6 +2,9 @@
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Designer part of Form_Error.
+    /// </summary>
     partial class Form_Error
     {
         /// <summary>

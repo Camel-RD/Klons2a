@@ -15,6 +15,10 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Warehouse code list "M_DISC_LISTS (list headers; the rows are edited in FormM_DiscountList)": edited in the grid and saved when the row changes (Ctrl+Del deletes at once).
+    /// As a picker (static Get…) Ctrl+Enter or a double-click on the code returns the row, Esc returns none.
+    /// </summary>
     public partial class FormM_DiscountLists : MyFormBaseF
     {
         public FormM_DiscountLists()

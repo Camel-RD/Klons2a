@@ -15,6 +15,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Events of all persons (hire, leave, sick leave, vacations…) in a filtered grid; column widths kept in settings.
+    /// </summary>
     public partial class FormA_Events : MyFormBaseF
     {
         public FormA_Events()

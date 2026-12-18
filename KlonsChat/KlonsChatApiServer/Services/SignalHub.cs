@@ -9,20 +9,22 @@ using System.Threading.Tasks;
 
 namespace KlonsChatApiServer.Services
 {
+    /// <summary>
+    /// SignalR hub: only the admin (by token name) may stay connected; keeps the admin's connections so the server
+    /// can signal new messages.
+    /// </summary>
     public class SignalHub : Hub
     {
         private static readonly ConcurrentDictionary<string, HashSet<string>> _connections = [];
-
-        public Task SendMessage(string user, string message)
-        {
-            return Clients.All.SendAsync("ReceiveMessage", user, message);
-        }
 
         public override Task OnConnectedAsync()
         {
             var userId = UserManager.GetUserId(Context);
             if (userId != DbOps.AdminGuid)
+            {
                 Context.Abort();
+                return Task.CompletedTask;
+            }
 
             if (!string.IsNullOrEmpty(userId))
             {

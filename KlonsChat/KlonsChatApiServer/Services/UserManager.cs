@@ -7,6 +7,10 @@ using System.Text;
 
 namespace KlonsChatApiServer.Services
 {
+    /// <summary>
+    /// JWT and rate-limit settings, user ID from the hub connection, and the token issued at /login for the admin
+    /// GUID (valid one day).
+    /// </summary>
     public static class UserManager
     {
         public static JwtConfig TokenConfig;

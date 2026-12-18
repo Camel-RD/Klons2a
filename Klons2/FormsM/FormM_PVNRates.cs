@@ -15,6 +15,9 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// VAT rates (M_PVNRATES) as a picker: returns the rate's code or ID.
+    /// </summary>
     public partial class FormM_PVNRates : MyFormBaseF
     {
         public FormM_PVNRates()

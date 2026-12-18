@@ -11,6 +11,14 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// The BindingSource used by every data form. On top of BindingSource it saves rows straight to Firebird through the
+    /// table's data adapter (KlonsDataModule.St.GetSqlDataAdapter): SaveTable for all pending rows of the table, SaveItem/
+    /// SaveDataRow for one row (used for deletions when AutoSaveOnDelete is set). Before saving it raises MyBeforeRowInsert /
+    /// MyBeforeRowSave per row (forms fill IDs, defaults and checks there) and after a one-row save MyRowSaved. Child rows
+    /// whose parent is still new are held back until the parent is saved. HasChanges/GetStats tell the forms whether
+    /// anything is unsaved; MyUpForChecks fires on position changes and removals so forms can refresh button states.
+    /// </summary>
     public class MyBindingSource2 : BindingSource
     {
         private DataGridView useDataGridView = null;
@@ -28,6 +36,7 @@ namespace KlonsLIB.Data
 
         [DefaultValue(false)]
         [Category("Data")]
+        /// <summary>Save a row as soon as it is removed through this source (Remove/RemoveAt), instead of with the next SaveTable.</summary>
         public bool AutoSaveOnDelete { get; set; }
 
 
@@ -38,6 +47,7 @@ namespace KlonsLIB.Data
         private bool saveEnabled = true;
         
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        /// <summary>When false, every Save* call returns SaveSkipped (forms switch it off while they rebuild data).</summary>
         public bool SaveEnabled
         {
             get { return saveEnabled; }
@@ -112,6 +122,10 @@ namespace KlonsLIB.Data
             base.OnAddingNew(e);
         }
 
+        /// <summary>
+        /// True if any column differs from its original value (or the row has no original version). A Modified row whose values
+        /// were set back to the originals counts as unchanged. byte[] columns always count as changed (reference comparison).
+        /// </summary>
         public bool IsRowChanged(DataRow row)
         {
             if (!row.HasVersion(DataRowVersion.Original)) return true;
@@ -139,6 +153,11 @@ namespace KlonsLIB.Data
             }
         }
 
+        /// <summary>
+        /// Adds a copy of the current row (all columns except read-only and auto-increment ones) and makes it current. With
+        /// relationindex, the child rows of that child relation are copied too and linked to the new row (used by "Kopēt" in the
+        /// documents form for a document with its postings).
+        /// </summary>
         public DataRow CopyCurrent(int relationindex = -1)
         {
             if (Current == null) return null;
@@ -208,6 +227,8 @@ namespace KlonsLIB.Data
                     parentrelfieldindex = relation.ParentColumns[j].Ordinal;
                     ita[childrelfieldindex] = rowview_new[parentrelfieldindex];
                 }
+                // LoadDataRow without accepting: the copies stay Added. The auto-increment key was cleared, so each gets a new
+                // temporary ID; MyBeforeRowSave runs on them as if they were being saved.
                 rowsnew[i] = child_table.LoadDataRow(ita, false);
                 OnMyBeforeRowUpdate(rowsnew[i]);
             }
@@ -217,6 +238,10 @@ namespace KlonsLIB.Data
             return new_row;
         }
 
+        /// <summary>
+        /// Copies the editable columns (not read-only, not auto-increment) of one row into another of the same table. Not
+        /// called anywhere.
+        /// </summary>
         public void CopyFromTo(DataRowView drvfrom, DataRowView drvto)
         {
             if (drvfrom == null || drvto == null) return;
@@ -231,11 +256,12 @@ namespace KlonsLIB.Data
             {
                 if (table.Columns[i].ReadOnly) continue;
                 if (table.Columns[i].AutoIncrement) continue;
-                drvto[i] = row_to[i];
+                drvto[i] = row_from[i];
             }
             drvto.EndEdit();
         }
 
+        /// <summary>Fires the CurrencyManager's CurrentItemChanged through its private handler field (reflection).</summary>
         protected void RaiseCurrentItemChanged()
         {
             var field = Utils.GetField(CurrencyManager.GetType(), "onCurrentItemChangedHandler");
@@ -255,6 +281,7 @@ namespace KlonsLIB.Data
             return SaveDataRow(rowview.Row);
         }
 
+        /// <summary>The row whose before-save event is running; a save of the same row from inside that handler is skipped.</summary>
         private DataRow processingrow = null;
 
 
@@ -270,6 +297,12 @@ namespace KlonsLIB.Data
             return SaveDataRowA_(row);
         }
 
+        /// <summary>
+        /// Saves one row through the table's adapter. Skips detached and unchanged rows and rows whose parent is still new; a
+        /// Modified row with no real change is just accepted. On a database error the row's changes are rejected (a deletion is
+        /// undone, an edit reverted, a new row removed) and the translated error is shown. In practice it is only reached for
+        /// deleted rows (AutoSaveOnDelete), where reverting is what the user expects.
+        /// </summary>
         protected virtual EBsSaveResult SaveDataRowA_(DataRow row, bool onlydeleted = false)
         {
             if (processingrow == row) return EBsSaveResult.SaveSkipped;
@@ -336,6 +369,7 @@ namespace KlonsLIB.Data
             }
         }
 
+        /// <summary>True if a parent row in any parent relation is still Added (not saved), so this row must wait for it.</summary>
         public bool HasNewParent(DataRow dr)
         {
             if (dr == null || dr.RowState == DataRowState.Deleted) return false;
@@ -353,6 +387,7 @@ namespace KlonsLIB.Data
         }
 
 
+        /// <summary>Raises the before-save events for all new rows of the table without saving them.</summary>
         public void DoBeforeInsertAll()
         {
             DataTable table = GetTable();
@@ -401,6 +436,12 @@ namespace KlonsLIB.Data
             return SaveTableA_(onlydeleted);
         }
 
+        /// <summary>
+        /// Saves all added, modified and deleted rows of the table (or only the deleted ones) in one adapter call, after the
+        /// before-save events. Rows with a still-new parent are left for later (the caller saves the parent table first). On
+        /// error the user can roll back, which rejects every pending change of the table; otherwise the changes stay in memory
+        /// (rows the adapter already wrote are accepted) and Error is returned.
+        /// </summary>
         protected virtual EBsSaveResult SaveTableA_(bool onlydeleted = false)
         {
             DataTable table = GetTable();
@@ -457,6 +498,7 @@ namespace KlonsLIB.Data
             }
         }
 
+        /// <summary>Raises the before-save events for all pending rows, as SaveTable would, without saving.</summary>
         public virtual void DoRowEvents()
         {
             DataTable table = GetTable();
@@ -479,6 +521,7 @@ namespace KlonsLIB.Data
             OnMyBeforeRowUpdateA(rows);
 
         }
+        /// <summary>Reloads the whole table from the database; -1 (after showing the error) on failure.</summary>
         public int Fill()
         {
             DataTable table = GetTable();
@@ -506,6 +549,11 @@ namespace KlonsLIB.Data
             return KlonsDataModule.St.GetSqlDataAdapter(dt);
         }
 
+        /// <summary>
+        /// The table behind this source: the DataView's or JoinView's table, the DataMember table of a DataSet, or the child
+        /// table of the relation named by DataMember when the source is chained to another binding source. Resolved through
+        /// KlonsDataModule by dataset and table name.
+        /// </summary>
         public virtual DataTable GetTable()
         {
             if (DataSource == null) return null;
@@ -538,7 +586,7 @@ namespace KlonsLIB.Data
                 if (DataSource is MyBindingSource2)
                 {
                     table = (DataSource as MyBindingSource2).GetTable();
-                    dataset = table.DataSet;
+                    dataset = table.DataSet;  // table is used before the null check below (NullReferenceException instead of null)
                     if (table == null) return null;
                     var relation = table.ChildRelations[DataMember];
                     if (relation == null) return null;
@@ -567,6 +615,7 @@ namespace KlonsLIB.Data
             return KlonsDataModule.St.GetDataTable(datasetname, tablename);
         }
 
+        /// <summary>True if the table has any added, modified or deleted row (the whole table, not only the rows this source shows).</summary>
         public bool HasChanges()
         {
             int k1, k2, k3;
@@ -608,6 +657,7 @@ namespace KlonsLIB.Data
                 RemoveAt(index);
             }
         }
+        /// <summary>Deletes the row, then saves it at once if AutoSaveOnDelete and raises MyItemRemoved and MyUpForChecks.</summary>
         public override void RemoveAt(int index)
         {
             object item = ((IList)this)[index];
@@ -628,6 +678,7 @@ namespace KlonsLIB.Data
             }
         }
 
+        /// <summary>MyBeforeRowInsert for an Added row, MyBeforeRowSave for a Modified one (nothing for deleted rows).</summary>
         protected void OnMyBeforeRowUpdateA(DataRow datarow)
         {
             if (datarow.RowState == DataRowState.Added)
@@ -663,6 +714,7 @@ namespace KlonsLIB.Data
                 processingrow = null;
             }
         }
+        /// <summary>Raises MyRowSaved; exceptions from the handler are swallowed.</summary>
         protected void OnMyRowSaved(DataRow datarow)
         {
             try

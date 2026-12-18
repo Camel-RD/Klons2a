@@ -4,6 +4,7 @@ using System.Xml.Serialization;
 
 namespace EInvoiceLib.SchematronOutput
 {
+	/// <summary>SVRL report element "text"; generated XML model.</summary>
 	[XmlType(AnonymousType = true, Namespace = "http://purl.oclc.org/dsdl/svrl")]
 	[XmlRoot(Namespace = "http://purl.oclc.org/dsdl/svrl", IsNullable = false)]
 	public class text : richtext

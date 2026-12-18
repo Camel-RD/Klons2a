@@ -6,6 +6,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid
 {
+	/// <summary>
+	/// Maps stored values to display texts (and back) for a SourceGrid editor through a key/value list.
+	/// </summary>
 	public class ValueMappingA
 	{
 		public ValueMappingA()

@@ -11,6 +11,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Salary report helper: warns when salary tables have unsaved changes and shows report errors with a common message.
+    /// </summary>
     public class ReportHelperA : KlonsLIB.Forms.ReportHelper
     {
         public void WarnIfHasChanges()

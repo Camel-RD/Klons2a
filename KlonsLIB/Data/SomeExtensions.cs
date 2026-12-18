@@ -7,6 +7,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Small helpers: DataTable.HasChanges and FilterBuilder for "a AND b" DataView filters.
+    /// </summary>
     public static class SomeExtensions
     {
         public static EnumerableRowCollection<TRow> WhereX<TRow>(this TypedTableBase<TRow> source, Func<TRow, bool> predicate) where TRow : DataRow

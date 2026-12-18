@@ -15,6 +15,11 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// "Jauns darbinieks": name, personal code (checked for duplicates), birth date, first position and department, and
+    /// the date (required). Adds the person and the first versions of the person and position data, and, with
+    /// "Izveidot notikumus" ticked, the hire and position events (with the report and occupation codes).
+    /// </summary>
     public partial class FormA_PersonNew : MyFormBaseF
     {
         public FormA_PersonNew()
@@ -102,7 +107,9 @@ namespace KlonsA.Forms
             }
 
             MakeEvents = chMakeEvents.Checked;
-            Utils.StringToDate(tbDate.Text, out EventDate);
+            if (string.IsNullOrEmpty(tbDate.Text) ||
+                !Utils.StringToDate(tbDate.Text, out EventDate))
+                return "Jānorāda datums.";
             RepCode = tbRepCode.Text;
             ProfCode = tbProfCode.Text;
             if (MakeEvents)
@@ -163,6 +170,8 @@ namespace KlonsA.Forms
             if (!string.IsNullOrEmpty(dr_am.TITLE)) dr_amr.TITLE = dr_am.TITLE;
             if (!string.IsNullOrEmpty(dr_am.IDDEP)) dr_amr.IDDEP = dr_am.IDDEP;
             tableAmatiR.AddPOSITIONS_RRow(dr_amr);
+
+            if (!MakeEvents) return;  // "Izveidot notikumus" not ticked: no events (owner)
 
             var dr_evHire = tableEvents.NewEVENTSRow();
 

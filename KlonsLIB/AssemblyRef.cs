@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7
 {
+    /// <summary>
+    /// Framework assembly names used in designer attributes.
+    /// </summary>
     internal static class MyFXAssembly
     {
         internal const string Version = "4.0.0.0";

@@ -8,6 +8,10 @@ using KlonsLIB.MySourceGrid;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Color themes (MyColorTheme: control, window, text, border colors; light and dark) and applying them to
+    /// controls recursively.
+    /// </summary>
     public class MyColorTheme
     {
         public Color ControlColor { get; private set; }

@@ -7,6 +7,9 @@ using SourceGrid;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a check box; TrueValue/FalseValue map it to the property's values (e.g. 1/0).
+    /// </summary>
     public class MyGridRowCheckBox : MyGridRowPropEditorBase
     {
         [Category("Editor")]

@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// New pay list: date (within the loaded period), year/month, department, and how to fill it: all amounts due,
+    /// from a template, or empty.
+    /// </summary>
     public partial class FormA_PayListsNew : MyFormBaseF
     {
         public FormA_PayListsNew()

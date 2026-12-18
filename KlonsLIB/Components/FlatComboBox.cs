@@ -8,6 +8,9 @@ using KlonsLIB.Misc;
 namespace KlonsLIB.Components
 {
 
+    /// <summary>
+    /// Combo box drawn flat with theme colors.
+    /// </summary>
     [ToolboxBitmap(typeof(System.Windows.Forms.ComboBox))]
     public class FlatComboBox : ComboBox
     {

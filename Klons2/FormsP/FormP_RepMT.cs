@@ -17,6 +17,9 @@ using KlonsLIB.Data;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Read-only view of an asset's calculation by month or year, opened from the asset forms.
+    /// </summary>
     public partial class FormP_RepMT : MyFormBaseF
     {
         public FormP_RepMT()

@@ -11,6 +11,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7.ObjectSelector
 {
+    /// <summary>
+    /// Type converter offering a list of strings from an IStringSelectorValueProvider.
+    /// </summary>
     public interface IStringSelectorValueProvider
     {
         List<string> GetStandartdValues(string propname);

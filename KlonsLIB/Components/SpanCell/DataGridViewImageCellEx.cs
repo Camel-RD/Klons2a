@@ -5,6 +5,9 @@ using System.ComponentModel;
 
 namespace KlonsLIB.Components.SpanCell
 {
+    /// <summary>
+    /// Image grid cell that can span several columns/rows (ISpannedCell).
+    /// </summary>
     public class DataGridViewImageCellEx : DataGridViewImageCell, ISpannedCell
     {
         #region Fields

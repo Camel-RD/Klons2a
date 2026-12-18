@@ -1,4 +1,5 @@
-﻿using DevAge.Drawing;
+﻿// Vendored helper code: border drawing for SourceGrid cells (origin not recorded in the file); not commented here.
+using DevAge.Drawing;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

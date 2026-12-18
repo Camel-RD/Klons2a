@@ -10,6 +10,10 @@ using System.Threading.Tasks;
 
 namespace KlonsF.ClassesChat
 {
+    /// <summary>
+    /// HTTP handler that turns socket errors (server unreachable, no network) into a 503 response instead of an
+    /// exception, so the chat calls report "no connection" as a result.
+    /// </summary>
     public class SafeHttpHandler : DelegatingHandler
     {
         public SafeHttpHandler(HttpMessageHandler innerHandler)

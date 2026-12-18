@@ -14,6 +14,9 @@ using KlonsLIB.MySourceGrid.Cells;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a simple combo box over fixed items (MyListItem key/value).
+    /// </summary>
     public class MyListItem
     {
         public Int16 Key { get; set; } = 0;

@@ -10,6 +10,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7.ObjectSelector
 {
+    /// <summary>
+    /// Type converter for ObjectSelector properties in the property grid.
+    /// </summary>
     public  class ObjectSelectorTypeConverter : ExpandableObjectConverter
     {
         public override bool CanConvertTo(ITypeDescriptorContext? context, Type? destinationType)

@@ -14,6 +14,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Non-modal search box shared by the asset forms: one instance, kept over its owner form; Enter searches from the top,
+    /// the buttons up or down, through the owner's OnSearch callback.
+    /// </summary>
     public partial class FormP_Search : MyFormBaseF
     {
         public FormP_Search()

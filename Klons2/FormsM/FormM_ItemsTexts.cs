@@ -16,6 +16,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Extra texts of an item (M_ITEMS_TEXTS, e.g. alternative names for invoices); item chosen above, its texts
+    /// below; also a picker for a text ID.
+    /// </summary>
     public partial class FormM_ItemsTexts : MyFormBaseF
     {
         public FormM_ItemsTexts()

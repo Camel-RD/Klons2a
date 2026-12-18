@@ -5,6 +5,9 @@ namespace KlonsF.DataSets
 {
 
 
+    /// <summary>
+    /// Hand-written additions to the fixed-asset typed dataset: X… enum views of the event and state columns.
+    /// </summary>
     partial class KlonsPDataSet
     {
         partial class EVENTSRow

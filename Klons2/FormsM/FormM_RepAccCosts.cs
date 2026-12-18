@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Report: cost of sales by account for a period (SP_M_REP_COSTACC_1).
+    /// </summary>
     public partial class FormM_RepAccCosts : MyFormBaseF
     {
         public FormM_RepAccCosts()

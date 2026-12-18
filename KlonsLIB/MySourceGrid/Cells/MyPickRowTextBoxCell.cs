@@ -13,6 +13,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.MySourceGrid.Cells
 {
+    /// <summary>
+    /// SourceGrid editor that uses MyGridPickRowTextBox.
+    /// </summary>
     [System.ComponentModel.ToolboxItem(false)]
     public class MyPickRowTextBoxCell : EditorControlBase
     {

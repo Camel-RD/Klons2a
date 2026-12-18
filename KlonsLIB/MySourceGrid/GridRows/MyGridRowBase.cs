@@ -22,6 +22,10 @@ namespace KlonsLIB.MySourceGrid.GridRows
         None, Title, TextBox, ComboBox, Control
     }
 
+    /// <summary>
+    /// Base of all MyGrid row definitions: name, caption, row number in the grid, row count, making the grid rows and
+    /// linking/unlinking them to the data.
+    /// </summary>
     [ToolboxItem(false)]
     [DesignTimeVisible(false)]
     public class MyGridRowBase : IComponent, IDisposable

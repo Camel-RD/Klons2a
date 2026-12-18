@@ -9,6 +9,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Row definitions of a MyGrid (designer collection); lookup by name and by grid row.
+    /// </summary>
     public class MyGridRowList : List<MyGridRowBase>, ICollectionEditorOnNewItem
     {
         public MyGrid Grid { get; private set; }

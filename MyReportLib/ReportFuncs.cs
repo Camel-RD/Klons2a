@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace MyReportLib
 {
+    /// <summary>
+    /// Functions called from report expressions (.rdlc): amount in words in euros (CikEiro), full Latvian date text.
+    /// </summary>
     public class ReportFuncs
     {
         public static string[] Cik_Nums = new string[]
@@ -15,7 +18,7 @@ namespace MyReportLib
         };
         public static string[] Cik_Nums1 = new string[]
         {
-            "nulle","vien","div","trī","četr","piec",
+            "nulle","vien","div","trīs","četr","piec",
             "seš","septiņ","astoņ","deviņ","desmit"
         };
 
@@ -27,14 +30,13 @@ namespace MyReportLib
             return k.ToString();
         }
 
+        // Number in words, 0..999 999 999 999; the callers pass the absolute value.
         private static string Cik_GetV(decimal d)
         {
-            int k = (int)Math.Truncate(d);
-            int n1 = k % 100;
+            int n1 = (int)(Math.Truncate(d) % 100M);
             if (n1 == 0) return "";
             if (n1 >= 1 && n1 <= 10) return Cik_Nums[n1];
             if (n1 >= 11 && n1 <= 19) return Cik_Nums1[n1 - 10] + "padsmit";
-            //if (n1 >= 20 && n1 <= 99)
             int n2 = n1 / 10;
             int n3 = n1 % 10;
             if (n3 == 0) return Cik_Nums1[n2] + "desmit";
@@ -42,8 +44,7 @@ namespace MyReportLib
         }
         private static string Cik_GetS(decimal d)
         {
-            int k = (int)Math.Truncate(d);
-            int n1 = (k % 1000) / 100;
+            int n1 = (int)(Math.Truncate(d) % 1000M) / 100;
             string simti = "";
             if (n1 > 0)
             {
@@ -55,31 +56,41 @@ namespace MyReportLib
             if (simti != "" && vieni != "") return simti + " " + vieni;
             return simti + vieni;
         }
+        // Singular form after a number ending in 1 but not in 11 (21 tūkstotis, 11 tūkstoši).
+        private static bool Cik_IsSingular(long n)
+        {
+            return n % 10 == 1 && n % 100 != 11;
+        }
+        private static string Cik_Group(long n, string singular, string plural)
+        {
+            if (n == 0) return "";
+            return Cik_GetS(n) + " " + (Cik_IsSingular(n) ? singular : plural);
+        }
         private static string Cik_GetT(decimal d)
         {
-            int k = (int)Math.Truncate(d);
-            int n1 = (k % 1000000) / 1000;
-            string simtitukst = "";
-            if (n1 > 0)
+            long k = (long)Math.Truncate(d);
+            var parts = new string[]
             {
-                simtitukst = Cik_GetS(n1);
-                if (n1 % 10 == 1) simtitukst += " tukstotis";
-                else simtitukst += " tukstoši";
-            }
-            string simti = Cik_GetS(d);
-
-            if (simtitukst != "" && simti != "") return simtitukst + " " + simti;
-            return simtitukst + simti;
+                Cik_Group((k / 1000000000L) % 1000L, "miljards", "miljardi"),
+                Cik_Group((k / 1000000L) % 1000L, "miljons", "miljoni"),
+                Cik_Group((k / 1000L) % 1000L, "tūkstotis", "tūkstoši"),
+                Cik_GetS(k % 1000L)
+            };
+            return string.Join(" ", Array.FindAll(parts, x => x != ""));
         }
 
         public static string CikEiro(decimal d)
         {
+            bool isnegative = d < 0M;
+            d = Math.Abs(d);
             string tukst = Cik_GetT(d);
             string centi = Cik_GetD(d);
             if (tukst == "") tukst = "Nulle";
             tukst += " eiro";
             string summa = tukst + " " + centi + " centi";
             summa = summa.Substring(0, 1).ToUpper() + summa.Substring(1);
+            if (isnegative)
+                summa = "- " + summa;
             return summa;
         }
 

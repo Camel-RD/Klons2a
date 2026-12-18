@@ -11,6 +11,9 @@ using System.Windows.Forms.Design;
 
 namespace MyUIEditors
 {
+    /// <summary>
+    /// Design-time editor (legacy): drop-down of the data members of a related data source.
+    /// </summary>
     public class RelatedDataSourceAttribute : Attribute
     {
         public string DataSourcePorpertyName { get; set;} = null;

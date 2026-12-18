@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Logging;
 using Microsoft.IdentityModel.Tokens;
 using System;
@@ -18,6 +19,12 @@ using System.Threading.Tasks;
 
 namespace KlonsChatApiServer
 {
+    /// <summary>
+    /// Chat API server (ASP.NET minimal API, SQLite, SignalR): configuration (connection string, admin GUID, JWT and
+    /// rate-limit settings), CORS, per-IP rate limiting, JWT for the support app's SignalR connection, and the
+    /// endpoints /items, /item, /updatedchats, /clearchat, /markchatanswered, /login, /signalhub. The REST endpoints
+    /// need no token: a user is identified by its GUID in the request, support by the admin GUID.
+    /// </summary>
     public class Program
     {
         public static void Main(string[] args)
@@ -121,8 +128,12 @@ namespace KlonsChatApiServer
                 };
             });
 
-            IdentityModelEventSource.ShowPII = true;
-            IdentityModelEventSource.LogCompleteSecurityArtifact = true;
+            // full token and personal data in authentication error logs: only while developing
+            if (builder.Environment.IsDevelopment())
+            {
+                IdentityModelEventSource.ShowPII = true;
+                IdentityModelEventSource.LogCompleteSecurityArtifact = true;
+            }
 
             builder.Services.AddAuthorization();
             builder.Services.AddSignalR();
@@ -132,8 +143,8 @@ namespace KlonsChatApiServer
             app.UseCors("Restricted");
             if (UserManager.RateLimiter.Enabled)
                 app.UseRateLimiter();
-            app.UseAuthorization();
             app.UseAuthentication();
+            app.UseAuthorization();
 
             app.MapGet("/items/{userguid}/{lastid}", async (
                 string userguid, int lastid, DbOps dbops) =>

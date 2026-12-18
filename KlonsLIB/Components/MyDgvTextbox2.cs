@@ -16,6 +16,12 @@ namespace KlonsLIB.Components
     }
 
     [ToolboxItem(false)]
+    /// <summary>
+    /// Grid editing control of MyDgvTextboxColumn2: a MyPickRowTextBox2 without border, with the picker button and without
+    /// SyncPosition. What it hands to the cell is the display text of the selected item; with LimitToList and no selected
+    /// item it is "", so text that matches nothing empties the cell (or fails with "Lauks nedrīkst būt tukšs" if Required).
+    /// The button (or F4) calls the form's IMyDgvTextboxEditingControlEvents2.OnButtonClicked, where forms open the picker.
+    /// </summary>
     public class MyDgvTextboxEditingControl2 : MyPickRowTextBox2, IDataGridViewEditingControl
     {
         private DataGridView dataGridView;
@@ -71,6 +77,7 @@ namespace KlonsLIB.Components
             set { rowIndex = value; }
         }
 
+        /// <summary>Keeps Up/Down, Home/End, Backspace, F4 and Enter, and Left/Right unless at the text edge; the rest goes to the grid.</summary>
         public bool EditingControlWantsInputKey(Keys keyData, bool dataGridViewWantsInputKey)
         {
             switch (keyData & Keys.KeyCode)
@@ -155,6 +162,12 @@ namespace KlonsLIB.Components
     }
 
 
+    /// <summary>
+    /// Cell of MyDgvTextboxColumn2: stores the ValueMember of a lookup list (e.g. an ID) and shows its DisplayMember (e.g. a
+    /// code), like DataGridViewComboBoxCell, whose framework code it follows. The typed or picked display text is turned back
+    /// into the value by looking it up in the list (exact; case-insensitive on a DataView); unknown text is a parse error (reached only without
+    /// LimitToList: with it the editing control hands over "" instead). Required makes an empty value an error.
+    /// </summary>
     public class MyDgvTextboxCell2 : DataGridViewTextBoxCell
     {
         private static Type defaultFormattedValueType = typeof(System.String);
@@ -214,6 +227,11 @@ namespace KlonsLIB.Components
 
         }
 
+        /// <summary>
+        /// Display text → stored value: empty → error if Required, else null/DBNull; otherwise the item with that display text
+        /// gives its value (when DisplayMember and ValueMember are the same column, the text is taken as is). Text not in the list
+        /// throws "Nekorekta lauka vērtība." (shown by the grid's DataError handler).
+        /// </summary>
         public override object ParseFormattedValue(object formattedValue,
             DataGridViewCellStyle cellStyle,
             TypeConverter formattedValueTypeConverter,
@@ -659,6 +677,10 @@ namespace KlonsLIB.Components
         }
 
 
+        /// <summary>
+        /// Stored value → display text through the lookup list. Without a DataSource the cell shows nothing; a value missing from
+        /// the list raises the grid's DataError.
+        /// </summary>
         protected override object GetFormattedValue(
             object value,
             int rowIndex,
@@ -889,6 +911,7 @@ namespace KlonsLIB.Components
             return value;
         }
 
+        /// <summary>List item whose property equals key: IBindingList.Find when supported (DataView), else a linear search.</summary>
         private object ItemFromComboBoxDataSource(PropertyDescriptor property, object key)
         {
             if (key == null)
@@ -962,6 +985,11 @@ namespace KlonsLIB.Components
     }
 
 
+    /// <summary>
+    /// Grid column with a pick-row text box (see MyDgvTextboxCell2). DataSource/DisplayMember/ValueMember/LimitToList/
+    /// Required are copied to the template and to every cell. The ButtonClicked event is never raised: the button goes to the
+    /// form through IMyDgvTextboxEditingControlEvents2.
+    /// </summary>
     public class MyDgvTextboxColumn2 : DataGridViewColumn
     {
         public MyDgvTextboxColumn2() : base(new MyDgvTextboxCell2())

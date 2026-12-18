@@ -16,6 +16,11 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Warehouse code list "M_UNITS": edited in the grid and saved when the row changes (Ctrl+Del deletes at once).
+    /// As a picker (static Get…) Ctrl+Enter or a double-click on the code returns the row, Esc returns none.
+    /// Row ID 1, the built-in "?" entry, cannot be edited or deleted.
+    /// </summary>
     public partial class FormM_Units : MyFormBaseF, IMyDgvTextboxEditingControlEvents2
     {
         public FormM_Units()

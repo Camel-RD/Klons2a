@@ -8,6 +8,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Misc
 {
+    /// <summary>
+    /// Component with PropertyChanged and its own DataBindings/BindingContext (same as NotyfyProp.BindableComponent).
+    /// </summary>
     public class BindableComponent : Component, IBindableComponent, INotifyPropertyChanged
     {
 

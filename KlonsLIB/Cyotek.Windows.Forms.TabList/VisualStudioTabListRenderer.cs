@@ -1,3 +1,4 @@
+// Vendored third-party code: Cyotek TabList (Cyotek Ltd, MIT licence); not commented here.
 using System.Drawing;
 
 namespace Cyotek.Windows.Forms

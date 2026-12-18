@@ -9,6 +9,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Grid check-box column/cell drawn with theme colors.
+    /// </summary>
     public class MyDgvCheckBoxColumn : DataGridViewCheckBoxColumn
     {
         public MyDgvCheckBoxColumn() : base(false)

@@ -15,6 +15,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Natural persons who are not employees (PERSONS_FIZ: payees of royalties, rent etc.), with their details in a
+    /// property grid.
+    /// </summary>
     public partial class FormA_FizPersons : MyFormBaseF
     {
         public FormA_FizPersons()

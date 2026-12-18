@@ -11,6 +11,10 @@ using KlonsF.Classes;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "REPORT_CODES ("ziņu kodi" of the employer's reports to VID)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// The search box above jumps to a code (Enter).
+    /// </summary>
     public partial class FormA_ReportCodes : MyFormBaseF
     {
         public FormA_ReportCodes()

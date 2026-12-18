@@ -9,6 +9,10 @@ using NotyfyProp;
 
 namespace NotyfyProp
 {
+    /// <summary>
+    /// Component with PropertyChanged and its own DataBindings/BindingContext, so a plain data object can be bound
+    /// like a control (base of the DataObjects classes, MyGrid's MyData).
+    /// </summary>
     public class BindableComponent : Component, IBindableComponent, INotifyPropertyChanged
     {
 

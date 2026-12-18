@@ -15,6 +15,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// New position for an existing person: title and department (the caller adds the rows).
+    /// </summary>
     public partial class FormA_PersonNewPos : MyFormBaseF
     {
         public FormA_PersonNewPos()

@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// One pasted pay-list line (date, name, amount, matched person and position) for FormA_PayListImport.
+    /// </summary>
     public class PaylistImportRow : INotifyPropertyChanged
     {
         public int SBR { get; set; } = 0;

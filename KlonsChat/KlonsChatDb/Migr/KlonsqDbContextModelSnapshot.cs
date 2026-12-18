@@ -10,6 +10,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KlonsChatDb.Migr
 {
     [DbContext(typeof(KlonsqDbContext))]
+    /// <summary>
+    /// EF Core model snapshot (generated).
+    /// </summary>
     partial class KlonsqDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)

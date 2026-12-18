@@ -5,6 +5,12 @@ using System.Drawing;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Combo-box grid column with the multi-column drop-down (MyDgvMcComboBox). Value lookups are the framework's
+    /// (DataGridViewComboBoxColumn: DataSource, DisplayMember, ValueMember); the extra settings (ColumnNames, ColumnWidths,
+    /// DropDownStyle, LimitToList, NullToDBNull, ItemStrings) are copied to the template and every cell. See the table
+    /// "Lookup columns in grids" in docs/code-map.md.
+    /// </summary>
     public class MyDgvMcComboBoxColumn : DataGridViewComboBoxColumn
     {
         public MyDgvMcComboBoxColumn()

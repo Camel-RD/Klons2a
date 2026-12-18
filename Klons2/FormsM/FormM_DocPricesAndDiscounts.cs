@@ -16,6 +16,12 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Applies price and discount lists to a document: lists whose partner/store (or partner category, by code prefix)
+    /// matches the document's receiving store, and whose rows match the document's items (discounts also by item
+    /// category prefix). The user ticks the lists; an item in several ticked lists gets the lowest price and the highest
+    /// discount (shown as warnings). Sets PRICE0 and DISCOUNT of the rows.
+    /// </summary>
     public partial class FormM_DocPricesAndDiscounts : MyFormBaseF
     {
         public FormM_DocPricesAndDiscounts()

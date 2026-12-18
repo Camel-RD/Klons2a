@@ -13,6 +13,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsM.FormsEI
 {
+    /// <summary>
+    /// Asks for the e-mail account password and a short local password; the e-invoice manager stores the account
+    /// password encrypted with the short one (PasswordCrypt) and asks only for the short one later.
+    /// </summary>
     public partial class Form_SetEmailPassword : MyFormBaseF
     {
         public Form_SetEmailPassword()

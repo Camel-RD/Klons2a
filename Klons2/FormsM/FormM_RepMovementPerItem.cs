@@ -17,6 +17,10 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Report: stock movement per item for a period, store and item category (SP_M_REP_ITEMSAMOUNTS_3, details by
+    /// document SP_M_REP_ITEMSMOVEMENT_6); empty columns can be hidden.
+    /// </summary>
     public partial class FormM_RepMovementPerItem : MyFormBaseF
     {
         public FormM_RepMovementPerItem()

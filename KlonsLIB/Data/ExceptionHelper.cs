@@ -7,6 +7,10 @@ using KlonsLIB.Forms;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Turns database and DataTable exceptions into Latvian messages naming the column (its description): foreign-key
+    /// use, concurrency, empty required field, duplicate value, text too long, bad format.
+    /// </summary>
     public class ExceptionHelper
     {
 

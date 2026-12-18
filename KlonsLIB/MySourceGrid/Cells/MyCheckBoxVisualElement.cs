@@ -8,6 +8,9 @@ using DevAge.Drawing;
 
 namespace KlonsLIB.MySourceGrid.Cells
 {
+    /// <summary>
+    /// Check-box drawing element for SourceGrid in the program's style.
+    /// </summary>
     [Serializable]
     public class MyCheckBoxVisualElement : CheckBoxBase
     {

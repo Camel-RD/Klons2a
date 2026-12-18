@@ -10,6 +10,10 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Progress window for long tasks (message, progress bar, periodic update); FolderBrowserLauncher opens a folder
+    /// picker.
+    /// </summary>
     public partial class Form_Progress : MyFormBase
     {
         public Form_Progress()

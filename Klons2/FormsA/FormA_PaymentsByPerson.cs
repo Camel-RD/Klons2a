@@ -16,6 +16,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Payments overview for one person (or all): pay-list rows (paid, unpaid, IIN) of the loaded period and, for one
+    /// person, the calculated amounts of the salary sheets, in date order.
+    /// </summary>
     public partial class FormA_PaymentsByPerson : MyFormBaseF
     {
         public FormA_PaymentsByPerson()

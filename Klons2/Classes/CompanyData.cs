@@ -5,6 +5,9 @@ using DataObjectsA;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Company details for the editing form: every property named "_X" is loaded from and saved to PARAMS key X.
+    /// </summary>
     public class CompanyData : DataObjectsA.CompanyData
     {
         private KlonsData MyData => KlonsData.St;

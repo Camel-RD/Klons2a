@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Report: stock movement totals per item category for a period (SP_M_REP_ITEMSAMOUNTS_5).
+    /// </summary>
     public partial class FormM_RepMovementPerItemsCat : MyFormBaseF
     {
         public FormM_RepMovementPerItemsCat()

@@ -14,6 +14,9 @@ using SourceGrid.Cells.Controllers;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGridRowComboBoxB spanning several grid rows.
+    /// </summary>
     public class MyGridRowComboBoxB2 : MyGridRowComboBoxB
     {
         public MyGridRowComboBoxB2(string name, string title, string propname,

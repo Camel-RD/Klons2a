@@ -7,6 +7,9 @@ namespace KlonsChatDto.Models
     public enum EItemDtoType { None, QuestionNew, QuestionAnswered, Answer }
     public enum EAddItemType { None, Question, Answer }
 
+    /// <summary>
+    /// Chat message as sent over the API.
+    /// </summary>
     public class ItemDto
     {
         public int? Id { get; set; }

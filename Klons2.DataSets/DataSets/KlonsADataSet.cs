@@ -6,6 +6,10 @@ using System.Data;
 
 namespace KlonsF.DataSets
 {
+    /// <summary>
+    /// Hand-written additions to the salary typed dataset: X… properties that read and write code columns as enums
+    /// (row kinds, rate types, plan types, event codes) and indexers over the day columns of time-sheet rows.
+    /// </summary>
     public partial class KlonsADataSet
     {
         public partial class SALARY_SHEETSRow

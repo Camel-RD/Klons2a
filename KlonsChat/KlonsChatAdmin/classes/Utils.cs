@@ -8,6 +8,9 @@ using System.Xml.Serialization;
 
 namespace KlonsChatAdmin.classes
 {
+    /// <summary>
+    /// XML serialisation helpers of the support app (local chat files).
+    /// </summary>
     public static class Utils
     {
         private static readonly Dictionary<Type, XmlSerializer> _xmlSerializerCache = new Dictionary<Type, XmlSerializer>();

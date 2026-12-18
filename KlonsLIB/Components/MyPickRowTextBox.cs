@@ -6,6 +6,10 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Older pick-row text box (searches one column, ColumnNr; RowSelectedEvent on Enter/Esc); kept for the search
+    /// boxes of some list forms. MyPickRowTextBox2 is the current one.
+    /// </summary>
     public class MyPickRowTextBox : TextBoxWithButton
     {
 

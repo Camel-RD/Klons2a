@@ -9,6 +9,9 @@ using System.Text.Json;
 
 namespace KlonsChatAdmin.classes
 {
+    /// <summary>
+    /// Creates the REST client for the chat server, with SafeHttpHandler.
+    /// </summary>
     public static class KlonsChatApiClientFactory
     {
         public static IklonsqApi Create(string serverurl)

@@ -4,6 +4,9 @@ using System.Windows.Forms;
 
 namespace KlonsChatAdmin
 {
+    /// <summary>
+    /// Entry point of the support app (Form_Admin).
+    /// </summary>
     internal static class Program
     {
         /// <summary>

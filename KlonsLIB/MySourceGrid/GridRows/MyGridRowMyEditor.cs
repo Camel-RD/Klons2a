@@ -5,6 +5,9 @@ using System.Text;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a custom SourceGrid editor given by the form.
+    /// </summary>
     public class MyGridRowMyEditor : MyGridRowPropEditorBase
     {
 

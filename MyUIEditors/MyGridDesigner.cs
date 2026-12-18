@@ -11,6 +11,9 @@ using System.Windows.Forms.Design;
 
 namespace MyUIEditors
 {
+    /// <summary>
+    /// Design-time designer (legacy) for MyGrid: verbs and change notifications for the row collections.
+    /// </summary>
     [System.Security.Permissions.PermissionSet(System.Security.Permissions.SecurityAction.Demand, Name = "FullTrust")]
     public class MyGridDesigner : ControlDesigner, IServiceProvider
     {

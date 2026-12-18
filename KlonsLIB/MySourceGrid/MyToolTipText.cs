@@ -9,6 +9,9 @@ using SourceGrid.Cells.Models;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Tool tips for MyGrid cells (text per cell, shown on hover).
+    /// </summary>
     public class MyToolTipModel : IToolTipText
     {
         public string GetToolTipText(CellContext cellContext)

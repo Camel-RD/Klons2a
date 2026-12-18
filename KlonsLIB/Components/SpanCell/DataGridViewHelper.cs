@@ -2,6 +2,9 @@
 
 namespace KlonsLIB.Components.SpanCell
 {
+    /// <summary>
+    /// Border helpers for the spanning grid cells.
+    /// </summary>
     static class DataGridViewHelper
     {
         public static bool SingleHorizontalBorderAdded(DataGridView dataGridView)

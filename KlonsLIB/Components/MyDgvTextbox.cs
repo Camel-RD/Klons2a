@@ -6,6 +6,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Older pick-row grid column (MyDgvTextboxColumn); MyDgvTextboxColumn2 is the current one.
+    /// </summary>
     public interface IMyDgvTextboxEditingControlEvents
     {
         void OnButtonClicked(MyDgvTextboxEditingControl control);

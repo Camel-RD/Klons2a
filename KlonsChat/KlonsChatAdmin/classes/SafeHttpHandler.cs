@@ -10,6 +10,9 @@ using System.Threading.Tasks;
 
 namespace KlonsChatAdmin.Client
 {
+    /// <summary>
+    /// HTTP handler that turns socket errors into a 503 response (same as in Klons2).
+    /// </summary>
     public class SafeHttpHandler : DelegatingHandler
     {
         public SafeHttpHandler(HttpMessageHandler innerHandler)

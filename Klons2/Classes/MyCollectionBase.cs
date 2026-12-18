@@ -10,6 +10,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Typed CollectionBase with Add/IndexOf/Insert/Remove/Contains and type checks on insert (old collection helper).
+    /// </summary>
     public class MyGridRowList3: CollectionBase
     {
 

@@ -50,9 +50,9 @@ namespace KlonsF.Forms
                 FindPerson(SelectedValue);
 
         }
+
         private void FormPersons_Shown(object sender, EventArgs e)
         {
-            dgvPersons.DataSource = bsPersons;
         }
 
         public void FindPerson(string clid)

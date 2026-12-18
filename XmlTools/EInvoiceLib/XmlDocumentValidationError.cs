@@ -5,6 +5,7 @@ using System.Xml.Schema;
 
 namespace EInvoiceLib
 {
+    /// <summary>One validation finding: message ("rule id; text"), the rule id as Code, and error/warning severity.</summary>
     public class XmlDocumentValidationError
     {
         public string Message { get; private set; }

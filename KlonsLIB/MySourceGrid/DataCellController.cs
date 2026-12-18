@@ -11,6 +11,10 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// SourceGrid controller of MyGrid data cells: passes value changes, edit start/end and key presses to the row
+    /// and the grid.
+    /// </summary>
     public class DataCellController : ControllerBase
     {
         public DataCellController(MyGridRowPropEditorBase gridrow)

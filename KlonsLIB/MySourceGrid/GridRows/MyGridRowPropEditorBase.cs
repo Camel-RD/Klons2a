@@ -21,6 +21,11 @@ using SourceGrid.Cells.Editors;
 namespace KlonsLIB.MySourceGrid.GridRows
 {
     //[ComplexBindingProperties("DataSource", "DataMember")]
+    /// <summary>
+    /// Base of the MyGrid rows that edit one property of the grid's MyData (GridPropertyName): binds the cell to the
+    /// property, converts values through the editor's validator, raises the grid's edit and value events, and marks
+    /// the row red when it differs from a reference (IsRed).
+    /// </summary>
     public class MyGridRowPropEditorBase : MyGridRowBase, IGenericStringDropDownEditorTarget
     {
         protected object dataSource = null;

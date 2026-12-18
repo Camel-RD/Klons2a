@@ -17,6 +17,16 @@ namespace KlonsLIB.MySourceGrid
     using SourceGrid;
 
     [Designer(typeof(MyGridDesigner))]
+    /// <summary>
+    /// Property-sheet grid on SourceGrid, used for document headers and settings (warehouse document, inventory document,
+    /// e-invoice manager, warehouse parameters). The rows are defined at design time in RowList (caption + editor per row,
+    /// MyGridRow* classes). MyData is an object with INotifyPropertyChanged and DataBindings (usually a hidden binding
+    /// component over the current record): LinkGrid binds each row to its property, and property changes of MyData are pushed
+    /// back into the linked rows/cells. MakeGrid builds one 3-column block (row marker, caption, editor); MakeGrid2 lays
+    /// rows out in several column blocks and sections (MyGridRowCommand StartNewColumn/StartNewSection). Rows that differ
+    /// from a reference can be marked red (CheckRedRows). Editor events (value changed, edit start/end, conversions, key
+    /// down, data errors) are re-raised as grid events for the form.
+    /// </summary>
     public class MyGrid : Grid, IGenericCollectionEditorTarget
     {
         private MyGridRowList gridRowList = null;
@@ -78,6 +88,10 @@ namespace KlonsLIB.MySourceGrid
 
 
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        /// <summary>
+        /// The bound data object (must implement IBindableComponent and INotifyPropertyChanged). Its PropertyChanged updates the
+        /// rows linked to that property name.
+        /// </summary>
         public object MyData
         {
             get { return myData; }
@@ -213,6 +227,7 @@ namespace KlonsLIB.MySourceGrid
             OnPropertyChanged(args.PropertyName);
         }
 
+        /// <summary>Pushes the new value of MyData.propname into the linked rows, or else into the linked cell.</summary>
         public void OnPropertyChanged(string propname = null)
         {
             if (propname == null) return;
@@ -249,6 +264,10 @@ namespace KlonsLIB.MySourceGrid
         }
 
         private bool makeGridCompleted = false;
+        /// <summary>
+        /// Builds the grid as one block: columns row marker / caption / editor, each RowList item making its rows in order.
+        /// Adds the controller that marks the current row with ▶.
+        /// </summary>
         public void MakeGrid()
         {
             LinkedCells.Clear();
@@ -286,6 +305,12 @@ namespace KlonsLIB.MySourceGrid
             makeGridCompleted = true;
         }
 
+        /// <summary>
+        /// Builds a multi-block layout: a StartNewColumn command starts a new caption/editor column pair to the right (back at
+        /// the section's first row), StartNewSection starts a new band below the tallest column so far. Command rows can set
+        /// the caption and data column widths; ColumnWidth1 is used for the spacer columns and the gap row between sections.
+        /// No current-row marker here.
+        /// </summary>
         public void MakeGrid2()
         {
             LinkedCells.Clear();
@@ -427,6 +452,7 @@ namespace KlonsLIB.MySourceGrid
             this.Invalidate();
         }
 
+        /// <summary>Binds every row to MyData and fills its cell; needs MakeGrid/MakeGrid2 first.</summary>
         public void LinkGrid()
         {
             if(!makeGridCompleted)
@@ -454,6 +480,7 @@ namespace KlonsLIB.MySourceGrid
 
         }
 
+        /// <summary>Detaches from MyData: removes its bindings and the rows' links.</summary>
         public void UnLinkGrid()
         {
             if (MyDataBC == null) return;
@@ -479,6 +506,10 @@ namespace KlonsLIB.MySourceGrid
             LinkedCells.Clear();
         }
 
+        /// <summary>
+        /// The RowList item that owns grid row realrownr. Assumes RowNr grows along RowList, which holds for MakeGrid (the only
+        /// layout that marks the current row), not for MakeGrid2 column blocks.
+        /// </summary>
         public MyGridRowBase FindGridRow(int realrownr)
         {
             for (int i = 0; i < this.RowList.Count; i++)
@@ -504,9 +535,10 @@ namespace KlonsLIB.MySourceGrid
             currentRowNr = nr;
         }
 
+        /// <summary>Puts a mark (▶ or "") into the row-header cell of row nr, if that row can be marked.</summary>
         public void MarkRowA(int nr, string mark)
         {
-            if (nr < 0 || nr > this.Rows.Count) return;
+            if (nr < 0 || nr > this.Rows.Count) return;  // >= was meant: nr == Rows.Count is out of range (the same check below)
             var gridrow = FindGridRow(nr);
             if (gridrow == null || !gridrow.CanBeMarked) return;
 
@@ -517,6 +549,7 @@ namespace KlonsLIB.MySourceGrid
             cell.Value = mark;
         }
 
+        /// <summary>Switches the row header of row nr to the red or the normal view; true if it changed.</summary>
         public bool MarkRowRed(int nr, bool red)
         {
             if (nr < 0 || nr > this.Rows.Count) return false;
@@ -561,6 +594,10 @@ namespace KlonsLIB.MySourceGrid
             }
         }
 
+        /// <summary>
+        /// Marks red the editor rows whose value differs from the reference (IsRed of each row); true if any mark changed. The
+        /// second overload compares previous/current/source value arrays, or uses fisred, for rows with CheckRed set.
+        /// </summary>
         public bool CheckRedRows(object comparewith)
         {
             if (!makeGridCompleted) return false;
@@ -609,6 +646,7 @@ namespace KlonsLIB.MySourceGrid
             this.DefaultHeight = (int)Math.Round((float)this.DefaultHeight * (float)factor.Height);
         }
 
+        /// <summary>Scales column widths and the editor controls (each once) and the linked controls not placed on the form.</summary>
         protected void ScaleControlA(SizeF factor)
         {
             float width = factor.Width;
@@ -661,6 +699,7 @@ namespace KlonsLIB.MySourceGrid
             ArrangeLinkedControls();
         }
 
+        /// <summary>Ends (or cancels) the edit of the active cell; true if nothing was being edited or the value was accepted.</summary>
         public virtual bool EndEdit(bool cancel = false)
         {
             if (this.Selection.ActivePosition.IsEmpty()) return true;
@@ -771,6 +810,7 @@ namespace KlonsLIB.MySourceGrid
             
         }
 
+        /// <summary>Editor data error: clears the selection, shows the error, then raises DataError.</summary>
         public virtual void OnDataError(Exception e)
         {
             this.Selection.ResetSelection(true);

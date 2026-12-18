@@ -9,6 +9,10 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Report set-up: ReportViewerData (rdlc file, data sources, parameters, subreport links) handed to the report
+    /// viewer; ReportHelper runs a report with error handling.
+    /// </summary>
     public class SubreportLink
     {
         public string SourceName = null;

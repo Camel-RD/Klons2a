@@ -7,6 +7,10 @@ using NotyfyProp;
 
 namespace DataObjectsFM
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Warehouse document header (M_DOCS) for FormM_Doc.
+    /// </summary>
     public class DocData : BindableComponent
     {
         public int _ID { get; set; }

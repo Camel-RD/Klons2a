@@ -13,6 +13,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid.Cells
 {
+    /// <summary>
+    /// SourceGrid editor that uses MyGridComboBox.
+    /// </summary>
     [System.ComponentModel.ToolboxItem(false)]
     public class MyComboBoxCell : EditorControlBase
     {

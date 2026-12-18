@@ -8,6 +8,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Designer definition of an editor control shared by several MyGrid rows.
+    /// </summary>
     [ToolboxItem(false)]
     public class SharedControlDef : IComponent, IDisposable
     {

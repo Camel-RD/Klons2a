@@ -7,6 +7,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Design-time drop-down editor offering values from an IMyPropertyValueListProvider.
+    /// </summary>
     public class MyDropDownPropertyEditor : UITypeEditor
     {
         private IWindowsFormsEditorService _editorService;

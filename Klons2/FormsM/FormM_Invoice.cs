@@ -16,6 +16,10 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Print dialog for an invoice/waybill of a warehouse document: title, signer (remembered in PARAMS), signing date,
+    /// options (carrier, signatures, codes) and the layout (ReportM_Rekins_PZ_1/_PZ_2/ReportM_Rekins_1); data from InvoiceData.
+    /// </summary>
     public partial class FormM_Invoice : MyFormBaseF
     {
         public FormM_Invoice()

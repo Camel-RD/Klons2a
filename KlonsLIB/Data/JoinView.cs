@@ -9,6 +9,10 @@ using System.Runtime.CompilerServices;
 namespace KlonsLIB.Data
 {
 
+    /// <summary>
+    /// Bindable view that joins a DataTable with fields of related parent rows (FieldList), with sorting, row
+    /// add/delete and change events, for grids that show columns from several tables.
+    /// </summary>
     public class FieldInfo
     {
         public bool UseAddedObject = false;

@@ -12,6 +12,11 @@ using System.Runtime.InteropServices;
 namespace KlonsLIB.Components
 {
     [ToolboxItem(false)]
+    /// <summary>
+    /// Editing control of MyDgvMcComboBoxColumn: a DataGridViewComboBoxEditingControl with the same multi-column drop-down
+    /// and autocomplete code as MyMcComboBox (copied, not shared; the same Enter-key slip is in OnKeyDown). The value goes
+    /// to the cell through the standard combo-box cell, so the value must be in the list.
+    /// </summary>
     public class MyDgvMcComboBox : DataGridViewComboBoxEditingControl
     {
 
@@ -60,6 +65,7 @@ namespace KlonsLIB.Components
             set { base.FormattingEnabled = true; }
         }
 
+        /// <summary>Set from the column/cell but not read anywhere in this control: it has no effect here.</summary>
         public bool LimitToList { get; set; } = true;
 
         public new object DataSource
@@ -473,7 +479,8 @@ namespace KlonsLIB.Components
                 }
 
                 base.SelectedValue = value;
-                string sv = SelectedValue as string;
+                // the item's display text: the cell turns the text back into a value by DisplayMember
+                string sv = SelectedIndex > -1 ? GetItemText(SelectedItem) : null;
                 if (sv != null && sv != Text)
                 {
                     Text = sv;
@@ -758,7 +765,7 @@ namespace KlonsLIB.Components
                 SelectedIndex = iFoundIndex;
                 if (DroppedDown) DroppedDown = false;
                 e.Handled = true;
-                base.OnKeyUp(e);
+                base.OnKeyUp(e);  // OnKeyDown was meant (same as MyMcComboBox)
                 return;
             }
 
@@ -1010,6 +1017,7 @@ namespace KlonsLIB.Components
 
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        /// <summary>Sets the text; when the text cannot be shown exactly (no such item) the selection is cleared.</summary>
         public override object EditingControlFormattedValue
         {
             get

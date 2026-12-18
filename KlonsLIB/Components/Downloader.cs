@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Downloads a small text file from a URL in the background (used for the new-version check).
+    /// </summary>
     public class ADownloader : Component
     {
         public enum EDownloadStatus

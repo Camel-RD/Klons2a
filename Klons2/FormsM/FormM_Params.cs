@@ -16,6 +16,10 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Warehouse settings (PARAMS): main store, decimals in prices (kept between 2 and 6), recalculate the "used up"
+    /// flags at start-up.
+    /// </summary>
     public partial class FormM_Params : MyFormBaseF
     {
         public FormM_Params()

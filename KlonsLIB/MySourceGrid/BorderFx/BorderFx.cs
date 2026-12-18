@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Vendored helper code: border drawing for SourceGrid cells (origin not recorded in the file); not commented here.
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;

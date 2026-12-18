@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7.Data
 {
+    /// <summary>
+    /// Lists the data members (tables, relations, columns) of a data source for design-time editors.
+    /// </summary>
     public static class DataMemberFieldListProvider
     {
         public static List<string> GetDataSourceContents(object dataSource)

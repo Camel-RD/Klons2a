@@ -6,6 +6,11 @@ using NotyfyProp;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Salary sheet row (rates, days, hours, amounts) for
+    /// the sheet row editor.
+    /// </summary>
     public class SalaryData : BindableComponent, IWorkTimeData
     {
         public int _ID { get; set; } = 0;

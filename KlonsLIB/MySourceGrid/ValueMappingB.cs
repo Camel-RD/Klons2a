@@ -7,6 +7,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid
 {
+	/// <summary>
+	/// Simpler value-to-text mapping for SourceGrid editors (list of pairs).
+	/// </summary>
 	public class ValueMappingB
 	{
 		public ValueMappingB()

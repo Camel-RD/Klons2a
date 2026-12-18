@@ -6,6 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace KlonsChatDb.Migr
 {
     /// <inheritdoc />
+    /// <summary>
+    /// EF Core migration creating the chat database (generated).
+    /// </summary>
     public partial class NewDb : Migration
     {
         /// <inheritdoc />

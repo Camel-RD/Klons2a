@@ -7,6 +7,10 @@ using System.Threading.Tasks;
 
 namespace DataObjectsEI
 {
+    /// <summary>
+    /// An e-invoice file as listed in the e-invoice manager: the invoice data plus file name, attached document,
+    /// folder, validation message and e-mail.
+    /// </summary>
     public class InvoiceView : Invoice
     {
         public InvoiceView()

@@ -10,6 +10,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Connection and adapters of one typed dataset: builds the table adapter manager and the queries adapter on a
+    /// connection string, fills tables, and gives each table's data adapter (used by MyBindingSource2 to save).
+    /// </summary>
     public class DataSetHelper
     {
         private Type _dataSetType = null;

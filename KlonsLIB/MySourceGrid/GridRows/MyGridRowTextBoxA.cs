@@ -12,6 +12,9 @@ namespace KlonsLIB.MySourceGrid.GridRows
         NotSet, Left, Right
     }
 
+    /// <summary>
+    /// MyGrid row with a text box (value type and alignment set per row, optional custom conversions).
+    /// </summary>
     public interface ICustomConversionSupport
     {
         bool CustomConversions { get; set; }

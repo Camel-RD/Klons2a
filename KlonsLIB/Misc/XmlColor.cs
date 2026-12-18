@@ -9,6 +9,9 @@ using System.Xml.Serialization;
 namespace KlonsLIB.Misc
 {
 
+    /// <summary>
+    /// Color wrapper that serialises to XML as text.
+    /// </summary>
     public class XmlColor
     {
         private Color color_ = Color.Black;

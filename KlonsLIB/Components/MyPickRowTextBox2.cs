@@ -9,6 +9,16 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Text box that picks a row from a list (a BindingSource over a DataTable): the code pickers for accounts, partners,
+    /// stores, document types etc., standalone and as the editing control of MyDgvTextboxColumn2 and the MySourceGrid
+    /// pick-row cells. Typing autocompletes from the first item whose DisplayMember starts with the text (case-insensitive)
+    /// and selects it; after Delete/Backspace only an exact match counts, so deleting the completed tail leaves no selection.
+    /// With LimitToList, text that matches no item clears the selection (SelectedIndex = -1); without it the text stays as
+    /// free input. SelectedValue is the ValueMember of the selected row. SyncPosition moves the list's position along with
+    /// the selection (and follows it back). F4 or the button raises ButtonClicked (forms open the full picker); Esc clears;
+    /// Enter on an exact match raises RowSelectedEvent; Up/Down step through the list.
+    /// </summary>
     public class MyPickRowTextBox2 : TextBoxWithButton
     {
 
@@ -117,6 +127,11 @@ namespace KlonsLIB.Components
 
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        /// <summary>
+        /// Index of the selected item in the list, -1 for none. Setting it updates Text (and the list position with SyncPosition)
+        /// and raises SelectedIndexChanged. Needs the data manager: the range check runs before the null check, so a new value
+        /// with no list bound throws.
+        /// </summary>
         public int SelectedIndex
         {
             get { return selectedIndex; }
@@ -162,6 +177,7 @@ namespace KlonsLIB.Components
             }
         }
 
+        /// <summary>With SyncPosition, a position change of the list (e.g. from a picker grid on the same source) selects that item.</summary>
         private void dataManager_PositionChanged(object sender, EventArgs e)
         {
             if (!SyncPosition) return;
@@ -228,6 +244,10 @@ namespace KlonsLIB.Components
         }
 
 
+        /// <summary>
+        /// A list reset (refill, filter or sort change) clears the text and the selection without raising SelectedIndexChanged;
+        /// the owner has to set the value again.
+        /// </summary>
         private void dataManager_ListChanged(object sender, ListChangedEventArgs e)
         {
             if (e.ListChangedType == ListChangedType.Reset)
@@ -237,6 +257,7 @@ namespace KlonsLIB.Components
             }
         }
 
+        /// <summary>True if the list is a BindingSource sorted ascending by DisplayMember (then FindString can use binary search).</summary>
         protected virtual bool IsDataSourceSortedByDisplayMember()
         {
             if (!((dataSource is BindingSource bs) && bs.IsSorted)) return false;
@@ -246,6 +267,10 @@ namespace KlonsLIB.Components
             return true;
         }
 
+        /// <summary>
+        /// Index of the first item whose display text starts with s (case-insensitive), -1 if none. The last item is tried first
+        /// for an exact match; binary search only when the list is sorted by DisplayMember.
+        /// </summary>
         private int FindString(string s)
         {
             if (dataManager == null || s == null) return -1;
@@ -257,13 +282,18 @@ namespace KlonsLIB.Components
             return FindStringSimple(s);
         }
 
+        /// <summary>
+        /// Index of the item whose display text equals s (case-insensitive). Binary search only when the list is sorted by
+        /// DisplayMember; a list sorted by something else (e.g. document types sorted by ID, shown by CODE) is searched item
+        /// by item.
+        /// </summary>
         private int FindStringExact(string s)
         {
             if (dataManager == null || string.IsNullOrEmpty(s)) return -1;
             int k = dataManager.List.Count;
             if (string.Compare(s, GetDisplayText(k - 1), true) == 0)
                 return k - 1;
-            if (dataSource is BindingSource && (dataSource as BindingSource).IsSorted)
+            if (IsDataSourceSortedByDisplayMember())
                 return FindStringExactSorted(s);
             return FindStringExactSimple(s);
         }
@@ -298,12 +328,17 @@ namespace KlonsLIB.Components
             return -1;
         }
 
+        /// <summary>
+        /// Comparison for the binary searches: current culture, ignoring case, kana type and width, the options a
+        /// case-insensitive DataTable sorts with, so the search follows the list's order (diacritics count: ā after a).
+        /// </summary>
         int MyCompare(string s1, string s2)
         {
-            int ret = string.Compare(s1, s2, CultureInfo.CurrentCulture, CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreCase);
+            int ret = string.Compare(s1, s2, CultureInfo.CurrentCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreKanaType | CompareOptions.IgnoreWidth);
             return ret;
         }
 
+        /// <summary>Binary search: exact match, else the item at the insertion point if it starts with s.</summary>
         private int FindStringSorted(string s)
         {
             if (dataManager == null) return -1;
@@ -378,6 +413,10 @@ namespace KlonsLIB.Components
             return -1;
         }
 
+        /// <summary>
+        /// Display text for a value: by primary-key lookup in the table when ValueMember is its single-column key (true with
+        /// null text for a DBNull display value), otherwise by a linear search of the list; false if the value is not there.
+        /// </summary>
         public bool GetDisplayTextX(object value, out string displaytext)
         {
             displaytext = null;
@@ -434,6 +473,10 @@ namespace KlonsLIB.Components
             return -1;
         }
 
+        /// <summary>
+        /// Display text of list item nr ("" if out of range). DisplayMember/ValueMember are resolved to a column index once; an
+        /// unknown name falls back to column 0.
+        /// </summary>
         public string GetDisplayText(int nr)
         {
             try
@@ -525,6 +568,10 @@ namespace KlonsLIB.Components
             Bindable(true),
             Category("Data")
         ]
+        /// <summary>
+        /// The selected value as text. The setter looks the value up by its ToString() and sets only the index field: no Text
+        /// update and no SelectedIndexChanged.
+        /// </summary>
         public object SelectedValueAsString
         {
             get
@@ -546,6 +593,7 @@ namespace KlonsLIB.Components
             }
         }
 
+        /// <summary>Esc clears the text and raises RowSelectedEvent with -1.</summary>
         protected override void OnPreviewKeyDown(PreviewKeyDownEventArgs e)
         {
             if (ReadOnly)
@@ -577,6 +625,7 @@ namespace KlonsLIB.Components
             base.OnKeyPress(e);
         }
 
+        /// <summary>F4 = button click (picker); Up/Down move the list position (SyncPosition) or the selected index.</summary>
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.F4)
@@ -631,6 +680,11 @@ namespace KlonsLIB.Components
         private bool isInOnTextChanged = false;
         private bool doOnTextChangedDelBackKey = false;
 
+        /// <summary>
+        /// Autocomplete: after typing, the first item starting with the text is selected and its rest appended as selected text;
+        /// after Delete/Backspace only an exact match is selected. No match: with LimitToList the selection is cleared (raises
+        /// SelectedIndexChanged), without it only the index field is reset.
+        /// </summary>
         protected override void OnTextChanged(EventArgs e)
         {
             if (IsInPositionChanged || isInSetSelectedIndex || isInOnTextChanged)

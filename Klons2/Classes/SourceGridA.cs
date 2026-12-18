@@ -12,6 +12,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// SourceGrid grid with the program's DPI scaling and color theme.
+    /// </summary>
     public class SourceGridA : SourceGrid.Grid
     {
         public SourceGridAViewModel gridViewModel = null;

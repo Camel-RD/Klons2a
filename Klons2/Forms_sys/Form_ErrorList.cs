@@ -13,6 +13,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// List of errors found by a check (ErrorList); ShowErrorList shows it as a dialog.
+    /// </summary>
     public partial class Form_ErrorList : MyFormBaseF
     {
         public Form_ErrorList()

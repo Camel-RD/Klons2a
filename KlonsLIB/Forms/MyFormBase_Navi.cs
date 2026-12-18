@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// MyFormBase part: up/down arrow navigation between the controls of a dialog (SetControlsUpDownOrder).
+    /// </summary>
     public partial class MyFormBase : Form
     {
         private Control[][] controlsUpDownOrder = null;

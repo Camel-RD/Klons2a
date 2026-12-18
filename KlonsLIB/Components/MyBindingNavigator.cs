@@ -11,6 +11,11 @@ using MyLib7;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Binding navigator with the program's standard buttons (add, delete, save, refresh). DeleteCurrent ends the
+    /// grid edit, asks the form (ItemDeleting may cancel), removes the current row and raises ItemDeleted; the save
+    /// button turns red when there are unsaved changes.
+    /// </summary>
     [DesignerSerializer("System.Windows.Forms.Design.ToolStripCodeDomSerializer, " + MyAssemblyRef.SystemDesign, "System.ComponentModel.Design.Serialization.CodeDomSerializer, " + MyAssemblyRef.SystemDesign)]
     [Designer("System.Windows.Forms.Design.ToolStripDesigner, " + MyAssemblyRef.SystemDesign)]
     [DefaultProperty(nameof(Items))]

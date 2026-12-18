@@ -11,6 +11,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// The program's message box (themed, Latvian button texts).
+    /// </summary>
     public partial class MyMessageBox : MyFormBase
     {
         public MyMessageBox()

@@ -7,6 +7,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Label with an optional flat border and theme colors.
+    /// </summary>
     public class MyLabel : Label
     {
         private bool m_DrawBorder = true;

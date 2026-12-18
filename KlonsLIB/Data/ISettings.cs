@@ -11,6 +11,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Settings the library needs from the application (color theme, form font, report zoom, window state).
+    /// </summary>
     public interface IKlonsSettings
     {
         MyColorTheme ColorTheme { get; }

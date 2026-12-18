@@ -4,6 +4,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Simple dialog asking for one text value.
+    /// </summary>
     public partial class Form_InputBox : MyFormBase
     {
         public Form_InputBox()

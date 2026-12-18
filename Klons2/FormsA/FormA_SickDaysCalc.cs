@@ -15,6 +15,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of sick pay (days, average pay rates, 75 % / 80 % parts); printable (ReportA_SlimibasNauda_1), opened from the salary sheet.
+    /// </summary>
     public partial class FormA_SickDaysCalc : MyFormBaseF
     {
         public FormA_SickDaysCalc()

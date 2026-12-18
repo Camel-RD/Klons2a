@@ -13,6 +13,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Fixed-asset locations (PLACES): edited in the grid, saved on row change; row 1 ("?") cannot be edited or deleted.
+    /// </summary>
     public partial class FormP_Places : MyFormBaseF
     {
         public FormP_Places()

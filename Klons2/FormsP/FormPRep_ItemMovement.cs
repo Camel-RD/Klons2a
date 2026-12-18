@@ -17,6 +17,9 @@ using KlonsLIB.Data;
 
 namespace KlonsP.Forms
 {
+    /// <summary>
+    /// Read-only view of an asset's movement data by year, opened from the asset forms.
+    /// </summary>
     public partial class FormPRep_ItemMovement : MyFormBaseF
     {
         public FormPRep_ItemMovement()

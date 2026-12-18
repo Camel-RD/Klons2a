@@ -6,6 +6,9 @@ using System.Text;
 namespace KlonsLIB.Data
 {
 
+    /// <summary>
+    /// Constraint error with the rows and columns that break the dataset's constraints listed in the message.
+    /// </summary>
     public class DetailedConstraintException2 : ConstraintException
     {
 

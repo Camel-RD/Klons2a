@@ -14,6 +14,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of the tax split of a pay row (PayFx: DNS, IIN, reliefs), opened from the salary sheet.
+    /// </summary>
     public partial class FormA_PayFx : MyFormBaseF
     {
         public FormA_PayFx()

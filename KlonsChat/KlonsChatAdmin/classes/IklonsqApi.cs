@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace KlonsChatAdmin.classes
 {
+    /// <summary>
+    /// REST interface of the chat server as used by the support app (includes the admin calls).
+    /// </summary>
     public interface IklonsqApi
     {
 

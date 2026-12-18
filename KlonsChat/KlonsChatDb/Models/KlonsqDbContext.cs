@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace KlonsChatDb.Models
 {
+    /// <summary>
+    /// Entity Framework context of the chat database (Users, Items) on SQLite.
+    /// </summary>
     public partial class KlonsqDbContext : DbContext
     {
         public virtual DbSet<User> Users { get; set; }

@@ -15,6 +15,9 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Read-only list "M_STORETYPE (store/partner kinds)", fixed by the program; used as a picker (by ID or code), Ctrl+Enter / double-click selects.
+    /// </summary>
     public partial class FormM_StoreTypes : MyFormBaseF
     {
         public FormM_StoreTypes()

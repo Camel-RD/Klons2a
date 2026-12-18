@@ -3,6 +3,9 @@ using System.Drawing;
 
 namespace KlonsLIB.Misc
 {
+    /// <summary>
+    /// Hue/luminosity/saturation color (WinForms ControlPaint style) for lighter/darker shades.
+    /// </summary>
     public struct HLSColor
     {
         private const int ShadowAdj = -333;

@@ -15,6 +15,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of pay for work time (per day kind and hour kind), opened from the salary sheet.
+    /// </summary>
     public partial class FormA_WorkPayCalc : MyFormBaseF
     {
         public FormA_WorkPayCalc()

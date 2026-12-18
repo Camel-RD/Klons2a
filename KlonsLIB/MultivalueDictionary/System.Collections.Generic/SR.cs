@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Vendored third-party code: MultiValueDictionary (Microsoft experimental collections, corefxlab), adapted; not commented here.
+using System;
 namespace System.Collections.Generic
 {
 	internal sealed class SR : Exceptions

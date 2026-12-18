@@ -5,6 +5,10 @@ using System.Runtime.CompilerServices;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// One row of a JoinView: the base DataRow plus the joined fields, exposed through a custom type descriptor;
+    /// supports edit begin/end.
+    /// </summary>
     public class JoinViewRow : ICustomTypeDescriptor, IEditableObject
     {
         public JoinView View = null;

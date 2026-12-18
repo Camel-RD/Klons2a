@@ -7,6 +7,9 @@ using System.Drawing;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Split container that also scales the panels' minimum sizes with DPI.
+    /// </summary>
     public class MySplitContainer : SplitContainer
     {
         protected override void ScaleControl(SizeF factor, BoundsSpecified specified)

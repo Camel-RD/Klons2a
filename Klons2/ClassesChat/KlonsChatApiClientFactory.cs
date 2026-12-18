@@ -8,6 +8,9 @@ using System.Text.Json;
 
 namespace KlonsF.ClassesChat
 {
+    /// <summary>
+    /// Creates the REST client for the KlonsChat API server, with SafeHttpHandler for connection errors.
+    /// </summary>
     public static class KlonsChatApiClientFactory
     {
         public static IChatApi Create(string serverurl)

@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 namespace KlonsChatDb.Models
 {
+    /// <summary>
+    /// Chat user: database ID and the GUID the program identifies itself with.
+    /// </summary>
     public  class User
     {
         public int Id { get; set; }

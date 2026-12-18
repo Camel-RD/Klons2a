@@ -4,6 +4,9 @@ using System.ComponentModel;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Property-grid support for ordering properties and categories by attributes.
+    /// </summary>
     public class CustomSortedCategoryAttribute : CategoryAttribute
     {
         private const char NonPrintableChar = '\t';

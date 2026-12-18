@@ -18,6 +18,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace KlonsChatAdmin
 {
+    /// <summary>
+    /// Support side of the chat (KlonsChatAdmin): logs in with the admin GUID, gets a SignalR signal when a user
+    /// writes, lists the chats with new questions, shows a chat and sends answers, marks chats answered or clears
+    /// them.
+    /// </summary>
     public partial class Form_Admin : Form
     {
         public Form_Admin()

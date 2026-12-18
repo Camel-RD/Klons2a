@@ -1,4 +1,5 @@
-﻿namespace Cyotek.Windows.Forms
+﻿// Vendored third-party code: Cyotek TabList (Cyotek Ltd, MIT licence); not commented here.
+namespace Cyotek.Windows.Forms
 {
   /// <summary>
   /// Defines values representing <see cref="TabList"/> events.

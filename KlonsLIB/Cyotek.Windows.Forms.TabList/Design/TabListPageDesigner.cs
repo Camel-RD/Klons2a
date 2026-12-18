@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.Design;
+﻿// Vendored third-party code: Cyotek TabList (Cyotek Ltd, MIT licence); not commented here.
+using System.ComponentModel.Design;
 using System.Windows.Forms;
 using System.Windows.Forms.Design;
 using Microsoft.DotNet.DesignTools.Designers;

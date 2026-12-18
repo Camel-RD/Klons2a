@@ -11,6 +11,9 @@ using System.Reflection;
 namespace MyUIEditors
 {
 
+    /// <summary>
+    /// Design-time collection editor (legacy) that lets the target choose the item types.
+    /// </summary>
     public class MyCollectionEditor : CollectionEditor
     {
         public MyCollectionEditor(Type type) : base(type)

@@ -7,6 +7,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Error dialog: shows a (translated) exception with details, optionally offering to roll back; MyException
+    /// carries a user message plus the original exception.
+    /// </summary>
     public partial class Form_Error : MyFormBase
     {
         public Form_Error()

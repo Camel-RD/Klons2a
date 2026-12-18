@@ -7,6 +7,10 @@ using NotyfyProp;
 
 namespace DataObjectsFM
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Filter of the warehouse document list.
+    /// </summary>
     public class DocFilterData : BindableComponent
     {
         public DateTime? Dt1 { get; set; }

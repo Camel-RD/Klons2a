@@ -6,6 +6,10 @@ using NotyfyProp;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Pay-list row (PAYLISTS_R).
+    /// </summary>
     public class PayListRowData : BindableComponent
     {
         public int _ID { get; set; } = 0;

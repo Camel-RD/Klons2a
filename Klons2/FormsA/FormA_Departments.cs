@@ -13,6 +13,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "DEPARTMENTS": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// Filter: active / all; the search box jumps to a department.
+    /// </summary>
     public partial class FormA_Departments : MyFormBaseF
     {
         public FormA_Departments()

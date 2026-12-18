@@ -6,6 +6,9 @@ using System;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// MyBindingSource2 whose DataSource can be chosen at design time from a provider list.
+    /// </summary>
     public class MyBindingSource : MyBindingSource2, IMyPropertyValueListProvider
     {
         private string _myDataSource = "";

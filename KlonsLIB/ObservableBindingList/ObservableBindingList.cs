@@ -1,4 +1,5 @@
-﻿#if !NET35
+﻿// Vendored third-party code: ObservableBindingList (see the copyright header where present); not commented here.
+#if !NET35
 #region Copyright
 
 ///////////////////////////////////////////////////////////////////////////////

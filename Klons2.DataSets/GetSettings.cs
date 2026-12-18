@@ -8,6 +8,10 @@ using System.Configuration;
 
 namespace Klons2
 {
+    /// <summary>
+    /// Gives the dataset project access to the application settings (connection strings of the table adapters) and a
+    /// reflection helper.
+    /// </summary>
     public static class GetSettings
     {
         public static PropertyInfo GetProp(this Type type, string propName)

@@ -7,6 +7,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Tab control whose tab strip can be hidden (pages switched in code).
+    /// </summary>
     public partial class TabControlWithoutHeader : TabControl
     {
         public TabControlWithoutHeader()

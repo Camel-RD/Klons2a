@@ -5,6 +5,10 @@ using System.Text;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// Day and hour counts of a time sheet or sheet row (calendar, work, holiday, sick… days and hours), shared by
+    /// the salary data objects.
+    /// </summary>
     public interface IWorkTimeData
     {
         int _CALENDAR_DAYS { get; set; }

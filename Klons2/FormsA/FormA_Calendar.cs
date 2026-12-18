@@ -17,6 +17,10 @@ using KlonsF.DataSets;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Year calendar: working days, weekends and holidays per month; a left and a right click mark a date range and
+    /// show its day counts.
+    /// </summary>
     public partial class FormA_Calendar : MyFormBaseF
     {
         public FormA_Calendar()

@@ -20,6 +20,7 @@ namespace XmlTools
         // Base URI given to the in-memory source document (the rules don't resolve relative URIs from it).
         static readonly Uri SourceBaseUri = new Uri("file:///input.xml");
 
+        /// <summary>Runs the stylesheet on the XML text and writes the result (the SVRL report) to a file.</summary>
         public static void TransformXmlDocumentToFile(string xml, string xsl_filename, string result_filename)
         {
             var executable = GetExecutable(xsl_filename);
@@ -29,6 +30,7 @@ namespace XmlTools
             }
         }
 
+        /// <summary>Runs the stylesheet on the XML text and returns the result (the SVRL report) as text.</summary>
         public static string TransformXmlDocumentToString(string xml, string xsl_filename)
         {
             var executable = GetExecutable(xsl_filename);
@@ -65,6 +67,7 @@ namespace XmlTools
             output.Flush();
         }
 
+        /// <summary>Parses the XML text (DTDs prohibited) into a Saxon document.</summary>
         static XdmNode BuildDocument(string xml)
         {
             var builder = Processor.NewDocumentBuilder();

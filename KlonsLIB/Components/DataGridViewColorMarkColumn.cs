@@ -7,6 +7,9 @@ using System.ComponentModel;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Grid column whose cells get a background color from a ColorMarkNeeded event (status colors).
+    /// </summary>
     public class DataGridViewColorMarkColumn : DataGridViewTextBoxColumn
     {
         public event DataGridViewColorMarkColumnEvent ColorMarkNeeded;

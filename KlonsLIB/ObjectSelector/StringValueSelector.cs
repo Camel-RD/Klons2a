@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7.ObjectSelector
 {
+    /// <summary>
+    /// A string property value chosen from a list in the property grid.
+    /// </summary>
     [TypeConverter(typeof(StringSelectorValueConverter))]
     public class StringValueSelector 
     {

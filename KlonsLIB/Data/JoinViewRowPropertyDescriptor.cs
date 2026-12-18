@@ -4,6 +4,9 @@ using System.Runtime.CompilerServices;
 
 namespace KlonsLIB.Data
 {
+  /// <summary>
+  /// Property descriptor of one JoinView field (reads/writes the base row or the joined parent row).
+  /// </summary>
   public class JoinViewRowPropertyDescriptor : PropertyDescriptor
   {
     private Type ColType;

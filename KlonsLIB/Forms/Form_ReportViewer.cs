@@ -15,6 +15,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Report viewer window (Microsoft ReportViewer, local .rdlc reports) with Latvian messages.
+    /// </summary>
     public partial class Form_ReportViewer : MyFormBase
     {
         public Form_ReportViewer()

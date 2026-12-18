@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Movement of one item over a period (SP_ITEMMOVEMENT_01): its incoming and outgoing document rows.
+    /// </summary>
     public partial class FormM_ItemMovement : MyFormBaseF
     {
         public FormM_ItemMovement()

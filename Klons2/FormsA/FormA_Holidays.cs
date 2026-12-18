@@ -13,6 +13,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "HOLIDAYS (public holidays and moved working days, used by the time sheets)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// </summary>
     public partial class FormA_Holidays : MyFormBaseF
     {
         public FormA_Holidays()

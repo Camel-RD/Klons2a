@@ -6,6 +6,7 @@ using System.Xml.Serialization;
 
 namespace EInvoiceLib
 {
+    /// <summary>XML (de)serialisation helpers for the SVRL report; the readers return default(T) on any error.</summary>
     public static class Utils
     {
         private static readonly Dictionary<Type, XmlSerializer> _xmlSerializerCache = new Dictionary<Type, XmlSerializer>();

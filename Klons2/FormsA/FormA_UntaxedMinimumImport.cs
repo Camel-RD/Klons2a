@@ -18,6 +18,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Imports the employees' differentiated untaxed minimum and IIN rate from a VID EDS XML report for a period;
+    /// shows the changes, then writes them to UNTAXED_MIN (one row per person and date, replaced if present).
+    /// </summary>
     public partial class FormA_UntaxedMinimumImport : MyFormBaseF
     {
         public FormA_UntaxedMinimumImport()

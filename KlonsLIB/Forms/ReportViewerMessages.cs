@@ -2,6 +2,9 @@
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Latvian texts for the ReportViewer toolbar and messages.
+    /// </summary>
     public class ReportViewerMessages : IReportViewerMessages3
     {
 

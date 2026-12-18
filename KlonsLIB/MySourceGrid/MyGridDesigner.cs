@@ -8,6 +8,9 @@ using Microsoft.DotNet.DesignTools.Designers;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Designer verbs of MyGrid (edit RowList, RowTemplateList).
+    /// </summary>
     internal class MyGridDesigner : ControlDesigner
     {
         protected DesignerVerbCollection designerVerbs;

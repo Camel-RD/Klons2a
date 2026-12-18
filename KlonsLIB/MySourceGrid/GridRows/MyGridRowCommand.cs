@@ -13,6 +13,10 @@ namespace KlonsLIB.MySourceGrid.GridRows
         None, StartNewColumn, StartNewSection
     }
 
+    /// <summary>
+    /// Layout command in a MyGrid row list for MakeGrid2: start a new column block or a new section, optionally
+    /// setting the column widths.
+    /// </summary>
     public class MyGridRowCommand : MyGridRowBase
     {
         public MyGridRowCommand(string name, string title) : base(name, title)

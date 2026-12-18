@@ -7,6 +7,9 @@ using System.ComponentModel;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a multi-line text box spanning several grid rows.
+    /// </summary>
     public class MyGridRowMultiLineTextBox : MyGridRowPropEditorBase, ICustomConversionSupport
     {
         public MyGridRowMultiLineTextBox(string name, string title, string propname, string gridpropname, EMyGridRowValueType valtyp)

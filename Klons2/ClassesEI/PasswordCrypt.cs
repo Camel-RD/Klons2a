@@ -9,6 +9,11 @@ using System.Threading.Tasks;
 
 namespace KlonsM.Classes
 {
+    /// <summary>
+    /// Encrypts a password (the e-mail account's) with a key derived from a short user password: Argon2 key derivation
+    /// (64 MB, 15 iterations, random 16-byte salt), AES-256-GCM; stored as base64 of salt + IV + tag + ciphertext. A wrong
+    /// short password makes DecryptStrongPassword throw (the tag check fails).
+    /// </summary>
     public static class PasswordCrypt
     {
         public static string EncryptStrongPassword(string weakPassword, string strongPassword)

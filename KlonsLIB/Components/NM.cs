@@ -9,6 +9,9 @@ using System.Threading.Tasks;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Win32 declarations (messages, window DC, non-client area) for the owner-drawn controls.
+    /// </summary>
     public static class NM
     {
         public const int WM_ERASEBKGND = 0x14;

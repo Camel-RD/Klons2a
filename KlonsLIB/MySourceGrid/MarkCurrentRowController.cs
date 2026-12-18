@@ -7,6 +7,9 @@ using SourceGrid.Cells.Controllers;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Marks the focused row of a MyGrid (MakeGrid layout) with ▶.
+    /// </summary>
     public class MarkCurrentRowController : ControllerBase
     {
         public readonly static MarkCurrentRowController Default = new MarkCurrentRowController();

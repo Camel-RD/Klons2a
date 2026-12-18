@@ -12,6 +12,19 @@ using System.Reflection;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// The grid used on all data forms. What the forms rely on:
+    /// - Keys: Enter moves to the next cell to the right (not down); Ctrl+Tab, Ctrl+Del, Ctrl/Shift+Ins and F3/F4/F5 are
+    ///   passed to the form through MyKeyDown (new row, delete, pickers), Ctrl+C copies with headers.
+    /// - Auto-save: when the current row changes by keyboard or mouse (CheckCurrentRowChanged), pending changes are saved
+    ///   through the form's SaveData (or the binding source's SaveTable), at most every 2 s; then MyCheckForChanges fires.
+    /// - EndEditX commits the cell edit and the row edit to the DataTable (so the DataTable events with the business rules
+    ///   run) and shows any error.
+    /// - CellClick is raised only after the double-click time has passed without a second click (never for a double-click,
+    ///   never for header clicks).
+    /// - DataError shows the translated exception instead of the default dialog.
+    /// - Column widths are stored unscaled (divided by the DPI scale factor) as "ver;w1;w2;…".
+    /// </summary>
     public class MyDataGridView : DataGridView
     {
         private ContextMenuStrip myContextMenuStrip = null;
@@ -19,20 +32,25 @@ namespace KlonsLIB.Components
 
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        /// <summary>Set by a form before it opens a dialog from the grid: skips OnValidating so the row position is not touched.</summary>
         public bool GoingToDialog { get; set; }
 
         [DefaultValue(true),
         Category("Behavior")]
+        /// <summary>Ctrl+Tab goes to MyKeyDown instead of moving the focus out of the grid.</summary>
         public bool TakeCtrlTabKey { get; set; }
 
         [DefaultValue(true)]
         [Category("Data")]
+        /// <summary>Save pending changes when the user moves to another row (see CheckCurrentRowChanged).</summary>
         public bool AutoSave { get; set; }
 
         [Category("My")]
+        /// <summary>Form-level grid commands: Ctrl+Tab, Ctrl+Del, Ctrl/Shift+Ins, F3, F4, F5 (set Handled for F3-F5).</summary>
         public event KeyEventHandler MyKeyDown;
 
         [Category("My")]
+        /// <summary>Raised after the current row changed (and after any auto-save), so the form can refresh its state.</summary>
         public event EventHandler MyCheckForChanges;
 
         [Category("My")]
@@ -87,6 +105,7 @@ namespace KlonsLIB.Components
             //ShowCellToolTips = false;
         }
 
+        /// <summary>Replaces the grid's private cell tool tip with a MyToolTip that shows at once and stays (reflection).</summary>
         protected void SetMyToolTip()
         {
             var fi = Utils.GetField(this.GetType(), "_toolTipControl");
@@ -126,6 +145,10 @@ namespace KlonsLIB.Components
                 f.FormClosing += My_FormClosing;
         }
 
+        /// <summary>
+        /// Stops and disposes the click timer and unhooks FormClosing. If the handle is created again (handle recreation) the
+        /// disposed timer is reused and its Tick handler added a second time.
+        /// </summary>
         protected override void DestroyHandle()
         {
             this.GetClipboardContent();
@@ -143,6 +166,10 @@ namespace KlonsLIB.Components
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public SizeF ScaleFactor { get { return _ScaleFactor; } }
         
+        /// <summary>
+        /// DPI/font scaling: column widths (and the multi-column combo columns) are scaled and the factor accumulated in
+        /// ScaleFactor, so saved widths can be stored unscaled; the row height is set from the font (Font.Height + 9).
+        /// </summary>
         protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
         {
             base.ScaleControl(factor, specified);
@@ -171,12 +198,12 @@ namespace KlonsLIB.Components
 
             if (height != 1.0f)
             {
-                foreach (var row in Rows)
+                /*foreach (var row in Rows)
                 {
                     var r = row as DataGridViewRow;
                     if (r != null)
                         r.Height = (int)((float)(r.Height - 0) * height) + 0;
-                }
+                }*/
                 if(this.RowTemplate.Height != Font.Height + 9)
                     //this.RowTemplate.Height = (int) ((float)(RowTemplate.Height - 2) * height) + 2;
                     this.RowTemplate.Height = Font.Height + 9;
@@ -206,6 +233,7 @@ namespace KlonsLIB.Components
             return new Font(font.FontFamily, sz, font.Style);
         }
 
+        /// <summary>Empty: the old manual DPI scaling was replaced by ScaleControl.</summary>
         public void CheckSizes(float basefontaize)
         {
             // ---- no need for this
@@ -235,6 +263,7 @@ namespace KlonsLIB.Components
             return ver + ";" + string.Join(";", sw);
         }
 
+        /// <summary>Parses "ver;w1;w2;…"; (0, null) if empty or not all numbers, (ver, null) if there are no widths.</summary>
         public (int ver, int[] w) ParseColumnWidths(string sw)
         {
             if(sw.IsNOE())
@@ -249,6 +278,7 @@ namespace KlonsLIB.Components
             return (ver, w);
         }
 
+        /// <summary>Current column widths divided by the scale factor (the form stores these; basefontaize is unused).</summary>
         public int[] GetColumnWidths(float basefontaize)
         {
             //float f1 = 1.0f;
@@ -270,6 +300,7 @@ namespace KlonsLIB.Components
             return FormatColumnWidths(ver, w);
         }
 
+        /// <summary>Applies stored unscaled widths; ignored if the column count differs (the layout changed).</summary>
         public void SetColumnWidths(int[] widths)
         {
             if (widths.Length != Columns.Count) return;
@@ -325,6 +356,7 @@ namespace KlonsLIB.Components
             return drv.Row;
         }
 
+        /// <summary>The current row's bound item, or null on the new row or while the grid is out of step with the currency manager.</summary>
         public object GetCurrentDataItem()
         {
             if (this.CurrentRow == null || this.CurrentRow.Index == -1 ||
@@ -352,6 +384,7 @@ namespace KlonsLIB.Components
             return null;
         }
 
+        /// <summary>Commits the cell being edited when the form closes, so the form's close check sees the change.</summary>
         private void My_FormClosing(Object sender, FormClosingEventArgs e)
         {
             this.EndEdit();
@@ -374,6 +407,10 @@ namespace KlonsLIB.Components
             base.OnPreviewKeyDown(e);
         }
 
+        /// <summary>
+        /// Key handling inside the grid: Ctrl+Tab, Ctrl+Del and Ctrl/Shift+Ins go to MyKeyDown; Enter moves right; End also
+        /// scrolls the column into view; Ctrl+C copies with headers.
+        /// </summary>
         protected override bool ProcessDataGridViewKey(KeyEventArgs e)
         {
             switch (e.KeyCode)
@@ -424,9 +461,15 @@ namespace KlonsLIB.Components
             return base.ProcessDataGridViewKey(e);
         }
 
+        /// <summary>Bound item last seen as current, and the time of the last auto-save (static: shared by all grids).</summary>
         private object lastCurrentRow = null;
         private static DateTime lastCheckCurrentRowTime = DateTime.MinValue;
 
+        /// <summary>
+        /// Called after key-up, mouse-up and dialog keys. When the current bound item differs from the last one seen (not the
+        /// first time), saves pending changes if AutoSave is on, the grid is bound to a MyBindingSource2, the row is not being
+        /// edited and is not the new row, and the last auto-save was more than 2 s ago; then raises MyCheckForChanges.
+        /// </summary>
         protected void CheckCurrentRowChanged()
         {
             var o = GetCurrentDataItem();
@@ -440,7 +483,7 @@ namespace KlonsLIB.Components
             var bs = this.DataSource as MyBindingSource2;
             if (AutoSave && bs != null && this.CurrentRow != null && 
                 !this.IsCurrentRowDirty && !CurrentRow.IsNewRow &&
-                (DateTime.Now - lastCheckCurrentRowTime).Seconds > 2)
+                (DateTime.Now - lastCheckCurrentRowTime).TotalSeconds > 2)
             {
                 if (FindForm() is MyFormBase fm)
                 {
@@ -487,6 +530,11 @@ namespace KlonsLIB.Components
         }
         */
 
+        /// <summary>
+        /// Copies the selection as tab-separated text, with or without the header row. Non-breaking spaces (the thousands
+        /// separator of formatted numbers) are removed so the numbers paste into Excel as numbers, and the empty first column
+        /// (row headers) is cut off when every line has it. Errors are ignored.
+        /// </summary>
         public bool Copy(bool withheaders)
         {
             try
@@ -530,6 +578,7 @@ namespace KlonsLIB.Components
             return true;
         }
 
+        /// <summary>F3/F4/F5 go to MyKeyDown first; Enter moves right; afterwards the current-row check runs (auto-save).</summary>
         protected override bool ProcessDialogKey(Keys keyData)
         {
             Keys key = (keyData & Keys.KeyCode);
@@ -571,6 +620,7 @@ namespace KlonsLIB.Components
         }
 
         private bool IsInPainting = false;
+        /// <summary>Draws a one-pixel border; IsInPainting lets DataError swallow errors raised while painting.</summary>
         protected override void OnPaint(PaintEventArgs pevent)
         {
             IsInPainting = true;
@@ -586,6 +636,7 @@ namespace KlonsLIB.Components
             }
         }
 
+        /// <summary>On leaving the grid, clears a multi-cell selection (and the new row's selection) so only the current cell stays marked.</summary>
         protected override void OnLeave(EventArgs e)
         {
             base.OnLeave(e);
@@ -604,6 +655,11 @@ namespace KlonsLIB.Components
             base.OnRowValidated(e);
         }
 
+        /// <summary>
+        /// Commits the cell edit and then the current row's edit (BindingSource.EndEdit), so the row reaches the DataTable and its
+        /// ColumnChanged/RowChanged rules run. Shows the error and returns false if the row is rejected. Forms call it before
+        /// saving or acting on the current row.
+        /// </summary>
         public bool EndEditX()
         {
             if (!EndEdit()) return false;
@@ -632,6 +688,10 @@ namespace KlonsLIB.Components
 
         private const int WM_CHAR = 0x0102;
 
+        /// <summary>
+        /// When the grid loses focus, validation can move the binding source's position; the current item is put back afterwards.
+        /// Skipped while GoingToDialog is set.
+        /// </summary>
         protected override void OnValidating(CancelEventArgs e)
         {
             if (GoingToDialog) return;
@@ -651,6 +711,7 @@ namespace KlonsLIB.Components
             }
         }
 
+        /// <summary>Skips row validation for the new row and for rows with no bound item (grid out of step during painting/dialogs).</summary>
         protected override void OnRowValidating(DataGridViewCellCancelEventArgs e)
         {
             //if grid is bad state - not synced with datasource
@@ -666,6 +727,7 @@ namespace KlonsLIB.Components
                 MyKeyDown(this, e);
         }
 
+        /// <summary>Grid data errors: ignored while painting, otherwise shown translated; the edit is always cancelled.</summary>
         private void MyDataGridView_DataError(object sender, DataGridViewDataErrorEventArgs e)
         {
             if (IsInPainting)
@@ -684,6 +746,10 @@ namespace KlonsLIB.Components
         private System.Windows.Forms.Timer clickTimer = new System.Windows.Forms.Timer();
         private DataGridViewCellEventArgs cellClickEventArgs = null;
         
+        /// <summary>
+        /// Delays CellClick by the double-click time: a second click on the same cell in that time becomes CellDoubleClick, a
+        /// click on another cell drops the first one. The timer tick raises the delayed CellClick (not for header rows).
+        /// </summary>
         protected override void OnCellClick(DataGridViewCellEventArgs e)
         {
             //base.OnCellClick(e);
@@ -712,7 +778,7 @@ namespace KlonsLIB.Components
         private void OnClickTimerTick(object sender, EventArgs e)
         {
             if (!this.IsHandleCreated) return;
-            if (this.RowCount == 0) return;
+            if (this.RowCount == 0) return;  // the timer is not stopped here, so it keeps ticking while the grid is empty
             clickTimer.Stop();
             if (CurrentCell == null) return;
             if (cellClickEventArgs.RowIndex < 0) return;

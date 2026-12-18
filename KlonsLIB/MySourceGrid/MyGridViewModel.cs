@@ -9,6 +9,10 @@ using ContentAlignment = DevAge.Drawing.ContentAlignment;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Cell views (colors, borders, fonts) of MyGrid for captions, data cells and row headers (normal and red),
+    /// following the theme.
+    /// </summary>
     public class MyGridViewModel
     {
         public SourceGrid.Cells.Views.Cell titleModel = new SourceGrid.Cells.Views.Cell();

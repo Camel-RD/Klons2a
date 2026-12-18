@@ -11,6 +11,10 @@ using UblSharp.UnqualifiedDataTypes;
 
 namespace DataObjectsEI
 {
+    /// <summary>
+    /// E-invoice in a flat form for the e-invoice manager (header, parties, totals, lines), read from a UBL invoice
+    /// or credit note.
+    /// </summary>
     public class Invoice : BindableComponent
     {
         public Invoice()
@@ -176,7 +180,7 @@ namespace DataObjectsEI
             CustomerID = invoice.CustomerID;
             CustomerEndpointID = invoice.CustomerEndpointID;
             CustomerAddress = invoice.CustomerAddress;
-            CustomerAddressCountry = invoice.CustomerEndpointID;
+            CustomerAddressCountry = invoice.CustomerAddressCountry;
 
             TotalAmount = invoice.TotalAmount;
             TotalAmountBeforeTax = invoice.TotalAmountBeforeTax;

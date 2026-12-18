@@ -14,6 +14,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "PIECEWORK_CATSTRUCT (groups of the piecework catalog)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// </summary>
     public partial class FormA_PieceWorkCatStruct : MyFormBaseF
     {
         public FormA_PieceWorkCatStruct()

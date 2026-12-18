@@ -10,8 +10,17 @@ using EInvoiceLib.SchematronOutput;
 
 namespace EInvoiceLib
 {
+    /// <summary>
+    /// Checks a UBL e-invoice (Peppol BIS Billing 3) against the business rules: the Peppol and the CEN EN 16931 Schematron
+    /// rules, compiled to XSLT, are run with SaxonCS-HE (XmlTools.SaxonValidator) and the SVRL report they produce is read
+    /// back; each failed assert becomes an XmlDocumentValidationError (flag "fatal" = error, anything else = warning). The
+    /// e-invoice manager uses ValidateUbiDocument2 (in memory) and lists only the errors. The file-based variants
+    /// (ValidateUbiDocument, ValidateXmlDocument, …ToFile, the external XmlValidatorCli.exe) are no longer called.
+    /// No XSD schema check is done here.
+    /// </summary>
     public class EInvoiceValidator
     {
+        /// <summary>File-based variant of ValidateUbiDocument2: each rule set writes its SVRL report to result_filename. Not called.</summary>
         public static List<XmlDocumentValidationError> ValidateUbiDocument(string xml_filename,
             string peppol_xsl_filename, string cen_xsl_filename, string result_filename)
         {
@@ -23,6 +32,10 @@ namespace EInvoiceLib
             return ret;
         }
 
+        /// <summary>
+        /// Both rule sets on one file, in memory; only errors (fatal asserts) are returned, warnings are dropped. A missing file,
+        /// an unreadable file, a transformation error or an unreadable report comes back as a single error entry.
+        /// </summary>
         public static List<XmlDocumentValidationError> ValidateUbiDocument2(string xml_filename,
             string peppol_xsl_filename, string cen_xsl_filename)
         {
@@ -60,7 +73,7 @@ namespace EInvoiceLib
             }
             catch (Exception)
             {
-                ret.Add(new XmlDocumentValidationError($"Neizdevās izdzēst failu {xsl_filename}.",
+                ret.Add(new XmlDocumentValidationError($"Neizdevās izdzēst failu {result_filename}.",
                     XmlSeverityType.Error, ""));
                 return ret;
             }
@@ -93,6 +106,7 @@ namespace EInvoiceLib
             return ret;
         }
 
+        /// <summary>Old route through the external XmlValidatorCli.exe (exit code 3 = error text in the result file). Not called.</summary>
         public static List<XmlDocumentValidationError> ValidateXmlDocumentWithCli(string xml_filename,
             string xsl_filename, string result_filename)
         {
@@ -141,8 +155,9 @@ namespace EInvoiceLib
         public static List<XmlDocumentValidationError> ValidateXmlDocumentWithDllToFile(string xml_filename,
             string xsl_filename, string result_filename)
         {
-            var xml = File.ReadAllText(xml_filename);
-            var call_ret = RunSaxon(() => XmlTools.SaxonValidator.TransformXmlDocumentToFile(xml, xsl_filename, result_filename));
+            // reading the file is inside RunSaxon too: a locked or unreadable file becomes an error entry
+            var call_ret = RunSaxon(() => XmlTools.SaxonValidator.TransformXmlDocumentToFile(
+                File.ReadAllText(xml_filename), xsl_filename, result_filename));
             if (call_ret != "Ok")
             {
                 var ret = new List<XmlDocumentValidationError>();
@@ -159,8 +174,9 @@ namespace EInvoiceLib
             string xsl_filename)
         {
             string result = null;
-            var xml = File.ReadAllText(xml_filename);
-            var call_ret = RunSaxon(() => result = XmlTools.SaxonValidator.TransformXmlDocumentToString(xml, xsl_filename));
+            // reading the file is inside RunSaxon too: a locked or unreadable file becomes an error entry
+            var call_ret = RunSaxon(() => result = XmlTools.SaxonValidator.TransformXmlDocumentToString(
+                File.ReadAllText(xml_filename), xsl_filename));
             if (call_ret != "Ok")
             {
                 var ret = new List<XmlDocumentValidationError>();
@@ -197,7 +213,7 @@ namespace EInvoiceLib
             catch(Exception ex)
             {
                 var err = new XmlDocumentValidationError($"Neizdevās nolasīt pārbaudes rezultātu failu: {filename}.\r\nKļūda: " +
-                    ex.Message, XmlSeverityType.Error, "");
+                    ExceptionText(ex), XmlSeverityType.Error, "");
                 return new List<XmlDocumentValidationError>() { err };
 
             }
@@ -213,14 +229,32 @@ namespace EInvoiceLib
             catch (Exception ex)
             {
                 var err = new XmlDocumentValidationError($"Neizdevās nolasīt pārbaudes rezultātus.\r\nKļūda: " +
-                    ex.Message, XmlSeverityType.Error, "");
+                    ExceptionText(ex), XmlSeverityType.Error, "");
                 return new List<XmlDocumentValidationError>() { err };
             }
         }
 
+        /// <summary>Exception message, with the inner one (XmlSerializer puts the actual reason there).</summary>
+        static string ExceptionText(Exception ex)
+        {
+            if (ex.InnerException == null) return ex.Message;
+            return ex.Message + " " + ex.InnerException.Message;
+        }
+
+        /// <summary>Deserialises an SVRL report; throws with the reason if it cannot (unlike Utils.LoadDataFromXML…).</summary>
+        static schematronoutput DeserializeReport(TextReader reader)
+        {
+            var xs = Utils.CreateDefaultXmlSerializer(typeof(schematronoutput));
+            return (schematronoutput)xs.Deserialize(reader);
+        }
+
         public static List<XmlDocumentValidationError> ReadErrorsFromFileA(string filename)
         {
-            var schematronoutput = Utils.LoadDataFromXMLFile<schematronoutput>(filename);
+            schematronoutput schematronoutput;
+            using (var reader = File.OpenText(filename))
+            {
+                schematronoutput = DeserializeReport(reader);
+            }
             var assertresults = schematronoutput.Items ?? new assertresult[0];
             var ret = assertresults
                 .OfType<failedassert>()
@@ -229,11 +263,19 @@ namespace EInvoiceLib
             return ret;
         }
 
+        /// <summary>
+        /// Failed asserts of an SVRL report (empty text = no findings). A report that does not deserialise throws with the
+        /// reason, which ReadErrorsFromString turns into an error entry.
+        /// </summary>
         public static List<XmlDocumentValidationError> ReadErrorsFromStringA(string text)
         {
             if (string.IsNullOrEmpty(text))
                 return new List<XmlDocumentValidationError>();
-            var schematronoutput = Utils.LoadDataFromXMLText<schematronoutput>(text);
+            schematronoutput schematronoutput;
+            using (var reader = new StringReader(text))
+            {
+                schematronoutput = DeserializeReport(reader);
+            }
             var assertresults = schematronoutput.Items ?? new assertresult[0];
             var ret = assertresults
                 .OfType<failedassert>()
@@ -242,6 +284,7 @@ namespace EInvoiceLib
             return ret;
         }
 
+        /// <summary>"rule id; message" from a failed assert; flag "fatal" is an error, other flags (warning) a warning.</summary>
         static XmlDocumentValidationError FormatError(failedassert fart)
         {
             var texts = fart.text?.Text ?? new string[0];

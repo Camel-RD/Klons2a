@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 
 namespace KlonsLIB.Misc
 {
+	/// <summary>
+	/// HSL color conversion to and from RGB, with Lighter.
+	/// </summary>
 	public class HslColor
 	{
 		public int Hue

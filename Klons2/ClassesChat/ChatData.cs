@@ -10,6 +10,9 @@ using System.Xml.Serialization;
 namespace KlonsF.ClassesChat
 {
     public enum EChatCheckInbox { Never, OnAppStart, After1Hour, After5Hour, After1Day }
+    /// <summary>
+    /// Local support-chat state: user ID, messages, check interval, last check time; loaded from and saved to a file.
+    /// </summary>
     public class ChatData
     {
         public string UserGuid;

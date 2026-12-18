@@ -8,6 +8,9 @@ using KlonsLIB.Data;
 
 namespace KlonsLIB
 {
+    /// <summary>
+    /// Library-wide state: the application settings object, design-mode flag, program folder, Wine flag.
+    /// </summary>
     public static class MyData
     {
         public static IKlonsSettings Settings { get; set; } = null;

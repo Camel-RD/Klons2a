@@ -15,6 +15,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of average pay (months, days, hours used); printable, opened from the salary sheet.
+    /// </summary>
     public partial class FormA_AvPayCalc : MyFormBaseF
     {
         public FormA_AvPayCalc()

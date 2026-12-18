@@ -139,6 +139,7 @@ namespace KlonsF.Forms
             dgvPersons.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             dgvPersons.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvPersons.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { dgcClid, dgcName, dgcRegNr, dgcPVNRegNr, dgcTP, dgcTP2, dgcTP3, dgcAddr, dgcAddr2, dgcATK, dgcBankId, dgcBank, dgcBankAcc, dgcPhone, dgcAct });
+            dgvPersons.DataSource = bsPersons;
             dgvPersons.Dock = System.Windows.Forms.DockStyle.Fill;
             dgvPersons.Location = new System.Drawing.Point(0, 30);
             dgvPersons.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);

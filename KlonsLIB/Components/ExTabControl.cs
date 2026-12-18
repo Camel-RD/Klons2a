@@ -6,6 +6,9 @@ using NM = KlonsLIB.Components.NM;
 namespace KlonsLIB.Components
 {
     //[ToolboxBitmap(typeof(TabControl), "TabControl.bmp")]
+    /// <summary>
+    /// Owner-drawn tab control with theme colors and a cancellable SelectedIndexChanging event.
+    /// </summary>
     [DefaultProperty(nameof(TabPages))]
     public class ExTabControl : TabControl
     {

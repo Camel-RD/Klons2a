@@ -10,6 +10,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// PropertyGrid with a settable label column width.
+    /// </summary>
     public class MyPropertyGrid : PropertyGrid
     {
         public MyPropertyGrid() { }

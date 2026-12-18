@@ -15,6 +15,10 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Warehouse code list "M_CONTACTS of one partner/store": edited in the grid and saved when the row changes (Ctrl+Del deletes at once).
+    /// As a picker (static Get…) Ctrl+Enter or a double-click on the code returns the row, Esc returns none.
+    /// </summary>
     public partial class FormM_Contacts : MyFormBaseF
     {
         public FormM_Contacts()

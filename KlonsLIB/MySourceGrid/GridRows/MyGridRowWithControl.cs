@@ -8,6 +8,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row holding an arbitrary control (linked control placed over the cell).
+    /// </summary>
     public class MyGridRowWithControl : MyGridRowBase
     {
 

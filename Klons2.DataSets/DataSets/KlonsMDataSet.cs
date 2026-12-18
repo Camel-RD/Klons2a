@@ -2,6 +2,10 @@
 {
 
 
+    /// <summary>
+    /// Hand-written additions to the warehouse typed dataset: X… properties that read code columns as enums or flags
+    /// (account, store, document and VAT types, posting-scheme sides).
+    /// </summary>
     partial class KlonsMDataSet
     {
         partial class M_ACCOUNTSRow

@@ -13,6 +13,10 @@ using System.Collections;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a pick-row text box (MyGridPickRowTextBox): the value is the picked row's ValueMember; the
+    /// button opens the form's picker (ButtonClicked).
+    /// </summary>
     public class MyGridRowPickRowTextBox : MyGridRowPropEditorBase, ICustomConversionSupport
     {
         private MyPickRowTextBoxCell pickRowTextBoxEditor = null;

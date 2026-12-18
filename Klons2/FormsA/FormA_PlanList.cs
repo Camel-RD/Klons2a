@@ -13,6 +13,9 @@ using KlonsLIB.Data;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "TIMEPLAN_LIST (work-time plans); deleting needs the "Darba laika kopplāns" form closed": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// </summary>
     public partial class FormA_PlanList : MyFormBaseF
     {
         public FormA_PlanList()

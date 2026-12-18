@@ -8,6 +8,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Button that can be made non-selectable (does not take the focus).
+    /// </summary>
     public class MyButton: Button
     {
         public MyButton()

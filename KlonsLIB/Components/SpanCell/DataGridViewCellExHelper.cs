@@ -3,6 +3,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components.SpanCell
 {
+    /// <summary>
+    /// Painting and layout helpers for the spanning grid cells.
+    /// </summary>
     static class DataGridViewCellExHelper
     {
         public static Rectangle GetSpannedCellClipBounds<TCell>(

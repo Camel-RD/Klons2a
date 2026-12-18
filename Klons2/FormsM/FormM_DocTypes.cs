@@ -15,6 +15,9 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Read-only list "M_DOCTYPES (document types)", fixed by the program; used as a picker (by ID or code), Ctrl+Enter / double-click selects.
+    /// </summary>
     public partial class FormM_DocTypes : MyFormBaseF
     {
         public FormM_DocTypes()

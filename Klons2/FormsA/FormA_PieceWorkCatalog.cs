@@ -15,6 +15,10 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "PIECEWORK_CATALOG (piecework items and their rates)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// Filter by group and active state; a DataTable rule converts the time per unit (minutes or seconds) into hours (TIMEUSEINHOURS).
+    /// </summary>
     public partial class FormA_PieceWorkCatalog : MyFormBaseF
     {
         public FormA_PieceWorkCatalog()

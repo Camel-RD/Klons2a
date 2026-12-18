@@ -8,6 +8,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Registry of the program's datasets (by name, through DataSetHelper): look up a dataset or table, fill a table,
+    /// update a table through its adapter.
+    /// </summary>
     public class KlonsDataModule
     {
         protected static KlonsDataModule _KlonsDataModule = null;

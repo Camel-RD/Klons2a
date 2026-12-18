@@ -9,6 +9,9 @@ using UblSharp.CommonAggregateComponents;
 
 namespace DataObjectsEI
 {
+    /// <summary>
+    /// One e-invoice line for display (item, quantity, price, allowance, VAT).
+    /// </summary>
     public class InvoiceLine : INotifyPropertyChanged
     {
         public InvoiceLine()
@@ -59,7 +62,7 @@ namespace DataObjectsEI
             TotalAmountBeforeTax = line.LineExtensionAmount.Value;
             VatRate = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.Percent ?? 0M;
             VatType = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.ID;
-            decimal vat = Math.Round(TotalAmountBeforeTax * VatRate / 100M, 2);
+            decimal vat = Math.Round(TotalAmountBeforeTax * VatRate / 100M, 2, MidpointRounding.AwayFromZero);  // as EInvoiceTools writes it
             TotalAmount = TotalAmountBeforeTax + vat;
         }
 
@@ -81,7 +84,7 @@ namespace DataObjectsEI
             TotalAmountBeforeTax = line.LineExtensionAmount.Value;
             VatRate = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.Percent ?? 0M;
             VatType = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.ID;
-            decimal vat = Math.Round(TotalAmountBeforeTax * VatRate / 100M, 2);
+            decimal vat = Math.Round(TotalAmountBeforeTax * VatRate / 100M, 2, MidpointRounding.AwayFromZero);  // as EInvoiceTools writes it
             TotalAmount = TotalAmountBeforeTax + vat;
         }
 

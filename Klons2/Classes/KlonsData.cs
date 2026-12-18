@@ -50,8 +50,8 @@ namespace KlonsF.Classes
         // Version is the *database schema* version this build expects; it is compared as a string with
         // PARAMS.version (USR='SYSTEM') by UpgradeHelper, so it must stay three digits, zero-padded.
         // VersionStr is the user-visible release name.
-        public string Version = "056";
-        public string VersionStr = "2026.12.#4";
+        public string Version = "057";
+        public string VersionStr = "2026.12.#5";
 
         public readonly string SettingsFileName = GetBasePath() + "\\Config\\Settings.xml";
         public readonly string MasterListFileName = GetBasePath() + "\\Config\\MasterList.xml";

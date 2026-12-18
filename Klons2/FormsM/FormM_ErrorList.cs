@@ -17,6 +17,10 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// List of check errors (ErrorList), with the source column shown only when the errors have one; ShowErrorList
+    /// also keeps the list as the program's last error list.
+    /// </summary>
     public partial class FormM_ErrorList : MyFormBaseF
     {
         public FormM_ErrorList()

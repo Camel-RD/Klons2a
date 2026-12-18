@@ -9,6 +9,9 @@ using System.ComponentModel.Design;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Designer stub for MyBindingNavigator (disabled).
+    /// </summary>
     internal class MyBindingNavigatorDesigner //: ToolStripDesigner
     {
     }

@@ -8,6 +8,9 @@ using KlonsLIB.Components;
 
 namespace KlonsLIB.MySourceGrid.Cells
 {
+    /// <summary>
+    /// MyMcFlatComboBox as a SourceGrid editor control (value through a validator).
+    /// </summary>
     [ToolboxItem(false)]
     public class MyGridComboBox : MyMcFlatComboBox
     {

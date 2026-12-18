@@ -12,6 +12,9 @@ namespace KlonsLIB.MySourceGrid.GridRows
         Static, Collapsable, CollapsableWithValue, SubTitle
     }
 
+    /// <summary>
+    /// MyGrid title row (section heading), optionally collapsible.
+    /// </summary>
     public class MyGridRowTitle : MyGridRowBase
     {
         private int rowNr1 = -1;

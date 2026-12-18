@@ -7,6 +7,9 @@ using System.Xml.Serialization;
 
 namespace KlonsLIB.Misc
 {
+    /// <summary>
+    /// Dictionary that can be written to and read from XML (settings files).
+    /// </summary>
     [Serializable]
     [XmlRoot("dictionary")]
     public class SerializableDictionary<TKey, TValue> : Dictionary<TKey, TValue>, IXmlSerializable

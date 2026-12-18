@@ -11,6 +11,10 @@ using SourceGrid;
 
 namespace KlonsLIB.MySourceGrid.GridRows
 {
+    /// <summary>
+    /// MyGrid row with a multi-column combo box over a list (ListSource with display/value members, or fixed
+    /// ListStrings).
+    /// </summary>
     public class MyGridRowComboBoxB : MyGridRowPropEditorBase
     {
         private MyComboBoxCell comboBoxEditor = null;

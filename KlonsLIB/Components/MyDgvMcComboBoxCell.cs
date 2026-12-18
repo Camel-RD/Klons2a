@@ -5,6 +5,13 @@ using System.ComponentModel;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Cell of MyDgvMcComboBoxColumn. A standard DataGridViewComboBoxCell, so the framework does both lookups through the
+    /// cell's DataSource: the stored value is shown as the DisplayMember of the item with that ValueMember, and the editor's
+    /// text is turned back into the ValueMember of the item with that DisplayMember (unknown text or a value missing from the
+    /// list is a grid DataError). Only the editor is custom (MyDgvMcComboBox: multi-column list, autocomplete).
+    /// NullToDBNull stores DBNull instead of null for an empty cell.
+    /// </summary>
     public class MyDgvMcComboBoxCell : DataGridViewComboBoxCell
     {
 
@@ -30,7 +37,7 @@ namespace KlonsLIB.Components
             {
                 if (ItemStrings != null)
                 {
-                    return typeof(MyMcComboBox.MyItem);
+                    return typeof(string);  // a fixed list stores the ValueMember column (col1..col4) as text
                 }
                 return base.ValueType;
             }
@@ -64,7 +71,7 @@ namespace KlonsLIB.Components
             m_EditingComboBox.DropDownStyle = DropDownStyle;
             m_EditingComboBox.ColumnNames = ColumnNames;
             m_EditingComboBox.ColumnWidths = ColumnWidths;
-            m_EditingComboBox.ItemStrings = null;
+            m_EditingComboBox.ItemStrings = m_ItemStrings;  // fixed list: the editor rebuilds its items and looks values up itself
             m_EditingComboBox.LimitToList = LimitToList;
 
             if (this.DataGridView is MyDataGridView)
@@ -127,6 +134,13 @@ namespace KlonsLIB.Components
             set
             {
                 m_ItemStrings = value;
+                // the framework's value <-> text lookups go through the cell's Items (DisplayMember/ValueMember = col1..col4)
+                if (DataSource == null)
+                {
+                    Items.Clear();
+                    if (value != null)
+                        Items.AddRange(MyDgvMcComboBox.MyItem.GetList(value).ToArray());
+                }
                 if (this.OwnsEditingComboBox(base.RowIndex))
                     if (m_EditingComboBox != null)
                     {

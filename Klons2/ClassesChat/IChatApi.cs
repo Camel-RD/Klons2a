@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace KlonsF.ClassesChat
 {
+    /// <summary>
+    /// REST interface of the KlonsChat API server (send, update, clear chat).
+    /// </summary>
     public interface IChatApi
     {
         [Post("/item")]

@@ -8,6 +8,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// BindingSource over a plain object (data object) instead of a DataTable.
+    /// </summary>
     public class MyBindingSourceToObj : BindingSource
     {
         private BindingList<object> DataObjectList = new BindingList<object>();

@@ -16,6 +16,11 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Pasting a tab-separated table (e.g. from Excel): item code + price (+ name for a name check) for price lists,
+    /// or code + amount (+ price) for document rows. Items are matched by code (BARCODE); any error stops the import
+    /// and is listed.
+    /// </summary>
     public partial class FormM_ImportPrices : MyFormBaseF
     {
         public enum EImportMode { Prices, DocRows}
@@ -75,7 +80,10 @@ namespace KlonsM.FormsM
 
             var rows = new ImportPricesRow();
 
-            var dic_itemsbycode = MyData.DataSetKlonsM.M_ITEMS.ToDictionary(x => x.BARCODE, x => x);
+            // item codes are not unique: the first item per code is used, and a pasted code shared by several items is an error
+            var items_bycode = MyData.DataSetKlonsM.M_ITEMS.GroupBy(x => x.BARCODE).ToList();
+            var dic_itemsbycode = items_bycode.ToDictionary(x => x.Key, x => x.First());
+            var dup_codes = new HashSet<string>(items_bycode.Where(x => x.Count() > 1).Select(x => x.Key));
 
             foreach (var s_row in ss2)
             {
@@ -88,6 +96,10 @@ namespace KlonsM.FormsM
                 };
 
                 row.ItemFound = dic_itemsbycode.TryGetValue(row.Code, out var dr_item);
+                if (row.ItemFound && dup_codes.Contains(row.Code))
+                {
+                    ErrorList.AddError("", "Kods atbilst vairākiem artikuliem: " + string.Join(" ", s_row));
+                }
                 if (row.ItemFound) ret.Add(row);
 
                 if (row.ItemFound)
@@ -164,7 +176,10 @@ namespace KlonsM.FormsM
 
             var rows = new ImportPricesRow();
 
-            var dic_itemsbycode = MyData.DataSetKlonsM.M_ITEMS.ToDictionary(x => x.BARCODE, x => x);
+            // item codes are not unique: the first item per code is used, and a pasted code shared by several items is an error
+            var items_bycode = MyData.DataSetKlonsM.M_ITEMS.GroupBy(x => x.BARCODE).ToList();
+            var dic_itemsbycode = items_bycode.ToDictionary(x => x.Key, x => x.First());
+            var dup_codes = new HashSet<string>(items_bycode.Where(x => x.Count() > 1).Select(x => x.Key));
 
             foreach (var s_row in ss2)
             {
@@ -181,6 +196,10 @@ namespace KlonsM.FormsM
                 };
 
                 row.ItemFound = dic_itemsbycode.TryGetValue(row.Code, out var dr_item);
+                if (row.ItemFound && dup_codes.Contains(row.Code))
+                {
+                    ErrorList.AddError("", "Kods atbilst vairākiem artikuliem: " + string.Join(" ", s_row));
+                }
                 if (row.ItemFound) ret.Add(row);
 
                 if (row.ItemFound)

@@ -15,6 +15,11 @@ using KlonsF.Classes;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Warehouse code list "M_TRANSACTIONTYPE (e-invoice transaction types)": edited in the grid and saved when the row changes (Ctrl+Del deletes at once).
+    /// As a picker (static Get…) Ctrl+Enter or a double-click on the code returns the row, Esc returns none.
+    /// Row ID 0 (".?") cannot be edited or deleted.
+    /// </summary>
     public partial class FormM_TransactionType : MyFormBaseF
     {
         public FormM_TransactionType()

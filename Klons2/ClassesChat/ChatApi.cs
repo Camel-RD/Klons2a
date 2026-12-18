@@ -11,6 +11,10 @@ using System.Threading.Tasks;
 
 namespace KlonsF.ClassesChat
 {
+    /// <summary>
+    /// Support chat client: keeps the local chat history (ChatData, saved to a file), sends messages, fetches new ones
+    /// and clears the chat through the KlonsChat API server; results are "OK" or an error text.
+    /// </summary>
     public class ChatApi
     {
         IChatApi _ChatApi;

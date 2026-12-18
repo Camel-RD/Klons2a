@@ -7,6 +7,10 @@ using KlonsLIB.Misc;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Text box with a flat border, theme colors and IsDate: with IsDate a non-empty text that is not a d.M.yyyy date
+    /// cannot be left (Validating is cancelled); an empty one can.
+    /// </summary>
     public class MyTextBox : TextBox
     {
         private ContextMenuStrip m_ContextMenu;

@@ -19,6 +19,10 @@ using DataObjectsA;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Pay-list rows pasted as text: date, "first-name last-name", amount per tab-separated line. People are matched
+    /// by name, their first active position is taken; unmatched rows are chosen by hand.
+    /// </summary>
     public partial class FormA_PayListImport : MyFormBaseF
     {
         public FormA_PayListImport()
@@ -157,6 +161,8 @@ namespace KlonsA.Forms
             {
                 var parts = line.Split('\t');
                 DateTime dt;
+                if (parts.Length != 3)
+                    return "Kļūda rindā:\n" + string.Join(" ", parts);
                 string name = parts[1];
                 decimal amount = 0M;
                 int? idp = null;

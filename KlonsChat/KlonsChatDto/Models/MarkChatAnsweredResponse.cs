@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 namespace KlonsChatDto.Models
 {
     public enum EMarkChatAnsweredResult { None, Ok, BadRequest, NotAuthorized, UserNotFound }
+    /// <summary>
+    /// Result of /markchatanswered.
+    /// </summary>
     public  class MarkChatAnsweredResponse
     {
         public EMarkChatAnsweredResult Result { get; set; } = EMarkChatAnsweredResult.None;

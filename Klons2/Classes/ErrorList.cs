@@ -7,6 +7,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// List of check errors with an optional source (person, item, document); bound to the error-list forms.
+    /// </summary>
     public class ErrorInfo
     {
         public string Source { get; set; } = null;

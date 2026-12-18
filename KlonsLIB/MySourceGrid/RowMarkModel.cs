@@ -7,6 +7,9 @@ using KlonsLIB.MySourceGrid.GridRows;
 
 namespace KlonsLIB.MySourceGrid
 {
+    /// <summary>
+    /// Model of the row-header mark cell.
+    /// </summary>
     public class RowMarkModel: IModel
     {
     }

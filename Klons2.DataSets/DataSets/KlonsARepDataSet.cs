@@ -6,6 +6,9 @@ using System.Data;
 
 namespace KlonsF.DataSets
 {
+    /// <summary>
+    /// Hand-written additions to the salary report dataset (display name, row type as enum).
+    /// </summary>
     partial class KlonsARepDataSet
     {
         partial class SP_STATS_02Row

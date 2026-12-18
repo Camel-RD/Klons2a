@@ -8,6 +8,12 @@ using System.Threading.Tasks;
 
 namespace KlonsChatApiServer.Services
 {
+    /// <summary>
+    /// Chat server operations on the SQLite database: add a message (from a user, or an answer from support when
+    /// SupportGuid is the admin GUID; a new question signals the support app), read a user's messages after an ID,
+    /// list chats with new questions (admin only), clear a chat, mark a chat answered (admin only); signals the
+    /// support app through SignalHub.
+    /// </summary>
     public class DbOps
     {
         private readonly KlonsqDbContext DbCtx;
@@ -186,6 +192,11 @@ namespace KlonsChatApiServer.Services
                 req.SupportGuid.Length > 40)
             {
                 ret.Result = EMarkChatAnsweredResult.BadRequest;
+                return ret;
+            }
+            if (req.SupportGuid != AdminGuid)
+            {
+                ret.Result = EMarkChatAnsweredResult.NotAuthorized;
                 return ret;
             }
             var user = await DbCtx.Users.FirstOrDefaultAsync(x => x.Guid == req.UserGuid);

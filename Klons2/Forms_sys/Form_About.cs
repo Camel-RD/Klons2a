@@ -12,6 +12,9 @@ using KlonsF.Classes;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// "Par programmu": version and contact information.
+    /// </summary>
     public partial class Form_About : MyFormBaseF
     {
         public Form_About()

@@ -6,6 +6,10 @@ using System.Xml.Serialization;
 
 namespace EInvoiceLib.SchematronOutput
 {
+	/// <summary>
+	/// Root of an SVRL (Schematron Validation Report Language) report; generated XML model. Failed asserts and successful
+	/// reports are in Items. Only failed asserts are used (EInvoiceValidator).
+	/// </summary>
 	[XmlType(AnonymousType = true, Namespace = "http://purl.oclc.org/dsdl/svrl")]
 	[XmlRoot("schematron-output", Namespace = "http://purl.oclc.org/dsdl/svrl", IsNullable = false)]
 	public class schematronoutput

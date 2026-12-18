@@ -6,6 +6,11 @@ using System.Text;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// DataRow helpers: HasChanges ignores columns whose Caption starts with "!" (values the program derives, not
+    /// user edits); EndEditX ends an edit and accepts the row when nothing but such columns changed, so it is not saved
+    /// needlessly; GetChangesAsString lists changed columns as "name: [old] - [new]" (used in logs and messages).
+    /// </summary>
     public static class DataRowExt
     {
         // DataRow helpers: change detection (Modified rows whose values actually differ from the originals),

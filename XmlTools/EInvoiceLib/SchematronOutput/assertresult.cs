@@ -6,6 +6,7 @@ using System.Xml.Serialization;
 
 namespace EInvoiceLib.SchematronOutput
 {
+	/// <summary>SVRL report element "assertresult"; generated XML model.</summary>
 	public class assertresult
 	{
 		[XmlElement("diagnostic-reference")]

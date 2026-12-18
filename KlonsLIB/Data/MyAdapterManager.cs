@@ -14,6 +14,10 @@ using System.ComponentModel.Design;
 
 namespace KlonsLIB.Data
 {
+    /// <summary>
+    /// Designer component listing the tables a form saves; UpdateAll saves the dataset through the generated
+    /// TableAdapterManager.UpdateAll (or the form's MyUpdateAll handler); on error the user may roll back all changes.
+    /// </summary>
     [TypeConverter(typeof (MyAdapterManagerTypeConverter))]
     public class MyAdapterManager : Component, IMyPropertyValueListProvider, ISupportInitialize
     {

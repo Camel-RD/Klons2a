@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 namespace KlonsChatDto.Models
 {
     public enum EAddItemsResult { Ok, UserCreated, BadRequest, TooLong, NotAuthorized }
+    /// <summary>
+    /// Result of /item (status and the stored message).
+    /// </summary>
     public class AddItemsResult
     {
         public EAddItemsResult Result { get; set; }

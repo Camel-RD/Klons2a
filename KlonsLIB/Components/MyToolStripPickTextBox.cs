@@ -5,6 +5,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Tool-strip version of the pick-row text box (search box in a form's tool strip).
+    /// </summary>
     public class ToolStripPickTextBox : ToolStripTextBox
     {
 

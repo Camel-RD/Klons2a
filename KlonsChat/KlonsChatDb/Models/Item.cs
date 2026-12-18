@@ -8,6 +8,9 @@ namespace KlonsChatDb.Models
 {
     public enum EItemType { QuestionNew, QuestionAnswered, Answer }
 
+    /// <summary>
+    /// One chat message: user, time, text, type (user question new/answered, support answer), deleted flag.
+    /// </summary>
     public class Item
     {
         public int Id { get; set; }

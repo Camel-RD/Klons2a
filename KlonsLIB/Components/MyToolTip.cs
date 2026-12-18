@@ -9,6 +9,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Components
 {
+    /// <summary>
+    /// Tool tip that shows at once and stays (used by the grids).
+    /// </summary>
     public class MyToolTip : ToolTip
     {
         private static int TOOLTIP_XOFFSET = 0;

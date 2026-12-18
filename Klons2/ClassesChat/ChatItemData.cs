@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 namespace KlonsF.ClassesChat
 {
     public enum EChatItemType { Question, Answer }
+    /// <summary>
+    /// One support-chat message (author, time, text) as kept locally.
+    /// </summary>
     public class ChatItemData
     {
         public int? Id { get; set; }

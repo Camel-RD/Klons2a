@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 
 namespace MyLib7.ObjectSelector
 {
+    /// <summary>
+    /// Design-time selection of a data source and data member by name.
+    /// </summary>
     [TypeConverter(typeof(ObjectSelectorTypeConverter))]
     public class ObjectSelector : IStringSelectorValueProvider
     {

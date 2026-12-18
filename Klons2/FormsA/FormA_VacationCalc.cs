@@ -15,6 +15,9 @@ using Microsoft.Reporting.WinForms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of vacation pay (periods, days, average pay), opened from the salary sheet.
+    /// </summary>
     public partial class FormA_VacationCalc : MyFormBaseF
     {
         public FormA_VacationCalc()

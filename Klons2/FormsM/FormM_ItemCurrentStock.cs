@@ -17,6 +17,9 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// Current stock of one item per store (SP_M_CURRENTSTOCK_01) with a total row.
+    /// </summary>
     public partial class FormM_ItemCurrentStock : MyFormBaseF
     {
         public FormM_ItemCurrentStock()

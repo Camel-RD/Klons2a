@@ -13,6 +13,9 @@ using KlonsF.DataSets;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "BANKS": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// </summary>
     public partial class FormA_Banks : MyFormBaseF
     {
         public FormA_Banks()

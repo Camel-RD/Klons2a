@@ -14,6 +14,9 @@ using KlonsLIB.Forms;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Read-only explanation of the whole pay calculation of a sheet row (columns chosen from a list), opened from the salary sheet.
+    /// </summary>
     public partial class FormA_PayCalc : MyFormBaseF
     {
         public FormA_PayCalc()

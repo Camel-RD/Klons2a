@@ -12,6 +12,10 @@ using KlonsLIB.Data;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "INCOME_CODES (income type codes for payments to natural persons)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// Filter: used / all.
+    /// </summary>
     public partial class FormA_IncomeCodes : MyFormBaseF
     {
         public FormA_IncomeCodes()

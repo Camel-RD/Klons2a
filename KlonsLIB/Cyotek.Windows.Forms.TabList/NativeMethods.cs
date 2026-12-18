@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Vendored third-party code: Cyotek TabList (Cyotek Ltd, MIT licence); not commented here.
+using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 

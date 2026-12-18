@@ -6,6 +6,9 @@ using System.Windows.Forms;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Tool strip / menu renderer and color table following the program's color theme (light/dark).
+    /// </summary>
     public class MyToolStripRenderer : ToolStripProfessionalRenderer
     {
 

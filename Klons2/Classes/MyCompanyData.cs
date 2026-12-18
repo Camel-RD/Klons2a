@@ -6,6 +6,10 @@ using System.Threading.Tasks;
 
 namespace KlonsF.Classes
 {
+    /// <summary>
+    /// Shortcuts to the company details stored in PARAMS (name, registration and VAT numbers, address parts, manager,
+    /// bank), used by reports and e-invoices.
+    /// </summary>
     public static class MyCompanyData
     {
         public static string CompName => KlonsData.St.Params.CompName;

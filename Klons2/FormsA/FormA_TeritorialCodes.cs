@@ -12,6 +12,9 @@ using KlonsLIB.Data;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Salary code list "TERITORIAL_CODES (municipality codes for reports)": edited in the grid, saved when the row changes; Ctrl+Del deletes after a question.
+    /// </summary>
     public partial class FormA_TeritorialCodes : MyFormBaseF
     {
         public FormA_TeritorialCodes()

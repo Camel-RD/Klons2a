@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 namespace KlonsM.Classes;
 
+/// <summary>E-invoice manager settings: e-mail templates (name, subject, body) for sending invoices.</summary>
 public class EInvoiceManagerConfig
 {
     public List<EInvoiceManagerConfig_EMailTemplate> Templates { get; set; } = new();

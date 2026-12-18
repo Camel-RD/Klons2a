@@ -12,6 +12,11 @@ using System.Runtime.InteropServices;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Base of all program forms: font/DPI and color theme, settings, picker-dialog support (ShowMyDialog,
+    /// SelectedValue / OnSelectedValue), and closing: SaveParams, then SaveData (a failed save shows a warning and
+    /// the form still closes).
+    /// </summary>
     public partial class MyFormBase : Form
     {
         private ToolStrip myToolStrip = null;

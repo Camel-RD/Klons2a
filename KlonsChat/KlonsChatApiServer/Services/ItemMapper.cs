@@ -6,6 +6,9 @@ using System.Linq;
 
 namespace KlonsChatApiServer.Services
 {
+    /// <summary>
+    /// Maps chat items between the database entities and the DTOs.
+    /// </summary>
     public static class ItemMapper
     {
         public static ItemDto Map(Item item)

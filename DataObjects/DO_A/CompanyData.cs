@@ -6,6 +6,11 @@ using NotyfyProp;
 
 namespace DataObjectsA
 {
+    /// <summary>
+    /// Data object for a MySourceGrid property sheet or a binding form: one property per field, PropertyChanged woven
+    /// in by Fody (that is why DataObjects is a separate project). Company details (PARAMS keys, see
+    /// Klons2.Classes.CompanyData).
+    /// </summary>
     public class CompanyData : BindableComponent
     {
         public string _CompName { get; set; } = null;

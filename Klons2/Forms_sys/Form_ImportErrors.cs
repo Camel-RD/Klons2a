@@ -12,6 +12,9 @@ using KlonsLIB.Data;
 
 namespace KlonsF.Forms
 {
+    /// <summary>
+    /// Errors found during a data import, as a list.
+    /// </summary>
     public partial class Form_ImportErrors : MyFormBaseF
     {
         public Form_ImportErrors()

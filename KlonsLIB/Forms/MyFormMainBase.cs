@@ -7,6 +7,11 @@ using static System.Windows.Forms.DataFormats;
 
 namespace KlonsLIB.Forms
 {
+    /// <summary>
+    /// Base of the MDI main window: child list and window list strip, ShowForm (one instance per form type; none
+    /// while a picker dialog is open), ShowFormDialog, reports, and CloseAllForms (every child saves without asking;
+    /// a failed save stops it, then all close).
+    /// </summary>
     public class MyMainFormBase : MyFormBase
     {
         private bool _checkOnChildrenEvents = true;

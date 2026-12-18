@@ -12,6 +12,9 @@ namespace KlonsLIB.Components
     public delegate void DListBoxDragDropHelperEventListener(
         ListBoxDragDropHelper sender, int dragitemindex, int dropitemindex);
 
+    /// <summary>
+    /// Reordering of list-box items by drag and drop.
+    /// </summary>
     public class ListBoxDragDropHelper
     {
         private ListBox DragListBox = null;

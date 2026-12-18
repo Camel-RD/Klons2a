@@ -16,6 +16,9 @@ using KlonsLIB.Misc;
 
 namespace KlonsA.Forms
 {
+    /// <summary>
+    /// Reads the employees' electronic tax book data (EDS XML report) for a period and lists them by person.
+    /// </summary>
     public partial class FormA_Persons_Egr : MyFormBaseF
     {
         public FormA_Persons_Egr()

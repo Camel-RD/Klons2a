@@ -17,6 +17,12 @@ using KlonsLIB.Components;
 
 namespace KlonsM.FormsM
 {
+    /// <summary>
+    /// "Prices with VAT" for a document: per ordinary VAT rate it compares the VAT on the total with the VAT summed per
+    /// row after rounding the VAT-inclusive unit price to N decimals. DoIt checks the rounding item first, then
+    /// turns the rows' prices into VAT-inclusive prices and puts the total difference on that service item's row (added
+    /// if missing, reused if the document has it) so the document total stays the same.
+    /// </summary>
     public partial class FormM_DocSplitPVN : MyFormBaseF
     {
         public FormM_DocSplitPVN()
@@ -127,6 +133,14 @@ namespace KlonsM.FormsM
             if (tbCode.SelectedValue == null)
                 return "Nav norādīts artikuls noapaļošanas kļūdas uzskaitei.";
 
+            // all checks first: nothing may be changed when the rounding item is refused
+            int iditem = (int)tbCode.SelectedValue;
+            var dr_item = MyData.DataSetKlonsM.M_ITEMS.FindByID(iditem);
+            if (dr_item == null)
+                return "Nav norādīts artikuls noapaļošanas kļūdas uzskaitei.";
+            if (!dr_item.XIsServices)
+                return "Noapaļošanas kļūdas uzskaitei jāizmanto pakalpojuma artikuls.";
+
             var row_total = RowsPVNSplit[RowsPVNSplit.Count - 1];
             var rep_rows = RowsPVNSplit.Take(RowsPVNSplit.Count - 1).ToList();
 
@@ -140,12 +154,7 @@ namespace KlonsM.FormsM
                 }
             }
 
-            int iditem = (int)tbCode.SelectedValue;
-            var dr_item = MyData.DataSetKlonsM.M_ITEMS.FindByID(iditem);
-
-            if (!dr_item.XIsServices)
-                return "Noapaļošanas kļūdas uzskaitei jāizmanto pakalpojuma artikuls.";
-
+            // the rounding row: the item's existing row in the document (e.g. from an earlier run) is reused
             var dr_err = DrDoc.GetM_ROWSRows()
                 .Where(x => x.IDITEM == iditem)
                 .FirstOrDefault();
