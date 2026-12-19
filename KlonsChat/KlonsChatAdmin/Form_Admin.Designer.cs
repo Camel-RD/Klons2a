@@ -31,6 +31,7 @@
             menuStrip1 = new System.Windows.Forms.MenuStrip();
             clinetToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             miStart = new System.Windows.Forms.ToolStripMenuItem();
+            miStartSse = new System.Windows.Forms.ToolStripMenuItem();
             miStop = new System.Windows.Forms.ToolStripMenuItem();
             tbSignals = new System.Windows.Forms.RichTextBox();
             tabControl1 = new System.Windows.Forms.TabControl();
@@ -95,7 +96,7 @@
             // 
             // clinetToolStripMenuItem
             // 
-            clinetToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { miStart, miStop });
+            clinetToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { miStart, miStartSse, miStop });
             clinetToolStripMenuItem.Name = "clinetToolStripMenuItem";
             clinetToolStripMenuItem.Size = new System.Drawing.Size(56, 23);
             clinetToolStripMenuItem.Text = "Client";
@@ -107,6 +108,14 @@
             miStart.Size = new System.Drawing.Size(180, 24);
             miStart.Text = "Start";
             miStart.Click += miStart_Click;
+            // 
+            // miStartSse
+            // 
+            miStartSse.ForeColor = System.Drawing.Color.White;
+            miStartSse.Name = "miStartSse";
+            miStartSse.Size = new System.Drawing.Size(180, 24);
+            miStartSse.Text = "Start (SSE)";
+            miStartSse.Click += miStartSse_Click;
             // 
             // miStop
             // 
@@ -471,6 +480,7 @@
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem clinetToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem miStart;
+        private System.Windows.Forms.ToolStripMenuItem miStartSse;
         private System.Windows.Forms.ToolStripMenuItem miStop;
         private System.Windows.Forms.RichTextBox tbSignals;
         private System.Windows.Forms.TabControl tabControl1;

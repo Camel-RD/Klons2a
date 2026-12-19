@@ -29,7 +29,7 @@ namespace KlonsChatAdmin.classes
         [Post("/markchatanswered")]
         Task<ApiResponse<MarkChatAnsweredResponse>> MarkChatAnswered([Body] MarkChatAnsweredRequest req);
 
-        [Get("/login/{userguid}")]
+        [Get("/klogin/{userguid}")]
         Task<ApiResponse<string>> Login(string userguid);
     }
 

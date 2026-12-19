@@ -4,6 +4,7 @@ using KlonsChatDto.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -21,7 +22,8 @@ namespace KlonsChatApiServer
 {
     /// <summary>
     /// Chat API server (ASP.NET minimal API, SQLite, SignalR): configuration (connection string, admin GUID, JWT and
-    /// rate-limit settings), CORS, per-IP rate limiting, JWT for the support app's SignalR connection, and the
+    /// rate-limit settings), forwarded headers from the nginx proxy, CORS, per-IP rate limiting, JWT for the
+    /// support app's SignalR connection, and the
     /// endpoints /items, /item, /updatedchats, /clearchat, /markchatanswered, /login, /signalhub. The REST endpoints
     /// need no token: a user is identified by its GUID in the request, support by the admin GUID.
     /// </summary>
@@ -47,6 +49,14 @@ namespace KlonsChatApiServer
             });
 
             builder.Services.AddScoped<DbOps>();
+
+            // Behind nginx every connection comes from localhost; take the client IP (used by the rate limiter)
+            // and scheme from X-Forwarded-For / X-Forwarded-Proto. The defaults trust these headers only from
+            // loopback addresses (127.0.0.0/8, ::1), so a client connecting directly cannot forge its IP.
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            });
 
             builder.Services.AddCors(options =>
             {
@@ -140,6 +150,7 @@ namespace KlonsChatApiServer
 
             var app = builder.Build();
 
+            app.UseForwardedHeaders(); // first, so everything after it sees the real client IP
             app.UseCors("Restricted");
             if (UserManager.RateLimiter.Enabled)
                 app.UseRateLimiter();

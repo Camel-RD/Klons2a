@@ -19,15 +19,16 @@ using Microsoft.Extensions.Configuration;
 namespace KlonsChatAdmin
 {
     /// <summary>
-    /// Support side of the chat (KlonsChatAdmin): logs in with the admin GUID, gets a SignalR signal when a user
-    /// writes, lists the chats with new questions, shows a chat and sends answers, marks chats answered or clears
-    /// them.
+    /// Support side of the chat (KlonsChatAdmin): logs in with the admin GUID, gets a signal when a user writes
+    /// (over SignalR, or over Server-Sent Events with "Start (SSE)"), lists the chats with new questions, shows a
+    /// chat and sends answers, marks chats answered or clears them.
     /// </summary>
     public partial class Form_Admin : Form
     {
         public Form_Admin()
         {
             InitializeComponent();
+            InitTrayIcon();
             _configuration = new ConfigurationBuilder()
                 .AddJsonFile("secrets.json", optional: false, reloadOnChange: true)
                 .Build();
@@ -54,9 +55,69 @@ namespace KlonsChatAdmin
         IklonsqApi KlonsqApi;
         string Token;
         HubConnection Connection;
+        SseSignalClient SseClient;
+        NotifyIcon TrayIcon;
         string AdminGuid;
         Chat Chat = null;
 
+
+        /// <summary>
+        /// Tray icon: minimizing hides the window to the tray; a click on the icon or "Open" brings it back,
+        /// "Exit" closes the app. A new-message signal restores the window and shows a notification.
+        /// </summary>
+        void InitTrayIcon()
+        {
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Open", null, (s, e) => RestoreFromTray());
+            menu.Items.Add("Exit", null, (s, e) => Close());
+            TrayIcon = new NotifyIcon
+            {
+                Icon = Icon ?? SystemIcons.Application,
+                Text = "KlonsChatAdmin",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            TrayIcon.MouseClick += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left)
+                    RestoreFromTray();
+            };
+            Resize += (s, e) =>
+            {
+                if (WindowState == FormWindowState.Minimized)
+                    Hide();
+            };
+        }
+
+        /// <summary>
+        /// Shows the window again from the tray (or from minimized) and brings it to the front. Safe to call
+        /// from any thread.
+        /// </summary>
+        void RestoreFromTray()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(RestoreFromTray));
+                return;
+            }
+            Show();
+            if (WindowState == FormWindowState.Minimized)
+                WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        /// <summary>
+        /// New-message signal: restores the window and shows a Windows notification, because Windows may not
+        /// let the window take the focus from another app.
+        /// </summary>
+        void OnNewMessageSignal(string msg)
+        {
+            AddSignalText($"{DateTime.Now:HH:mm} {msg}", Color.Orange);
+            RestoreFromTray();
+            try { TrayIcon?.ShowBalloonTip(5000, "KlonsChat", msg, ToolTipIcon.Info); }
+            catch (ObjectDisposedException) { }
+        }
 
         private void Form_Admin_Load(object sender, EventArgs e)
         {
@@ -357,7 +418,7 @@ namespace KlonsChatAdmin
 
         async Task<bool> Start()
         {
-            if (Connection != null)
+            if (Connection != null || SseClient?.IsRunning == true)
             {
                 MessageBox.Show("Already started");
                 return false;
@@ -368,12 +429,7 @@ namespace KlonsChatAdmin
                 .WithAutomaticReconnect()
                 .Build();
 
-            Connection.On<string>("ReceiveMessage", (msg) =>
-            {
-                var tmsg = $"{DateTime.Now:HH:mm} {msg}";
-                AddSignalText(tmsg, Color.Orange);
-                WindowState = FormWindowState.Normal;
-            });
+            Connection.On<string>("ReceiveMessage", OnNewMessageSignal);
 
             Connection.Reconnecting += error =>
             {
@@ -416,6 +472,24 @@ namespace KlonsChatAdmin
             return true;
         }
 
+        /// <summary>
+        /// Starts the Server-Sent Events signal reader (alternative to SignalR); see SseSignalClient.
+        /// </summary>
+        bool StartSse()
+        {
+            if (SseClient != null ||
+                (Connection != null && Connection.State != HubConnectionState.Disconnected))
+            {
+                MessageBox.Show("Already started");
+                return false;
+            }
+            SseClient = new SseSignalClient(ServerUrl, Token);
+            SseClient.MessageReceived += OnNewMessageSignal;
+            SseClient.StatusChanged += text => AddSignalText($"{DateTime.Now:HH:mm} {text}");
+            SseClient.Start();
+            return true;
+        }
+
         private async void miStart_Click(object sender, EventArgs e)
         {
             tbSignals.Text = $"Connecting to: {ServerUrl}\r\n";
@@ -424,8 +498,30 @@ namespace KlonsChatAdmin
             await Start();
         }
 
+        private async void miStartSse_Click(object sender, EventArgs e)
+        {
+            if (SseClient != null && !SseClient.IsRunning)
+                SseClient = null; // stopped by itself, e.g. after the server refused the token
+            if (SseClient != null)
+            {
+                MessageBox.Show("Already started");
+                return;
+            }
+            tbSignals.Text = $"Connecting (SSE) to: {ServerUrl}\r\n";
+            var rt = await Login();
+            if (!rt) return;
+            StartSse();
+        }
+
         private async void miStop_Click(object sender, EventArgs e)
         {
+            if (SseClient != null)
+            {
+                var sse = SseClient;
+                SseClient = null;
+                await sse.StopAsync();
+                return;
+            }
             if (Connection == null)
             {
                 MessageBox.Show("Not started");
@@ -437,6 +533,15 @@ namespace KlonsChatAdmin
         private async void Form_Admin_FormClosing(object sender, FormClosingEventArgs e)
         {
             Chat.SaveChat(ChatFileName);
+            if (TrayIcon != null)
+            {
+                // otherwise the icon stays in the tray until the mouse moves over it
+                TrayIcon.Visible = false;
+                TrayIcon.Dispose();
+                TrayIcon = null;
+            }
+            SseClient?.Dispose();
+            SseClient = null;
             if (Connection != null)
             {
                 await Connection?.StopAsync();

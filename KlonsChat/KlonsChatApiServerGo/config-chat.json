@@ -1,0 +1,28 @@
+{
+    "DebugMode": true,
+    "HostAddress": "localhost:8080",
+    "RealHostAddress": "http://localhost:8080",
+    "AdminGuid": "?",
+    "Jwt": {
+        "Secret": "?",
+        "Issuer": "http://localhost:7159",
+        "Audience": "http://localhost:7159"
+    },
+    "RateLimiter": {
+        "Enabled": true,
+        "Window": 10,
+        "PermitLimit": 15,
+        "QueueLimit": 15
+    },
+    "Cors": {
+        "AllowedOrigins": [
+            "http://localhost",
+            "https://localhost",
+            "https://zbks.eu"
+        ]
+    },
+    "TrustedProxies": [
+        "127.0.0.1",
+        "::1"
+    ]
+}

@@ -2,7 +2,7 @@
 
 namespace KlonsChatDto.Models
 {
-    public enum EGetItemsResult { None, Ok, UserNotFound }
+    public enum EGetItemsResult { None, Ok, UserNotFound, Error }
     /// <summary>
     /// Result of /items: status and the messages.
     /// </summary>

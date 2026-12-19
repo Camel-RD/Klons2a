@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace KlonsChatDto.Models
 {
-    public enum EClearChatResult { None, Ok, BadRequest, UserNotFound}
+    public enum EClearChatResult { None, Ok, BadRequest, UserNotFound, Error }
     /// <summary>
     /// Result of /clearchat.
     /// </summary>

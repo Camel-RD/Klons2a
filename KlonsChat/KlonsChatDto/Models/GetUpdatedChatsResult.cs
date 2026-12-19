@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace KlonsChatDto.Models
 {
-    public enum EGetUpdatedChatsResult { None, Ok, BadRequest, NotAuthorized }
+    public enum EGetUpdatedChatsResult { None, Ok, BadRequest, NotAuthorized, Error }
     /// <summary>
     /// Result of /updatedchats: users with new questions and their counts.
     /// </summary>
