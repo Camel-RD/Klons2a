@@ -101,6 +101,7 @@ namespace KlonsM.FormsM
             grDocPayType = new KlonsLIB.MySourceGrid.GridRows.MyGridRowComboBoxB();
             bsPayType = new KlonsLIB.Data.MyBindingSource(components);
             grDocDueDate = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grDocPrepaid = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grDocTitleFinances = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
             grDocSum = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grDocPVNType = new KlonsLIB.MySourceGrid.GridRows.MyGridRowPickRowTextBox();
@@ -399,6 +400,7 @@ namespace KlonsM.FormsM
             sgrDocA.RowList.Add(grDocTitlePay);
             sgrDocA.RowList.Add(grDocPayType);
             sgrDocA.RowList.Add(grDocDueDate);
+            sgrDocA.RowList.Add(grDocPrepaid);
             sgrDocA.RowList.Add(grDocTitleFinances);
             sgrDocA.RowList.Add(grDocSum);
             sgrDocA.RowList.Add(grDocPVNType);
@@ -427,6 +429,7 @@ namespace KlonsM.FormsM
             docData1._CREDDOCSR = null;
             docData1._DT = new System.DateTime(0L);
             docData1._DUEDATE = null;
+            docData1._PREPAID = new decimal(new int[] { 0, 0, 0, 0 });
             docData1._ID = 0;
             docData1._IDADDRESSIN = 0;
             docData1._IDADDRESSOUT = 0;
@@ -592,7 +595,7 @@ namespace KlonsM.FormsM
             // grDocTitleCredDoc
             // 
             grDocTitleCredDoc.Name = "grDocTitleCredDoc";
-            grDocTitleCredDoc.RowTitle = "Kredītrēķins";
+            grDocTitleCredDoc.RowTitle = "Saistītais rēķins";
             grDocTitleCredDoc.TitleRowType = KlonsLIB.MySourceGrid.GridRows.ETitleRowType.Static;
             // 
             // gdDocCdDT
@@ -773,6 +776,16 @@ namespace KlonsM.FormsM
             grDocDueDate.Name = "grDocDueDate";
             grDocDueDate.RowTitle = "Apmaksāt līdz";
             grDocDueDate.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DateN;
+            // 
+            // grDocPrepaid
+            // 
+            grDocPrepaid.DataMember = "PREPAID";
+            grDocPrepaid.DataSource = bsDocs;
+            grDocPrepaid.GridPropertyName = "_PREPAID";
+            grDocPrepaid.Name = "grDocPrepaid";
+            grDocPrepaid.RowTitle = "Samaksāts avansā";
+            grDocPrepaid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.Decimal;
+            grDocPrepaid.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
             // 
             // grDocTitleFinances
             // 
@@ -1360,6 +1373,7 @@ namespace KlonsM.FormsM
         private KlonsLIB.Data.MyBindingSource bsPayType;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle grDocTitlePay;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grDocDueDate;
+        private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grDocPrepaid;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle grDocTitleFinances;
         private KlonsLIB.Data.MyBindingSource bsAccounts;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowPickRowTextBox grDocPVNType;

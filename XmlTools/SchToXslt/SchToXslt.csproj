@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SchToXslt</RootNamespace>
+    <Platforms>AnyCPU;x86;x64</Platforms>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- SaxonCS-HE comes in through XmlTools, so the Saxon version is set in one place. -->
+    <ProjectReference Include="..\XmlTools\XmlTools.csproj" />
+  </ItemGroup>
+</Project>

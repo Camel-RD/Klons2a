@@ -25,7 +25,13 @@ namespace DataObjectsEI
             this.CustomerAddressCountry = "LV";
         }
 
+        /// <summary>
+        /// Kind of document for display: "Rēķins", "Avansa rēķins" (386), "Gala rēķins" (has a prepaid amount),
+        /// "Koriģējošs rēķins" (384, or 380 with a preceding invoice reference and no prepaid amount), "Kredītrēķins".
+        /// </summary>
         public string DocType { get; set; }
+        /// <summary>UBL InvoiceTypeCode / CreditNoteTypeCode as in the file (380, 381, 384, 386, ...).</summary>
+        public string InvoiceTypeCode { get; set; }
         public string ID { get; set; }
         public DateTime? IssueDate { get; set; }
         public DateTime? DueDate { get; set; }
@@ -49,13 +55,27 @@ namespace DataObjectsEI
         public string CustomerID { get; set; }
         public decimal TotalAmount { get; set; }
         public decimal TotalAmountBeforeTax { get; set; }
+        /// <summary>Sum of document-level allowances (BT-107); 0 when the document has none. Already deducted in TotalAmountBeforeTax.</summary>
+        public decimal AllowanceTotalAmount { get; set; }
+        /// <summary>Sum of document-level charges (BT-108); 0 when the document has none. Already added in TotalAmountBeforeTax.</summary>
+        public decimal ChargeTotalAmount { get; set; }
+        /// <summary>
+        /// Amount already paid, e.g. the advance on a final invoice (BT-113); 0 when the document has none. Already
+        /// deducted in TotalAmountPayable (BR-CO-16: payable = total with VAT - prepaid + rounding).
+        /// </summary>
+        public decimal PrepaidAmount { get; set; }
+        /// <summary>
+        /// Sum of the line net amounts (BT-106), before document-level allowances and charges and before VAT; line
+        /// allowances and charges are already in it. Calculated: TotalAmountBeforeTax + allowances - charges (BR-CO-13).
+        /// </summary>
+        public decimal TotalAmountLines => TotalAmountBeforeTax + AllowanceTotalAmount - ChargeTotalAmount;
         public decimal TotalAmountTax { get; set; }
         public decimal TotalAmountPayable { get; set; }
         public BindingList<InvoiceLine> InvoiceLines { get; private set; } = new();
 
         public void ReadFrom(InvoiceType invoice)
         {
-            DocType = "Rēķins";
+            InvoiceTypeCode = invoice.@__InvoiceTypeCode?.Value?.Trim();
             ID = invoice.ID;
             IssueDate = invoice.IssueDate;
             DueDate = FromDateType(invoice.DueDate);
@@ -66,9 +86,6 @@ namespace DataObjectsEI
 
             BillingReferenceId = invoice.BillingReference?.FirstOrDefault()?.InvoiceDocumentReference?.ID?.Value;
             BillingReferenceIssueDate = FromDateType(invoice.BillingReference?.FirstOrDefault()?.InvoiceDocumentReference?.IssueDate);
-
-            if (!string.IsNullOrEmpty(BillingReferenceId))
-                DocType = "Koriģējošs rēķins";
 
             ContractDocumentReferenceId = invoice.ContractDocumentReference?.FirstOrDefault()?.ID?.Value;
             OrderReferenceId = invoice.OrderReference?.ID?.Value;
@@ -95,6 +112,11 @@ namespace DataObjectsEI
 
             TotalAmount = invoice.LegalMonetaryTotal.TaxInclusiveAmount.Value;
             TotalAmountBeforeTax = invoice.LegalMonetaryTotal.TaxExclusiveAmount.Value;
+            // the backing fields: UblSharp's property getters would add the missing element to the document
+            AllowanceTotalAmount = invoice.LegalMonetaryTotal.@__AllowanceTotalAmount?.Value ?? 0M;
+            ChargeTotalAmount = invoice.LegalMonetaryTotal.@__ChargeTotalAmount?.Value ?? 0M;
+            PrepaidAmount = invoice.LegalMonetaryTotal.@__PrepaidAmount?.Value ?? 0M;
+            DocType = GetInvoiceDocType(InvoiceTypeCode, BillingReferenceId, PrepaidAmount);
             TotalAmountTax = TotalAmount - TotalAmountBeforeTax;
             TotalAmountPayable = invoice.LegalMonetaryTotal.PayableAmount.Value;
 
@@ -107,7 +129,8 @@ namespace DataObjectsEI
 
         public void ReadFrom(CreditNoteType creditnote)
         {
-            DocType = "Kredīteēķins";
+            DocType = "Kredītrēķins";
+            InvoiceTypeCode = creditnote.@__CreditNoteTypeCode?.Value?.Trim();
             ID = creditnote.ID;
             IssueDate = creditnote.IssueDate;
             Note = creditnote.Note.Any() ?
@@ -143,6 +166,9 @@ namespace DataObjectsEI
 
             TotalAmount = creditnote.LegalMonetaryTotal.TaxInclusiveAmount.Value;
             TotalAmountBeforeTax = creditnote.LegalMonetaryTotal.TaxExclusiveAmount.Value;
+            AllowanceTotalAmount = creditnote.LegalMonetaryTotal.@__AllowanceTotalAmount?.Value ?? 0M;
+            ChargeTotalAmount = creditnote.LegalMonetaryTotal.@__ChargeTotalAmount?.Value ?? 0M;
+            PrepaidAmount = creditnote.LegalMonetaryTotal.@__PrepaidAmount?.Value ?? 0M;
             TotalAmountTax = TotalAmount - TotalAmountBeforeTax;
             TotalAmountPayable = creditnote.LegalMonetaryTotal.PayableAmount.Value;
 
@@ -155,6 +181,7 @@ namespace DataObjectsEI
         public void ReadFrom(InvoiceView invoice)
         {
             DocType = invoice.DocType;
+            InvoiceTypeCode = invoice.InvoiceTypeCode;
             ID = invoice.ID;
             IssueDate = invoice.IssueDate;
             DueDate = invoice.DueDate;
@@ -184,12 +211,28 @@ namespace DataObjectsEI
 
             TotalAmount = invoice.TotalAmount;
             TotalAmountBeforeTax = invoice.TotalAmountBeforeTax;
+            AllowanceTotalAmount = invoice.AllowanceTotalAmount;
+            ChargeTotalAmount = invoice.ChargeTotalAmount;
+            PrepaidAmount = invoice.PrepaidAmount;
             TotalAmountTax = invoice.TotalAmountTax;
             TotalAmountPayable = invoice.TotalAmountPayable;
 
             InvoiceLines.Clear();
             foreach (var line in invoice.InvoiceLines)
                 InvoiceLines.Add(line);
+        }
+
+        /// <summary>
+        /// Display kind of a UBL invoice. 380 is used both for a correcting invoice and for a final invoice after an
+        /// advance, both with a preceding invoice reference; only the final invoice deducts a prepaid amount.
+        /// </summary>
+        public static string GetInvoiceDocType(string typecode, string billingreferenceid, decimal prepaidamount)
+        {
+            if (typecode == "386") return "Avansa rēķins";
+            if (prepaidamount != 0M) return "Gala rēķins";
+            if (typecode == "384") return "Koriģējošs rēķins";
+            if (!string.IsNullOrEmpty(billingreferenceid)) return "Koriģējošs rēķins";
+            return "Rēķins";
         }
 
         static DateTime? FromDateType(DateType dt)

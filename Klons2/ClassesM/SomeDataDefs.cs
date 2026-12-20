@@ -621,10 +621,28 @@ namespace KlonsM.Classes
         /// Types where the original document's number, series and date may be typed in by hand on a credit note (FormM_Doc);
         /// for stock types they come from the referenced document. Same list as SkipIegrāmatotOp.
         /// </summary>
+        /// <summary>
+        /// Sales types that can be a final invoice after an advance invoice: they can carry the advance already paid
+        /// (M_DOCS.PREPAID), which the e-invoice deducts from the amount payable (Peppol PrepaidAmount, BT-113). The advance
+        /// invoice is referenced through CREDDOCDT / CREDDOCSR / CREDDOCNR.
+        /// </summary>
+        public static bool AllowPrepaid(EDocType doctp)
+        {
+            switch (doctp)
+            {
+                case EDocType.Realizācija:
+                case EDocType.Pārdošanas_rēķins:
+                case EDocType.Sniegti_pakalpojumi:
+                    return true;
+            }
+            return false;
+        }
+
         public static bool AlloeCreditDocDataEdit(EDocType doctp)
         {
             switch (doctp)
             {
+                case EDocType.Realizācija:  // final invoice after an advance: reference to the advance invoice, typed by hand
                 case EDocType.Saņemti_pakalpojumi:
                 case EDocType.Sniegti_pakalpojumi:
                 case EDocType.Iepirkuma_rēķins:

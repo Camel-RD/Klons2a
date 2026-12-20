@@ -31,7 +31,7 @@ namespace KlonsF.Classes
 
         private static string[] dbversions =
             new string[] { "003", "012", "023", "024", "027", "035", "042", "044", "045", "046", "050",
-                "051", "052", "053", "054"};
+                "051", "052", "053", "054", "058"};
 
         // Upgrades the author considers safe to run without asking the user.
         // If every pending upgrade is in this list the confirmation dialog is skipped.

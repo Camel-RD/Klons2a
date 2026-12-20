@@ -79,8 +79,12 @@
             grInvoiceDate = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceDateDue = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceTitleTotals = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
+            grInvoiceTotalLines = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grInvoiceTotalAllowances = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grInvoiceTotalCharges = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceTotalBeforeTaxes = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceTotalVAT = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grInvoiceTotalPrepaid = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceTotalToPay = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceNewColumn1 = new KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand();
             grInvoiceTitleSupplier = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
@@ -528,8 +532,12 @@
             sgrInvoice.RowList.Add(grInvoiceDate);
             sgrInvoice.RowList.Add(grInvoiceDateDue);
             sgrInvoice.RowList.Add(grInvoiceTitleTotals);
+            sgrInvoice.RowList.Add(grInvoiceTotalLines);
+            sgrInvoice.RowList.Add(grInvoiceTotalAllowances);
+            sgrInvoice.RowList.Add(grInvoiceTotalCharges);
             sgrInvoice.RowList.Add(grInvoiceTotalBeforeTaxes);
             sgrInvoice.RowList.Add(grInvoiceTotalVAT);
+            sgrInvoice.RowList.Add(grInvoiceTotalPrepaid);
             sgrInvoice.RowList.Add(grInvoiceTotalToPay);
             sgrInvoice.RowList.Add(grInvoiceNewColumn1);
             sgrInvoice.RowList.Add(grInvoiceTitleSupplier);
@@ -541,6 +549,9 @@
             sgrInvoice.RowList.Add(grInvoiceTitleBillingReference);
             sgrInvoice.RowList.Add(grInvoiceBillingReferenceDate);
             sgrInvoice.RowList.Add(grInvoiceBillingReferenceId);
+            sgrInvoice.RowList.Add(grInvoiceTitleOtherReferences);
+            sgrInvoice.RowList.Add(grInvoiceContractId);
+            sgrInvoice.RowList.Add(grInvoiceOrderid);
             sgrInvoice.RowList.Add(grInvoiceNewColumn2);
             sgrInvoice.RowList.Add(grInvoiceTitleCustomer);
             sgrInvoice.RowList.Add(grInvoiceCustomerName);
@@ -548,10 +559,7 @@
             sgrInvoice.RowList.Add(grInvoiceCustomerVATRegNr);
             sgrInvoice.RowList.Add(grInvoiceCustomerAddress);
             sgrInvoice.RowList.Add(gdInvoicePayerAccount);
-            sgrInvoice.RowList.Add(grInvoiceTitleOtherReferences);
-            sgrInvoice.RowList.Add(grInvoiceContractId);
-            sgrInvoice.RowList.Add(grInvoiceOrderid);
-            sgrInvoice.RowList.Add(grInvoiceNewColumn3);
+            //sgrInvoice.RowList.Add(grInvoiceNewColumn3);
             sgrInvoice.RowList.Add(grInvoiceTitleNote);
             sgrInvoice.RowList.Add(grInvoiceNote);
             sgrInvoice.RowTemplateList.Add(grtLineTextBox);
@@ -563,10 +571,12 @@
             // 
             // invoiceView1
             // 
+            invoiceView1.AllowanceTotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.BillingReferenceId = null;
             invoiceView1.BillingReferenceIssueDate = null;
             invoiceView1.Checked = false;
             invoiceView1.ContractDocumentReferenceId = null;
+            invoiceView1.ChargeTotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.CurrencyCode = "EUR";
             invoiceView1.CustomerAddress = null;
             invoiceView1.CustomerAddressCountry = "LV";
@@ -583,6 +593,7 @@
             invoiceView1.Note = "";
             invoiceView1.OrderReferenceId = null;
             invoiceView1.PayeeFinancialAccountID = null;
+            invoiceView1.PrepaidAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.PayerFinancialAccountID = null;
             invoiceView1.SubFolderName = null;
             invoiceView1.SupplierAddress = null;
@@ -646,6 +657,39 @@
             grInvoiceTitleTotals.Name = "grInvoiceTitleTotals";
             grInvoiceTitleTotals.RowTitle = "Kopsummas";
             // 
+            // grInvoiceTotalLines
+            // 
+            grInvoiceTotalLines.AllowNull = true;
+            grInvoiceTotalLines.GridPropertyName = "TotalAmountLines";
+            grInvoiceTotalAllowances.DataMember = "TotalAmountLines";
+            grInvoiceTotalAllowances.DataSource = bsInvoiceList;
+            grInvoiceTotalLines.Name = "grInvoiceTotalLines";
+            grInvoiceTotalLines.RowTitle = "Kopā (rindas)";
+            grInvoiceTotalLines.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
+            grInvoiceTotalLines.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
+            // 
+            // grInvoiceTotalAllowances
+            // 
+            grInvoiceTotalAllowances.AllowNull = true;
+            grInvoiceTotalAllowances.DataMember = "AllowanceTotalAmount";
+            grInvoiceTotalAllowances.DataSource = bsInvoiceList;
+            grInvoiceTotalAllowances.GridPropertyName = "AllowanceTotalAmount";
+            grInvoiceTotalAllowances.Name = "grInvoiceTotalAllowances";
+            grInvoiceTotalAllowances.RowTitle = "Atlaides";
+            grInvoiceTotalAllowances.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
+            grInvoiceTotalAllowances.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
+            // 
+            // grInvoiceTotalCharges
+            // 
+            grInvoiceTotalCharges.AllowNull = true;
+            grInvoiceTotalCharges.DataMember = "ChargeTotalAmount";
+            grInvoiceTotalCharges.DataSource = bsInvoiceList;
+            grInvoiceTotalCharges.GridPropertyName = "ChargeTotalAmount";
+            grInvoiceTotalCharges.Name = "grInvoiceTotalCharges";
+            grInvoiceTotalCharges.RowTitle = "Uzcenojumi";
+            grInvoiceTotalCharges.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
+            grInvoiceTotalCharges.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
+            // 
             // grInvoiceTotalBeforeTaxes
             // 
             grInvoiceTotalBeforeTaxes.AllowNull = true;
@@ -667,6 +711,17 @@
             grInvoiceTotalVAT.RowTitle = "PVN";
             grInvoiceTotalVAT.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
             grInvoiceTotalVAT.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
+            // 
+            // grInvoiceTotalPrepaid
+            // 
+            grInvoiceTotalPrepaid.AllowNull = true;
+            grInvoiceTotalPrepaid.DataMember = "PrepaidAmount";
+            grInvoiceTotalPrepaid.DataSource = bsInvoiceList;
+            grInvoiceTotalPrepaid.GridPropertyName = "PrepaidAmount";
+            grInvoiceTotalPrepaid.Name = "grInvoiceTotalPrepaid";
+            grInvoiceTotalPrepaid.RowTitle = "Priekšapmaksa";
+            grInvoiceTotalPrepaid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
+            grInvoiceTotalPrepaid.TextAllign = KlonsLIB.MySourceGrid.GridRows.ECellTextAllign.Right;
             // 
             // grInvoiceTotalToPay
             // 
@@ -755,7 +810,7 @@
             grInvoiceBillingReferenceDate.DataSource = bsInvoiceList;
             grInvoiceBillingReferenceDate.GridPropertyName = "BillingReferenceIssueDate";
             grInvoiceBillingReferenceDate.Name = "grInvoiceBillingReferenceDate";
-            grInvoiceBillingReferenceDate.RowTitle = "Datume";
+            grInvoiceBillingReferenceDate.RowTitle = "Datums";
             grInvoiceBillingReferenceDate.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DateN;
             // 
             // grInvoiceBillingReferenceId
@@ -769,6 +824,32 @@
             grInvoiceBillingReferenceId.RowTitle = "Numurs";
             grInvoiceBillingReferenceId.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
             // 
+            // grInvoiceTitleOtherReferences
+            // 
+            grInvoiceTitleOtherReferences.Name = "grInvoiceTitleOtherReferences";
+            grInvoiceTitleOtherReferences.RowTitle = "Citas atsauces";
+            // 
+            // grInvoiceContractId
+            // 
+            grInvoiceContractId.AllowNull = true;
+            grInvoiceContractId.DataMember = "ContractDocumentReferenceId";
+            grInvoiceContractId.DataSource = bsInvoiceList;
+            grInvoiceContractId.EditorTemplateName = "grtLineTextBox";
+            grInvoiceContractId.GridPropertyName = "ContractDocumentReferenceId";
+            grInvoiceContractId.Name = "grInvoiceContractId";
+            grInvoiceContractId.RowTitle = "Līguma Nr.";
+            grInvoiceContractId.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
+            // 
+            // grInvoiceOrderid
+            // 
+            grInvoiceOrderid.AllowNull = true;
+            grInvoiceOrderid.DataMember = "OrderReferenceId";
+            grInvoiceOrderid.DataSource = bsInvoiceList;
+            grInvoiceOrderid.EditorTemplateName = "grtLineTextBox";
+            grInvoiceOrderid.GridPropertyName = "OrderReferenceId";
+            grInvoiceOrderid.Name = "grInvoiceOrderid";
+            grInvoiceOrderid.RowTitle = "Pasūtijuma Nr.";
+            grInvoiceOrderid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;            // 
             // grInvoiceNewColumn2
             // 
             grInvoiceNewColumn2.Command = KlonsLIB.MySourceGrid.GridRows.EMyGridRowCommands.StartNewColumn;
@@ -829,33 +910,6 @@
             gdInvoicePayerAccount.Name = "gdInvoicePayerAccount";
             gdInvoicePayerAccount.RowTitle = "Bankas konts";
             gdInvoicePayerAccount.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
-            // 
-            // grInvoiceTitleOtherReferences
-            // 
-            grInvoiceTitleOtherReferences.Name = "grInvoiceTitleOtherReferences";
-            grInvoiceTitleOtherReferences.RowTitle = "Citas atsauces";
-            // 
-            // grInvoiceContractId
-            // 
-            grInvoiceContractId.AllowNull = true;
-            grInvoiceContractId.DataMember = "ContractDocumentReferenceId";
-            grInvoiceContractId.DataSource = bsInvoiceList;
-            grInvoiceContractId.EditorTemplateName = "grtLineTextBox";
-            grInvoiceContractId.GridPropertyName = "ContractDocumentReferenceId";
-            grInvoiceContractId.Name = "grInvoiceContractId";
-            grInvoiceContractId.RowTitle = "Līguma Nr.";
-            grInvoiceContractId.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
-            // 
-            // grInvoiceOrderid
-            // 
-            grInvoiceOrderid.AllowNull = true;
-            grInvoiceOrderid.DataMember = "OrderReferenceId";
-            grInvoiceOrderid.DataSource = bsInvoiceList;
-            grInvoiceOrderid.EditorTemplateName = "grtLineTextBox";
-            grInvoiceOrderid.GridPropertyName = "OrderReferenceId";
-            grInvoiceOrderid.Name = "grInvoiceOrderid";
-            grInvoiceOrderid.RowTitle = "Pasūtijuma Nr.";
-            grInvoiceOrderid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
             // 
             // grInvoiceNewColumn3
             // 
@@ -1490,8 +1544,12 @@
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceDateDue;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand grInvoiceNewColumn1;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle grInvoiceTitleTotals;
+        private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalLines;
+        private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalAllowances;
+        private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalCharges;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalBeforeTaxes;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalVAT;
+        private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalPrepaid;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceTotalToPay;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle grInvoiceTitleCustomer;
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA grInvoiceCustomerName;

@@ -1,0 +1,244 @@
+-- 057: advance (prepayment) invoices in e-invoices. M_DOCS.PREPAID: amount already paid as an advance, deducted from
+-- the amount payable of a final invoice (Peppol PrepaidAmount, BT-113); 0 = no advance. The advance invoice itself is
+-- referenced through CREDDOCDT / CREDDOCSR / CREDDOCNR (the preceding invoice reference, BT-25 / BT-26).
+
+ALTER TABLE M_DOCS ADD PREPAID MONEY DEFAULT 0 NOT NULL;
+
+-- the document filters fill M_DOCS rows in the program, so they return PREPAID too (otherwise saving such a row
+-- would clear it or fail the concurrency check)
+SET TERM !! ;
+
+ALTER PROCEDURE SP_M_FILTER_DOCS_01 (
+    PDT1 DATE,
+    PDT2 DATE,
+    PTP INTEGER,
+    PSTATE INTEGER,
+    PIDSTOREOUT INTEGER,
+    PIDSTOREIN INTEGER,
+    PIDSTOREOUTORIN INTEGER)
+RETURNS (
+    ID TYPE OF COLUMN M_DOCS.ID,
+    DT TYPE OF COLUMN M_DOCS.DT,
+    SR TYPE OF COLUMN M_DOCS.SR,
+    NR TYPE OF COLUMN M_DOCS.NR,
+    TP TYPE OF COLUMN M_DOCS.TP,
+    PVNTYPE TYPE OF COLUMN M_DOCS.PVNTYPE,
+    STATE TYPE OF COLUMN M_DOCS.STATE,
+    IDSTOREIN TYPE OF COLUMN M_DOCS.IDSTOREIN,
+    IDSTOREOUT TYPE OF COLUMN M_DOCS.IDSTOREOUT,
+    IDCREDDOC TYPE OF COLUMN M_DOCS.IDCREDDOC,
+    CREDDOCDT TYPE OF COLUMN M_DOCS.CREDDOCDT,
+    SUMM TYPE OF COLUMN M_DOCS.SUMM,
+    IDSEQ TYPE OF COLUMN M_DOCS.IDSEQ,
+    ACCIN TYPE OF COLUMN M_DOCS.ACCIN,
+    ACCOUT TYPE OF COLUMN M_DOCS.ACCOUT,
+    CREDDOCSR TYPE OF COLUMN M_DOCS.CREDDOCSR,
+    CREDDOCNR TYPE OF COLUMN M_DOCS.CREDDOCNR,
+    IDCARRIER TYPE OF COLUMN M_DOCS.IDCARRIER,
+    IDADDRESSOUT TYPE OF COLUMN M_DOCS.IDADDRESSOUT,
+    IDADDRESSIN TYPE OF COLUMN M_DOCS.IDADDRESSIN,
+    IDVEHICLE TYPE OF COLUMN M_DOCS.IDVEHICLE,
+    IDTRANSACTIONTYPE TYPE OF COLUMN M_DOCS.IDTRANSACTIONTYPE,
+    IDPAYMENTTYPE TYPE OF COLUMN M_DOCS.IDPAYMENTTYPE,
+    IDDRIVER TYPE OF COLUMN M_DOCS.IDDRIVER,
+    ACCOUNTINGTP TYPE OF COLUMN M_DOCS.ACCOUNTINGTP,
+    ACCTP1 TYPE OF COLUMN M_DOCS.ACCTP1,
+    ACCTP2 TYPE OF COLUMN M_DOCS.ACCTP2,
+    WEVATPAYER TYPE OF COLUMN M_DOCS.WEVATPAYER,
+    DUEDATE TYPE OF COLUMN M_DOCS.DUEDATE,
+    PREPAID TYPE OF COLUMN M_DOCS.PREPAID)
+AS
+begin
+    for select
+         id,
+         dt,
+         sr,
+         nr,
+         tp,
+         pvntype,
+         state,
+         idstorein,
+         idstoreout,
+         idcreddoc,
+         creddocdt,
+         summ,
+         idseq,
+         accin,
+         accout,
+         creddocsr,
+         creddocnr,
+         idcarrier,
+         idaddressout,
+         idaddressin,
+         idvehicle,
+         idtransactiontype,
+         idpaymenttype,
+         iddriver,
+         accountingtp,
+         acctp1,
+         acctp2,
+         wevatpayer,
+         duedate,
+         prepaid
+      from m_docs
+      where (:pdt1 is null or dt >= :pdt1) and
+          (:pdt2 is null or dt <= :pdt2) and
+          (:ptp is null or tp = :ptp) and
+          (:pstate is null or state = :pstate) and
+          (
+            (:pidstoreoutorin is null and
+                (:pidstoreout is null or idstoreout = :pidstoreout) and
+                (:pidstorein is null or idstorein = :pidstorein)
+            ) or
+            (:pidstoreoutorin is not null and
+                (idstoreout = :pidstoreoutorin or
+                idstorein = :pidstoreoutorin)
+            )
+          )
+      order by dt, idseq, id
+      into :id,
+           :dt,
+           :sr,
+           :nr,
+           :tp,
+           :pvntype,
+           :state,
+           :idstorein,
+           :idstoreout,
+           :idcreddoc,
+           :creddocdt,
+           :summ,
+           :idseq,
+           :accin,
+           :accout,
+           :creddocsr,
+           :creddocnr,
+           :idcarrier,
+           :idaddressout,
+           :idaddressin,
+           :idvehicle,
+           :idtransactiontype,
+           :idpaymenttype,
+           :iddriver,
+           :accountingtp,
+           :acctp1,
+           :acctp2,
+           :wevatpayer,
+           :duedate,
+           :prepaid
+  do
+  begin
+    suspend;
+  end
+end!!
+
+ALTER PROCEDURE SP_M_FILTER_DOCS_02 (
+    PIDDOC INTEGER)
+RETURNS (
+    ID TYPE OF COLUMN M_DOCS.ID,
+    DT TYPE OF COLUMN M_DOCS.DT,
+    SR TYPE OF COLUMN M_DOCS.SR,
+    NR TYPE OF COLUMN M_DOCS.NR,
+    TP TYPE OF COLUMN M_DOCS.TP,
+    PVNTYPE TYPE OF COLUMN M_DOCS.PVNTYPE,
+    STATE TYPE OF COLUMN M_DOCS.STATE,
+    IDSTOREIN TYPE OF COLUMN M_DOCS.IDSTOREIN,
+    IDSTOREOUT TYPE OF COLUMN M_DOCS.IDSTOREOUT,
+    IDCREDDOC TYPE OF COLUMN M_DOCS.IDCREDDOC,
+    CREDDOCDT TYPE OF COLUMN M_DOCS.CREDDOCDT,
+    SUMM TYPE OF COLUMN M_DOCS.SUMM,
+    IDSEQ TYPE OF COLUMN M_DOCS.IDSEQ,
+    ACCIN TYPE OF COLUMN M_DOCS.ACCIN,
+    ACCOUT TYPE OF COLUMN M_DOCS.ACCOUT,
+    CREDDOCSR TYPE OF COLUMN M_DOCS.CREDDOCSR,
+    CREDDOCNR TYPE OF COLUMN M_DOCS.CREDDOCNR,
+    IDCARRIER TYPE OF COLUMN M_DOCS.IDCARRIER,
+    IDADDRESSOUT TYPE OF COLUMN M_DOCS.IDADDRESSOUT,
+    IDADDRESSIN TYPE OF COLUMN M_DOCS.IDADDRESSIN,
+    IDVEHICLE TYPE OF COLUMN M_DOCS.IDVEHICLE,
+    IDTRANSACTIONTYPE TYPE OF COLUMN M_DOCS.IDTRANSACTIONTYPE,
+    IDPAYMENTTYPE TYPE OF COLUMN M_DOCS.IDPAYMENTTYPE,
+    IDDRIVER TYPE OF COLUMN M_DOCS.IDDRIVER,
+    ACCOUNTINGTP TYPE OF COLUMN M_DOCS.ACCOUNTINGTP,
+    ACCTP1 TYPE OF COLUMN M_DOCS.ACCTP1,
+    ACCTP2 TYPE OF COLUMN M_DOCS.ACCTP2,
+    WEVATPAYER TYPE OF COLUMN M_DOCS.WEVATPAYER,
+    DUEDATE TYPE OF COLUMN M_DOCS.DUEDATE,
+    PREPAID TYPE OF COLUMN M_DOCS.PREPAID)
+AS
+begin
+    for select
+         id,
+         dt,
+         sr,
+         nr,
+         tp,
+         pvntype,
+         state,
+         idstorein,
+         idstoreout,
+         idcreddoc,
+         creddocdt,
+         summ,
+         idseq,
+         accin,
+         accout,
+         creddocsr,
+         creddocnr,
+         idcarrier,
+         idaddressout,
+         idaddressin,
+         idvehicle,
+         idtransactiontype,
+         idpaymenttype,
+         iddriver,
+         accountingtp,
+         acctp1,
+         acctp2,
+         wevatpayer,
+         duedate,
+         prepaid
+      from m_docs
+      where id = :piddoc
+      order by dt, idseq, id
+      into :id,
+           :dt,
+           :sr,
+           :nr,
+           :tp,
+           :pvntype,
+           :state,
+           :idstorein,
+           :idstoreout,
+           :idcreddoc,
+           :creddocdt,
+           :summ,
+           :idseq,
+           :accin,
+           :accout,
+           :creddocsr,
+           :creddocnr,
+           :idcarrier,
+           :idaddressout,
+           :idaddressin,
+           :idvehicle,
+           :idtransactiontype,
+           :idpaymenttype,
+           :iddriver,
+           :accountingtp,
+           :acctp1,
+           :acctp2,
+           :wevatpayer,
+           :duedate,
+           :prepaid
+  do
+  begin
+    suspend;
+  end
+end!!
+
+SET TERM ; !!
+
+UPDATE Params
+SET PVALUE = '058'
+WHERE PNAME = 'version';

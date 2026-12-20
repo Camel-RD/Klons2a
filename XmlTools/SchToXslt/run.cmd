@@ -1,0 +1,1 @@
+".\bin\x86\Debug\net10.0\SchToXslt.exe" ..\sch -o ..\EInvoiceXSL

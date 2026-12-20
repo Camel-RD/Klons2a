@@ -309,6 +309,7 @@ namespace KlonsLIB.MySourceGrid
         /// Builds a multi-block layout: a StartNewColumn command starts a new caption/editor column pair to the right (back at
         /// the section's first row), StartNewSection starts a new band below the tallest column so far. Command rows can set
         /// the caption and data column widths; ColumnWidth1 is used for the spacer columns and the gap row between sections.
+        /// A section is as tall as its tallest column block; the next section starts after one gap row.
         /// No current-row marker here.
         /// </summary>
         public void MakeGrid2()
@@ -331,13 +332,16 @@ namespace KlonsLIB.MySourceGrid
                 rowdef.MakeTemplateRow(this);
             }
 
-            int rowcount_total = 0;
-            int rowcount_block = 0;
-            int rownr_sectionstart = 0;
-            int columnount_total = 0;
-            int columnount_section = 0;
-            List<int> sections_rowcount = [];
+            // First pass: the same walk as the placement below, only measuring. A column block takes grid columns
+            // colnr (caption) and colnr + 1 (data), the next block starts at colnr + 3 (colnr + 2 is the spacer).
+            // A section ends at the bottom of its tallest column block; the next one starts after one gap row.
+            int rownr_section_start = 0;     // first row of the current section
+            int rownr_section_end = 0;       // row after the tallest column block of the current section
+            int rownr_block = 0;             // next free row in the current column block
+            int colnr_block = 0;             // caption column of the current column block
+            int columnscount = 0;
             List<int> sections_firstrownr = [0];
+            List<int> gaprows = [];
 
             for (int i = 0; i < gridRowList.Count; i++)
             {
@@ -346,39 +350,42 @@ namespace KlonsLIB.MySourceGrid
                 {
                     if (grcm.Command == EMyGridRowCommands.StartNewColumn)
                     {
-                        if (rowcount_total < rowcount_block) rowcount_total = rowcount_block;
-                        rowcount_block = rownr_sectionstart;
-                        columnount_section += 3;
-                        if (columnount_total < columnount_section) columnount_total = columnount_section;
+                        rownr_block = rownr_section_start;
+                        colnr_block += 3;
                     }
-                    if (grcm.Command == EMyGridRowCommands.StartNewSection)
+                    else if (grcm.Command == EMyGridRowCommands.StartNewSection)
                     {
-                        rowcount_block++;
-                        if (rowcount_total < rowcount_block) rowcount_total = rowcount_block;
-                        sections_rowcount.Add(rowcount_total - rownr_sectionstart);
-                        sections_firstrownr.Add(rowcount_total);
-                        rowcount_block = rowcount_total;
-                        rownr_sectionstart = rowcount_total;
-                        columnount_section = 0;
+                        // no gap row after an empty section (e.g. a section command as the first item)
+                        if (rownr_section_end > rownr_section_start)
+                        {
+                            gaprows.Add(rownr_section_end);
+                            rownr_section_start = rownr_section_end + 1;
+                        }
+                        rownr_section_end = rownr_section_start;
+                        rownr_block = rownr_section_start;
+                        colnr_block = 0;
+                        sections_firstrownr.Add(rownr_section_start);
                     }
                 }
                 else
                 {
-                    if (columnount_section == 0) columnount_section = 3;
-                    if (columnount_total == 0) columnount_total = 3;
-                    rowcount_block += gridrow.GetRowCount();
+                    rownr_block += gridrow.GetRowCount();
+                    if (rownr_section_end < rownr_block) rownr_section_end = rownr_block;
                 }
+                // command rows too: the placement sets the column widths of their block
+                if (columnscount < colnr_block + 2) columnscount = colnr_block + 2;
             }
-            if (rowcount_total < rowcount_block) rowcount_total = rowcount_block;
-            sections_rowcount.Add(rowcount_total - rownr_sectionstart);
 
-            this.RowsCount = rowcount_total;
-            this.ColumnsCount = columnount_total;
+            this.RowsCount = rownr_section_end;
+            this.ColumnsCount = columnscount;
+
+            foreach (var gaprownr in gaprows)
+                this.Rows[gaprownr].Height = ColumnWidth1;
 
             int rownr = 0;
             int colnr = 0;
             int sectionnr = 0;
-            int[] columnwidths = new int[columnount_total];
+            int[] columnwidths = new int[columnscount];
             Array.Fill(columnwidths, -1);
 
             for (int i = 0; i < gridRowList.Count; i++)
@@ -396,8 +403,6 @@ namespace KlonsLIB.MySourceGrid
                         sectionnr++;
                         rownr = sections_firstrownr[sectionnr];
                         colnr = 0;
-                        if (rownr > 0)
-                            this.Rows[rownr - 1].Height = ColumnWidth1;
                     }
 
                     if (grcommand.SetColumnWidth)

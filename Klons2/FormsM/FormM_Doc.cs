@@ -90,9 +90,7 @@ namespace KlonsM.FormsM
         {
             sgrDocA.MakeGrid2();
             sgrDocA.LinkGrid();
-            int h = 0;
-            for (int i = 0; i < sgrDocA.RowsCount; i++)
-                h += sgrDocA.Rows[i].Height;
+            int h = sgrDocA.Rows.Take(grDocStoreIn.RowNr + 1).Sum(x => x.Height);
             mySplitContainer1.SplitterDistance = h + SystemInformation.HorizontalScrollBarHeight + 6;
             //grDocPVNType.DataCell.View.WordWrap = true;
         }
@@ -333,6 +331,8 @@ namespace KlonsM.FormsM
                     dr.CREDDOCSR = null;
                     dr.CREDDOCNR = null;
                 }
+                if (!SomeDataDefs.AllowPrepaid(dr.XDocType) && dr.PREPAID != 0M)
+                    dr.PREPAID = 0M;
             }
         }
 
@@ -1099,7 +1099,11 @@ namespace KlonsM.FormsM
         /// </summary>
         private void bNav_ItemDeleting(object sender, CancelEventArgs e)
         {
-            if (!CanEditCurrentDoc()) return;
+            if (!CanEditCurrentDoc())
+            {
+                e.Cancel = true;
+                return;
+            }
             e.Cancel = !AskCanDelete();
         }
 
@@ -1854,8 +1858,9 @@ namespace KlonsM.FormsM
 
         /// <summary>
         /// Header cells can be edited only on an editable document. The original document's number, series and date are
-        /// typed in only on service and invoice-only types (SomeDataDefs.AlloeCreditDocDataEdit); on stock types they come
-        /// from the referenced document.
+        /// typed in only on service and invoice-only types and on a sale (SomeDataDefs.AlloeCreditDocDataEdit); on the other stock
+        /// types they come from the referenced document. On a sale or sales invoice they reference the advance invoice (or the
+        /// corrected invoice). The advance paid (PREPAID) is entered only on types that can be a final invoice (AllowPrepaid).
         /// </summary>
         private void sgrDocA_EditStarting(object sender, CancelEventArgs e)
         {
@@ -1876,6 +1881,11 @@ namespace KlonsM.FormsM
                     e.Cancel = true;
                     return;
                 }
+            }
+            if (activecell == grDocPrepaid.DataCell && !SomeDataDefs.AllowPrepaid(dr_doc.XDocType))
+            {
+                e.Cancel = true;
+                return;
             }
         }
 

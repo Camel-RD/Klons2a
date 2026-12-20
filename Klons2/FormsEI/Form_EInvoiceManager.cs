@@ -55,8 +55,7 @@ namespace KlonsM.FormsEI
         {
             sgrInvoice.MakeGrid2();
             sgrInvoice.LinkGrid();
-            int h = 0;
-            h = sgrInvoice.Rows.Take(grInvoiceNote.RowNr).Sum(x => x.Height);
+            int h = sgrInvoice.Rows.Sum(x => x.Height);
             mySplitContainer1.SplitterDistance = h + SystemInformation.HorizontalScrollBarHeight + 6;
             sgrInvoice.ClipboardMode = SourceGrid.ClipboardMode.Copy;
             //grDocPVNType.DataCell.View.WordWrap = true;

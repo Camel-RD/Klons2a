@@ -62,7 +62,26 @@ namespace KlonsM.Classes
                 };
                 TotalsData.Add(totalsrowdata);
             }
+            MainData.Prepaid = dr_doc.PREPAID;
             MainData.DocTotal = docacc.PVNBase + docacc.PVN;
+            if (MainData.Prepaid != 0.0M)
+            {
+                MainData.DocTotal -= MainData.Prepaid;
+                var prepaidrowdata = new InvoiceTotalsRowData()
+                {
+                    Caption = "Apmaksāts avansā",
+                    Amount = MainData.Prepaid,
+                    Tp = 3
+                };
+                var totaltopayrowdata = new InvoiceTotalsRowData()
+                {
+                    Caption = "Kopā apmaksai",
+                    Amount = MainData.DocTotal,
+                    Tp = 3
+                };
+                TotalsData.Add(prepaidrowdata);
+                TotalsData.Add(totaltopayrowdata);
+            }
             MainData.SummaVardiem = LatText.CikEiro(MainData.DocTotal);
 
             var nfi = CultureInfo.CurrentCulture.NumberFormat.Clone() as NumberFormatInfo;
@@ -218,6 +237,7 @@ namespace KlonsM.Classes
         public string PaymentDue { get; set; }
 
         public decimal DocTotal { get; set; }
+        public decimal Prepaid { get; set; }
         public string SummaVardiem { get; set; }  // total in words
         public string Signer { get; set; }
         public string SigningDate { get; set; }

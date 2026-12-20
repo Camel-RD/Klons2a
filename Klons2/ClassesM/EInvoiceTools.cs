@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 using System.Xml;
+using System.Xml.Linq;
 using UblSharp;
 using UblSharp.CommonAggregateComponents;
 using UblSharp.UnqualifiedDataTypes;
@@ -57,7 +58,10 @@ public static class EInvoiceTools
         topInvoice.ProfileID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
         topInvoice.IssueDate = dr_doc.DT;
         topInvoice.DueDate = dr_doc.IsDUEDATENull() ? DateTime.Today : dr_doc.DUEDATE;  // Peppol needs a due date or payment terms (BR-CO-25): today when none is set
-        topInvoice.InvoiceTypeCode = "380";  // commercial invoice, also for advance invoices (owner: 386 is not expected to be supported in Latvia)
+        // 386 prepayment invoice for an advance invoice, otherwise 380 commercial invoice. A correcting invoice and a final
+        // invoice after an advance are both 380 with the preceding invoice reference below; the final one also has
+        // PrepaidAmount (M_DOCS.PREPAID) in the totals.
+        topInvoice.InvoiceTypeCode = dr_doc.XDocType == EDocType.Avansa_rēķins ? "386" : "380";
         topInvoice.BuyerReference = partner.REGNR;
         topInvoice.DocumentCurrencyCode = "EUR";
 
@@ -254,15 +258,20 @@ public static class EInvoiceTools
                 currencyID = "EUR",
                 Value = Round(dr_doc.SUMM, 2)
             };
-            /*monetaryTotal.PrepaidAmount = new AmountType
+            // advance already paid (final invoice after an advance invoice): BR-CO-16 payable = total with VAT - prepaid
+            decimal prepaid = Round(dr_doc.PREPAID, 2);
+            if (prepaid != 0M)
             {
-                currencyID = "EUR",
-                Value = Math.Round(dr_doc.PREPAID.GetValueOrDefault(), 2)
-            };*/
+                monetaryTotal.PrepaidAmount = new AmountType
+                {
+                    currencyID = "EUR",
+                    Value = prepaid
+                };
+            }
             monetaryTotal.PayableAmount = new AmountType
             {
                 currencyID = "EUR",
-                Value = Round(dr_doc.SUMM, 2)
+                Value = Round(dr_doc.SUMM, 2) - prepaid
             };
             return monetaryTotal;
         }
@@ -546,9 +555,9 @@ public static class EInvoiceTools
             postalAddress = new AddressType()
             {
                 StreetName = MyCompanyData.CompAddrStreet,
-                CityName = MyCompanyData.CompAddrCity,
-                PostalZone = MyCompanyData.CompAddrInd,
-                CountrySubentity = MyCompanyData.CompAddrState,
+                CityName = MyCompanyData.CompAddrCity.Zn(),  // Zn: no empty elements (PEPPOL-EN16931-R008)
+                PostalZone = MyCompanyData.CompAddrInd.Zn(),
+                CountrySubentity = MyCompanyData.CompAddrState.Zn(),
                 Country = new CountryType
                 {
                     IdentificationCode = "LV"
@@ -621,9 +630,9 @@ public static class EInvoiceTools
             postalAddress = new()
             {
                 StreetName = partner.STREET,
-                CityName = partner.CITY,
-                PostalZone = partner.POSTALCODE,
-                CountrySubentity = partner.STATE,
+                CityName = partner.CITY.Zn(),  // Zn: no empty elements (PEPPOL-EN16931-R008)
+                PostalZone = partner.POSTALCODE.Zn(),
+                CountrySubentity = partner.STATE.Zn(),
                 Country = new CountryType()
                 {
                     IdentificationCode = partner.IsIDCOUNTRYNull() ? "" : partner.M_COUNTRIESRow.CODE2.Nz()
@@ -774,7 +783,7 @@ public static class EInvoiceTools
     /// </summary>
     public static string GetXML(InvoiceType invoice)
     {
-        return invoice.ToXDocument().ToString();
+        return ToPeppolXml(invoice.ToXDocument());
     }
 
     /// <summary>
@@ -782,7 +791,29 @@ public static class EInvoiceTools
     /// </summary>
     public static string GetXML(CreditNoteType creditNote)
     {
-        return creditNote.ToXDocument().ToString();
+        return ToPeppolXml(creditNote.ToXDocument());
+    }
+
+    /// <summary>
+    /// XML text without empty elements: Peppol rejects any element with no child elements and no text
+    /// (PEPPOL-EN16931-R008), and UblSharp writes an empty element for an empty string. A required element that is
+    /// dropped this way then shows up in validation as its own missing-field error, which names the actual field.
+    /// </summary>
+    static string ToPeppolXml(XDocument doc)
+    {
+        if (doc.Root != null) RemoveEmptyElements(doc.Root);
+        return doc.ToString();
+    }
+
+    /// <summary>Bottom-up, so a parent left empty by removing its children is removed too (e.g. an empty Country).</summary>
+    static void RemoveEmptyElements(XElement element)
+    {
+        foreach (var child in element.Elements().ToList())
+        {
+            RemoveEmptyElements(child);
+            if (!child.HasElements && string.IsNullOrWhiteSpace(child.Value))
+                child.Remove();
+        }
     }
 
 

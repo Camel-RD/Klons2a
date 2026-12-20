@@ -164,6 +164,20 @@ namespace KlonsM.Classes
                 return ret;
             }
 
+            if (dr_doc.PREPAID != 0M)
+            {
+                if (!SomeDataDefs.AllowPrepaid(dr_doc.XDocType))
+                {
+                    ret.AddDocError(dr_doc.ID, "Avansu var norādīt tikai realizācijai, pārdošanas rēķinam vai sniegtajiem pakalpojumiem.");
+                    return ret;
+                }
+                if (dr_doc.PREPAID < 0M || dr_doc.PREPAID > dr_doc.SUMM)
+                {
+                    ret.AddDocError(dr_doc.ID, "Avansam jābūt no 0 līdz dokumenta summai.");
+                    return ret;
+                }
+            }
+
             if (!IsGoodAcc(dr_doc.ACCOUT) || !IsGoodAcc(dr_doc.ACCIN))
             {
                 ret.AddDocError(dr_doc.ID, "Izsniedzējam vai saņēmējam nav norādīti finanšu grāmatvedības konti.");

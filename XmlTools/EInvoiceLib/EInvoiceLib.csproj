@@ -10,6 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- OASIS UBL 2.1 XSD schemas (embedded) and their validator; Peppol BIS Billing 3 uses UBL 2.1. -->
+    <PackageReference Include="UblSharp.Validation" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\XmlTools\XmlTools.csproj" />
   </ItemGroup>
 

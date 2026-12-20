@@ -1,0 +1,14 @@
+{
+  "profiles": {
+    "Compile sch folder": {
+      "commandName": "Project",
+      "commandLineArgs": "..\\sch -o ..\\sch\\xsl",
+      "workingDirectory": "$(ProjectDir)"
+    },
+    "Compile sch folder (keep steps)": {
+      "commandName": "Project",
+      "commandLineArgs": "..\\sch -o ..\\sch\\xsl --keep-steps",
+      "workingDirectory": "$(ProjectDir)"
+    }
+  }
+}

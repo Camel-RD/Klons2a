@@ -38,6 +38,7 @@ namespace DataObjectsEI
         public decimal Quantity { get; set; }
         public string Unit { get; set; }
         public decimal Price { get; set; }
+        /// <summary>Line allowances and charges together: an allowance (discount) is negative, a charge positive.</summary>
         public decimal AllowanceCharge { get; set; }
         public decimal TotalAmountBeforeTax { get; set; }
         public decimal VatRate { get; set; }
@@ -56,8 +57,7 @@ namespace DataObjectsEI
             AllowanceCharge = 0M;
             if (line.AllowanceCharge != null)
                 AllowanceCharge = line.AllowanceCharge
-                    .Where(x => x.ChargeIndicator)
-                    .Select(x => x?.Amount?.Value ?? 0M)
+                    .Select(x => (x?.Amount?.Value ?? 0M) * (x.ChargeIndicator ? 1M : -1M))  // allowance negative, charge positive
                     .Sum();
             TotalAmountBeforeTax = line.LineExtensionAmount.Value;
             VatRate = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.Percent ?? 0M;
@@ -78,8 +78,7 @@ namespace DataObjectsEI
             AllowanceCharge = 0M;
             if (line.AllowanceCharge != null)
                 AllowanceCharge = line.AllowanceCharge
-                    .Where(x => x.ChargeIndicator)
-                    .Select(x => x?.Amount?.Value ?? 0M)
+                    .Select(x => (x?.Amount?.Value ?? 0M) * (x.ChargeIndicator ? 1M : -1M))  // allowance negative, charge positive
                     .Sum();
             TotalAmountBeforeTax = line.LineExtensionAmount.Value;
             VatRate = line.Item.ClassifiedTaxCategory.FirstOrDefault()?.Percent ?? 0M;

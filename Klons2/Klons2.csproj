@@ -193,6 +193,7 @@
     <None Remove="SQL\SQLV052.txt" />
     <None Remove="SQL\SQLV053.txt" />
     <None Remove="SQL\SQLV054.txt" />
+    <None Remove="SQL\SQLV058.txt" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="SQL\SQLV003.txt" />
@@ -210,6 +211,7 @@
     <EmbeddedResource Include="SQL\SQLV052.txt" />
     <EmbeddedResource Include="SQL\SQLV053.txt" />
     <EmbeddedResource Include="SQL\SQLV054.txt" />
+    <EmbeddedResource Include="SQL\SQLV058.txt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="SourceGrid">

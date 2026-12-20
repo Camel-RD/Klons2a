@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using EInvoiceLib.SchematronOutput;
@@ -16,7 +17,8 @@ namespace EInvoiceLib
     /// back; each failed assert becomes an XmlDocumentValidationError (flag "fatal" = error, anything else = warning). The
     /// e-invoice manager uses ValidateUbiDocument2 (in memory) and lists only the errors. The file-based variants
     /// (ValidateUbiDocument, ValidateXmlDocument, …ToFile, the external XmlValidatorCli.exe) are no longer called.
-    /// No XSD schema check is done here.
+    /// ValidateUbiDocument2 first checks the document against the OASIS UBL 2.1 XSD schemas (ValidateXsd, with
+    /// UblSharp.Validation); the Schematron rules run only when that check finds no errors.
     /// </summary>
     public class EInvoiceValidator
     {
@@ -39,11 +41,77 @@ namespace EInvoiceLib
         public static List<XmlDocumentValidationError> ValidateUbiDocument2(string xml_filename,
             string peppol_xsl_filename, string cen_xsl_filename)
         {
+            // Schematron rules on a document with a broken structure give mostly noise: stop at XSD errors.
+            var xsd_errors = ValidateXsd(xml_filename)
+                .Where(x => x.Severity == XmlSeverityType.Error)
+                .ToList();
+            if (xsd_errors.Count > 0)
+                return xsd_errors;
+
             var ret1 = ValidateXmlDocument2(xml_filename, peppol_xsl_filename);
             var ret2 = ValidateXmlDocument2(xml_filename, cen_xsl_filename);
             var ret = ret1.Concat(ret2)
                 .Where(x => x.Severity == XmlSeverityType.Error)
                 .ToList();
+            return ret;
+        }
+
+        /// <summary>
+        /// Checks the file against the OASIS UBL 2.1 XSD schemas (Invoice, CreditNote and the other UBL 2.1 documents;
+        /// the schemas are embedded in UblSharp.Validation). The XML is checked as it is, not loaded into UblSharp
+        /// objects first: that round trip would silently drop unknown or misplaced elements. Returns errors and
+        /// warnings (Code "XSD"); a missing file, XML that is not well-formed or a failed check is a single error entry.
+        /// </summary>
+        public static List<XmlDocumentValidationError> ValidateXsd(string xml_filename)
+        {
+            var ret = new List<XmlDocumentValidationError>();
+
+            if (!File.Exists(xml_filename))
+            {
+                ret.Add(new XmlDocumentValidationError($"Fails {xml_filename} nav atrasts.",
+                    XmlSeverityType.Error, ""));
+                return ret;
+            }
+
+            XmlDocument document;
+            try
+            {
+                // PreserveWhitespace: the validator re-saves the document, so line numbers stay close to the file's.
+                document = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
+                var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit };
+                using (var reader = XmlReader.Create(xml_filename, settings))
+                {
+                    document.Load(reader);
+                }
+            }
+            catch (XmlException ex)
+            {
+                ret.Add(new XmlDocumentValidationError("Fails nav korekts XML.\r\nKļūda: " + ex.Message,
+                    XmlSeverityType.Error, "XSD"));
+                return ret;
+            }
+            catch (Exception ex)
+            {
+                ret.Add(new XmlDocumentValidationError($"Neizdevās nolasīt failu {xml_filename}.\r\nKļūda: " +
+                    ex.Message, XmlSeverityType.Error, ""));
+                return ret;
+            }
+
+            try
+            {
+                var errors = UblSharp.Validation.UblDocumentValidator.Default.Validate(document);
+                foreach (var error in errors)
+                {
+                    var line = error.Exception?.LineNumber ?? 0;
+                    var msg = line > 0 ? $"XSD; {error.Message} (rinda {line})" : $"XSD; {error.Message}";
+                    ret.Add(new XmlDocumentValidationError(msg, error.Severity, "XSD"));
+                }
+            }
+            catch (Exception ex)
+            {
+                ret.Add(new XmlDocumentValidationError("XSD pārbaude neizdevās.\r\nKļūda: " +
+                    ExceptionText(ex), XmlSeverityType.Error, ""));
+            }
             return ret;
         }
 
