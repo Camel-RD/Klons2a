@@ -376,19 +376,22 @@ namespace KlonsLIB.Forms
 
         public virtual void ShowInfo(string msg, string title = "Info", Form owner = null)
         {
+            owner ??= this;
             MyMessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Information, null, owner);
         }
         public virtual void ShowWarning(string msg, string title = "Brīdinājums!", Form owner = null)
         {
+            owner ??= this;
             MyMessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Warning, null, owner);
         }
         public virtual void ShowError(string msg, string title = "Kļūda!", Form owner = null)
         {
+            owner ??= this;
             MyMessageBox.Show(msg, title, MessageBoxButtons.OK, MessageBoxIcon.Error, null, owner);
         }
         public virtual bool AskSomething(string askwhat, Form owner = null)
         {
-            if (owner == null) owner = MyMainForm;
+            owner ??= this;
             DialogResult response = MyMessageBox.Show(askwhat,
                 "",
                 MessageBoxButtons.YesNo,
