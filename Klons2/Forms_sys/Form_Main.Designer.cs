@@ -66,6 +66,7 @@ namespace KlonsF
             miFReģistri = new System.Windows.Forms.ToolStripMenuItem();
             miFDokumentim = new System.Windows.Forms.ToolStripMenuItem();
             miFIeraksti = new System.Windows.Forms.ToolStripMenuItem();
+            toolStripSeparator28 = new System.Windows.Forms.ToolStripSeparator();
             miFMaksājumi = new System.Windows.Forms.ToolStripMenuItem();
             miFParametri = new System.Windows.Forms.ToolStripMenuItem();
             miFBankasKonti = new System.Windows.Forms.ToolStripMenuItem();
@@ -234,7 +235,7 @@ namespace KlonsF
             tsWindowList = new System.Windows.Forms.ToolStrip();
             myStyleDefs = new KlonsP.Classes.MyStyleDefs();
             ChatCheckTimer = new System.Windows.Forms.Timer(components);
-            toolStripSeparator28 = new System.Windows.Forms.ToolStripSeparator();
+            miMEdsEInvoiceList = new System.Windows.Forms.ToolStripMenuItem();
             menuStrip1.SuspendLayout();
             SuspendLayout();
             // 
@@ -466,6 +467,11 @@ namespace KlonsF
             miFIeraksti.Size = new System.Drawing.Size(216, 24);
             miFIeraksti.Text = "Ieraksti";
             miFIeraksti.Click += miFIeraksti_Click;
+            // 
+            // toolStripSeparator28
+            // 
+            toolStripSeparator28.Name = "toolStripSeparator28";
+            toolStripSeparator28.Size = new System.Drawing.Size(213, 6);
             // 
             // miFMaksājumi
             // 
@@ -1250,7 +1256,7 @@ namespace KlonsF
             // 
             // miMNoliktava
             // 
-            miMNoliktava.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { miMDokumenti, toolStripSeparator17, miMNoliktavasPartneri, miMArtikuli, miMArtikuluKategorijas, miCenasUnAtlaides, toolStripSeparator18, miMInventarizācijasDokumenti, toolStripSeparator19, miMPārskati, miMEinvoiceManager, miMRīki, toolStripSeparator20, miMDažādiSaraksti, miMParams });
+            miMNoliktava.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { miMDokumenti, toolStripSeparator17, miMNoliktavasPartneri, miMArtikuli, miMArtikuluKategorijas, miCenasUnAtlaides, toolStripSeparator18, miMInventarizācijasDokumenti, toolStripSeparator19, miMPārskati, miMEinvoiceManager, miMEdsEInvoiceList, miMRīki, toolStripSeparator20, miMDažādiSaraksti, miMParams });
             miMNoliktava.Name = "miMNoliktava";
             miMNoliktava.Size = new System.Drawing.Size(84, 24);
             miMNoliktava.Text = "Noliktava";
@@ -1609,10 +1615,12 @@ namespace KlonsF
             ChatCheckTimer.Interval = 600000;
             ChatCheckTimer.Tick += ChatCheckTimer_Tick;
             // 
-            // toolStripSeparator28
+            // miMEdsEInvoiceList
             // 
-            toolStripSeparator28.Name = "toolStripSeparator28";
-            toolStripSeparator28.Size = new System.Drawing.Size(213, 6);
+            miMEdsEInvoiceList.Name = "miMEdsEInvoiceList";
+            miMEdsEInvoiceList.Size = new System.Drawing.Size(254, 24);
+            miMEdsEInvoiceList.Text = "EDS e-rēķinu saraksts";
+            miMEdsEInvoiceList.Click += miMEdsEInvoiceList_Click;
             // 
             // Form_Main
             // 
@@ -1850,5 +1858,6 @@ namespace KlonsF
         private System.Windows.Forms.ToolStripMenuItem miFMaksājumuSaraksts;
         private System.Windows.Forms.ToolStripMenuItem miFParametri;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator28;
+        private System.Windows.Forms.ToolStripMenuItem miMEdsEInvoiceList;
     }
 }

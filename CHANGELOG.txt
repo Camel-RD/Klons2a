@@ -1,3 +1,8 @@
+v2026.12.#07
+	E-rēķini:
+		pievienota avansa rēķinu apstrāde
+		pievienota e-rēķinu augšuplāde uz EDS un EDS e-rēķinu saraksta apskate
+
 v2026.12.#03
 	E-rēķini:
 		pārbaude pārcelta uz SaxonCS-HE bibliotēku (XmlValidatorDll.dll vairs nav vajadzīgs)

@@ -1,4 +1,5 @@
 using KlonsChatAdmin;
+using Refit;
 using System;
 using System.Windows.Forms;
 
@@ -20,6 +21,7 @@ namespace KlonsChatAdmin
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             ApplicationConfiguration.Initialize();
             Application.SetColorMode(SystemColorMode.Dark);
+            ReflectionSupport.EnsureRegistered();
             Application.Run(new Form_Admin());
         }
     }

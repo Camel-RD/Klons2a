@@ -11,6 +11,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using UblSharp;
@@ -35,8 +36,8 @@ namespace KlonsM.FormsEI
         /// </summary>
         public Form_EInvoiceManager()
         {
-            SetupMenuRenderer();
             InitializeComponent();
+            SetupMenuRenderer();
             CheckMyFontAndColors();
             MakeGrid();
             tcTabs.TabPages[1].Hide();
@@ -211,8 +212,10 @@ namespace KlonsM.FormsEI
         /// </summary>
         public void SaveSenderTab()
         {
+            // reload just before saving, so the EDS keys saved meanwhile by Form_EdsKey are not overwritten
+            LoadedEInvoiceManagerConfig = EInvoiceManagerConfig.Load(MyData.EInvoiceManagerConfigFileName);
             LoadedEInvoiceManagerConfig.Templates = EMailTemplates.ToList();
-            Utils.SaveDataToXML(LoadedEInvoiceManagerConfig, MyData.EInvoiceManagerConfigFileName);
+            LoadedEInvoiceManagerConfig.Save(MyData.EInvoiceManagerConfigFileName);
             TakeTemplatesSnapshot();
         }
 
@@ -529,7 +532,7 @@ namespace KlonsM.FormsEI
         {
             if (invoice == null || invoice.InvoiceLines.Count == 0) return;
             var table_units = MyData.DataSetKlonsM.M_UNITS;
-            foreach(var line in invoice.InvoiceLines)
+            foreach (var line in invoice.InvoiceLines)
             {
                 line.ItemId = (line.ItemId, line.ItemBarCode) switch
                 {
@@ -1218,11 +1221,11 @@ namespace KlonsM.FormsEI
                 tbSettingsEmailServerPort.Text = "587";
             }
             else
-            if (email.ToLower().EndsWith("inbox.lv"))
-            {
-                tbSettingsEmailServer.Text = "mail.inbox.lv";
-                tbSettingsEmailServerPort.Text = "465";
-            }
+                if (email.ToLower().EndsWith("inbox.lv"))
+                {
+                    tbSettingsEmailServer.Text = "mail.inbox.lv";
+                    tbSettingsEmailServerPort.Text = "465";
+                }
         }
 
 
@@ -1283,6 +1286,51 @@ namespace KlonsM.FormsEI
         private void tsbTemplateCodeInvoiceId_Click(object sender, EventArgs e)
         {
             EmailTemplateInsertText(TagInvoiceID);
+        }
+
+        EdsApiClient EdsClient = new();  // keeps the EDS key password while the form is open
+
+        /// <summary>
+        /// Uploads the ticked (and valid) XML files to EDS for the current company in Form_SendingToEds (progress, status
+        /// of each, errors). Then offers to open the EDS document list for the issue dates of the uploaded invoices up to
+        /// today, positioned on the first uploaded document.
+        /// </summary>
+        async Task SendToEds()
+        {
+            dgvInvoiceList.EndEdit();
+            var selected_invoices = InvoiceList_Filtered.Where(x => x.Checked).ToList();
+            if (selected_invoices.Count == 0)
+            {
+                MyMainForm.ShowWarning("Neviens rēķins nav atzīmēts.");
+                return;
+            }
+            var ct_notvalid = selected_invoices.Where(x => x.ValidationMessage != "Ok").Count();
+            if (ct_notvalid > 0)
+            {
+                MyMainForm.ShowWarning($"{ct_notvalid} rēķinos ir atrastas ķļūdas.");
+                return;
+            }
+            if (!MyMainForm.AskSomething($"Nosūtīt {selected_invoices.Count} e-rēķinus uz EDS " +
+                $"({MyData.Params.CompName} {MyData.Params.CompRegNr})?", this)) return;
+            if (!EdsClient.Init(this)) return;
+
+            var uploaded = Form_SendingToEds.Upload(selected_invoices, EdsClient, this);
+            if (uploaded.Count == 0) return;
+            if (!MyMainForm.AskSomething("Atvērt EDS dokumentu sarakstu?", this)) return;
+
+            var today = DateTime.Today;
+            var issuedates = uploaded.Select(x => x.Invoice.IssueDate ?? today).ToList();
+            var dt1 = issuedates.Min();
+            var dt2 = issuedates.Max();
+            if (dt2 < today) dt2 = today;
+            var frm = MyMainForm.ShowForm(typeof(Form_EdsEinvoiceList)) as Form_EdsEinvoiceList;
+            if (frm == null) return;
+            await frm.ShowUploaded(EdsClient, dt1, dt2, uploaded.Select(x => x.Id));
+        }
+
+        private async void tsbSendToEDS_Click(object sender, EventArgs e)
+        {
+            await SendToEds();
         }
     }
 }

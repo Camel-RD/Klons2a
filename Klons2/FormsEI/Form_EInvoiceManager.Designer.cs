@@ -96,6 +96,9 @@
             grInvoiceTitleBillingReference = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
             grInvoiceBillingReferenceDate = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceBillingReferenceId = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grInvoiceTitleOtherReferences = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
+            grInvoiceContractId = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
+            grInvoiceOrderid = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceNewColumn2 = new KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand();
             grInvoiceTitleCustomer = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
             grInvoiceCustomerName = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
@@ -103,14 +106,21 @@
             grInvoiceCustomerVATRegNr = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             grInvoiceCustomerAddress = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             gdInvoicePayerAccount = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
-            grInvoiceTitleOtherReferences = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
-            grInvoiceContractId = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
-            grInvoiceOrderid = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
-            grInvoiceNewColumn3 = new KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand();
             grInvoiceTitleNote = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle();
             grInvoiceNote = new KlonsLIB.MySourceGrid.GridRows.MyGridRowMultiLineTextBox();
             grtLineTextBox = new KlonsLIB.MySourceGrid.GridRows.MyGridRowTextBoxA();
             dgvLines = new KlonsLIB.Components.MyDataGridView();
+            dgcLineId = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineItemId = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineItemName = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineQuantity = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineUnit = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLinePrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineAllowanceCharge = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineTotalAmountBeforeTax = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineVatRate = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineVatType = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineTotalAmount = new System.Windows.Forms.DataGridViewTextBoxColumn();
             bsInvoiceLines = new System.Windows.Forms.BindingSource(components);
             tpErrors = new System.Windows.Forms.TabPage();
             tbErrors = new KlonsLIB.Components.FlatRichTextBox();
@@ -150,17 +160,8 @@
             label4 = new System.Windows.Forms.Label();
             label1 = new System.Windows.Forms.Label();
             tbSettingsFileFolder = new KlonsLIB.Components.TextBoxWithButton();
-            dgcLineId = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineItemId = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineItemName = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineQuantity = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineUnit = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLinePrice = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineAllowanceCharge = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineTotalAmountBeforeTax = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineVatRate = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineVatType = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            dgcLineTotalAmount = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            grInvoiceNewColumn3 = new KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand();
+            tsbSendToEDS = new System.Windows.Forms.ToolStripButton();
             tcTabs.SuspendLayout();
             tpInvoiceList.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvInvoiceList).BeginInit();
@@ -325,7 +326,7 @@
             // tspInvoiceList
             // 
             tspInvoiceList.Dock = System.Windows.Forms.DockStyle.Bottom;
-            tspInvoiceList.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbShowInvoice, tsdSelectInveoices, tsdValidateInveoices, tsbMoveSelectedInvices, tsbShowRealInvoice });
+            tspInvoiceList.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbShowInvoice, tsdSelectInveoices, tsdValidateInveoices, tsbMoveSelectedInvices, tsbShowRealInvoice, tsbSendToEDS });
             tspInvoiceList.Location = new System.Drawing.Point(3, 264);
             tspInvoiceList.Name = "tspInvoiceList";
             tspInvoiceList.Padding = new System.Windows.Forms.Padding(0, 3, 1, 2);
@@ -559,7 +560,6 @@
             sgrInvoice.RowList.Add(grInvoiceCustomerVATRegNr);
             sgrInvoice.RowList.Add(grInvoiceCustomerAddress);
             sgrInvoice.RowList.Add(gdInvoicePayerAccount);
-            //sgrInvoice.RowList.Add(grInvoiceNewColumn3);
             sgrInvoice.RowList.Add(grInvoiceTitleNote);
             sgrInvoice.RowList.Add(grInvoiceNote);
             sgrInvoice.RowTemplateList.Add(grtLineTextBox);
@@ -574,9 +574,9 @@
             invoiceView1.AllowanceTotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.BillingReferenceId = null;
             invoiceView1.BillingReferenceIssueDate = null;
+            invoiceView1.ChargeTotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.Checked = false;
             invoiceView1.ContractDocumentReferenceId = null;
-            invoiceView1.ChargeTotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.CurrencyCode = "EUR";
             invoiceView1.CustomerAddress = null;
             invoiceView1.CustomerAddressCountry = "LV";
@@ -589,12 +589,13 @@
             invoiceView1.FullFileName = null;
             invoiceView1.ID = null;
             invoiceView1.InvoiceDocumentExtension = null;
+            invoiceView1.InvoiceTypeCode = null;
             invoiceView1.IssueDate = new System.DateTime(0L);
             invoiceView1.Note = "";
             invoiceView1.OrderReferenceId = null;
             invoiceView1.PayeeFinancialAccountID = null;
-            invoiceView1.PrepaidAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.PayerFinancialAccountID = null;
+            invoiceView1.PrepaidAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.SubFolderName = null;
             invoiceView1.SupplierAddress = null;
             invoiceView1.SupplierAddressCountry = "LV";
@@ -660,9 +661,8 @@
             // grInvoiceTotalLines
             // 
             grInvoiceTotalLines.AllowNull = true;
+            grInvoiceTotalLines.DataMember = null;
             grInvoiceTotalLines.GridPropertyName = "TotalAmountLines";
-            grInvoiceTotalAllowances.DataMember = "TotalAmountLines";
-            grInvoiceTotalAllowances.DataSource = bsInvoiceList;
             grInvoiceTotalLines.Name = "grInvoiceTotalLines";
             grInvoiceTotalLines.RowTitle = "Kopā (rindas)";
             grInvoiceTotalLines.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.DecimalN;
@@ -849,7 +849,8 @@
             grInvoiceOrderid.GridPropertyName = "OrderReferenceId";
             grInvoiceOrderid.Name = "grInvoiceOrderid";
             grInvoiceOrderid.RowTitle = "Pasūtijuma Nr.";
-            grInvoiceOrderid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;            // 
+            grInvoiceOrderid.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
+            // 
             // grInvoiceNewColumn2
             // 
             grInvoiceNewColumn2.Command = KlonsLIB.MySourceGrid.GridRows.EMyGridRowCommands.StartNewColumn;
@@ -911,14 +912,6 @@
             gdInvoicePayerAccount.RowTitle = "Bankas konts";
             gdInvoicePayerAccount.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
             // 
-            // grInvoiceNewColumn3
-            // 
-            grInvoiceNewColumn3.CaptionColumnWidth = 100;
-            grInvoiceNewColumn3.Command = KlonsLIB.MySourceGrid.GridRows.EMyGridRowCommands.StartNewSection;
-            grInvoiceNewColumn3.DataColumnWidth = 100;
-            grInvoiceNewColumn3.Name = "grInvoiceNewColumn3";
-            grInvoiceNewColumn3.RowTitle = "";
-            // 
             // grInvoiceTitleNote
             // 
             grInvoiceTitleNote.Name = "grInvoiceTitleNote";
@@ -936,7 +929,6 @@
             // 
             // grtLineTextBox
             // 
-            grtLineTextBox.DataMember = null;
             grtLineTextBox.Name = "grtLineTextBox";
             grtLineTextBox.RowTitle = null;
             grtLineTextBox.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
@@ -959,6 +951,125 @@
             dgvLines.RowTemplate.Height = 25;
             dgvLines.Size = new System.Drawing.Size(1093, 162);
             dgvLines.TabIndex = 0;
+            // 
+            // dgcLineId
+            // 
+            dgcLineId.DataPropertyName = "ID";
+            dgcLineId.HeaderText = "id";
+            dgcLineId.Name = "dgcLineId";
+            dgcLineId.ReadOnly = true;
+            dgcLineId.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineId.ToolTipText = "rēķina rindas identifikators";
+            dgcLineId.Width = 40;
+            // 
+            // dgcLineItemId
+            // 
+            dgcLineItemId.DataPropertyName = "ItemId";
+            dgcLineItemId.HeaderText = "artikuls";
+            dgcLineItemId.Name = "dgcLineItemId";
+            dgcLineItemId.ReadOnly = true;
+            dgcLineItemId.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineItemId.Width = 120;
+            // 
+            // dgcLineItemName
+            // 
+            dgcLineItemName.DataPropertyName = "ItemName";
+            dgcLineItemName.HeaderText = "nosaukums";
+            dgcLineItemName.Name = "dgcLineItemName";
+            dgcLineItemName.ReadOnly = true;
+            dgcLineItemName.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineItemName.Width = 200;
+            // 
+            // dgcLineQuantity
+            // 
+            dgcLineQuantity.DataPropertyName = "Quantity";
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.BottomCenter;
+            dgcLineQuantity.DefaultCellStyle = dataGridViewCellStyle2;
+            dgcLineQuantity.HeaderText = "daudzums";
+            dgcLineQuantity.Name = "dgcLineQuantity";
+            dgcLineQuantity.ReadOnly = true;
+            dgcLineQuantity.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineQuantity.Width = 80;
+            // 
+            // dgcLineUnit
+            // 
+            dgcLineUnit.DataPropertyName = "Unit";
+            dgcLineUnit.HeaderText = "mērv.";
+            dgcLineUnit.Name = "dgcLineUnit";
+            dgcLineUnit.ReadOnly = true;
+            dgcLineUnit.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineUnit.ToolTipText = "mērvienība";
+            dgcLineUnit.Width = 60;
+            // 
+            // dgcLinePrice
+            // 
+            dgcLinePrice.DataPropertyName = "Price";
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            dataGridViewCellStyle3.Format = "0.######";
+            dgcLinePrice.DefaultCellStyle = dataGridViewCellStyle3;
+            dgcLinePrice.HeaderText = "cena";
+            dgcLinePrice.Name = "dgcLinePrice";
+            dgcLinePrice.ReadOnly = true;
+            dgcLinePrice.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLinePrice.Width = 80;
+            // 
+            // dgcLineAllowanceCharge
+            // 
+            dgcLineAllowanceCharge.DataPropertyName = "AllowanceCharge";
+            dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle4.Format = "N2";
+            dgcLineAllowanceCharge.DefaultCellStyle = dataGridViewCellStyle4;
+            dgcLineAllowanceCharge.HeaderText = "atlaide";
+            dgcLineAllowanceCharge.Name = "dgcLineAllowanceCharge";
+            dgcLineAllowanceCharge.ReadOnly = true;
+            dgcLineAllowanceCharge.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineAllowanceCharge.Width = 80;
+            // 
+            // dgcLineTotalAmountBeforeTax
+            // 
+            dgcLineTotalAmountBeforeTax.DataPropertyName = "TotalAmountBeforeTax";
+            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle5.Format = "N2";
+            dgcLineTotalAmountBeforeTax.DefaultCellStyle = dataGridViewCellStyle5;
+            dgcLineTotalAmountBeforeTax.HeaderText = "summa";
+            dgcLineTotalAmountBeforeTax.Name = "dgcLineTotalAmountBeforeTax";
+            dgcLineTotalAmountBeforeTax.ReadOnly = true;
+            dgcLineTotalAmountBeforeTax.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineTotalAmountBeforeTax.Width = 90;
+            // 
+            // dgcLineVatRate
+            // 
+            dgcLineVatRate.DataPropertyName = "VatRate";
+            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            dgcLineVatRate.DefaultCellStyle = dataGridViewCellStyle6;
+            dgcLineVatRate.HeaderText = "PVN likme";
+            dgcLineVatRate.Name = "dgcLineVatRate";
+            dgcLineVatRate.ReadOnly = true;
+            dgcLineVatRate.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineVatRate.Width = 90;
+            // 
+            // dgcLineVatType
+            // 
+            dgcLineVatType.DataPropertyName = "VatType";
+            dataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dgcLineVatType.DefaultCellStyle = dataGridViewCellStyle7;
+            dgcLineVatType.HeaderText = "PVN vaids";
+            dgcLineVatType.Name = "dgcLineVatType";
+            dgcLineVatType.ReadOnly = true;
+            dgcLineVatType.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineVatType.Width = 120;
+            // 
+            // dgcLineTotalAmount
+            // 
+            dgcLineTotalAmount.DataPropertyName = "TotalAmount";
+            dataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle8.Format = "N2";
+            dgcLineTotalAmount.DefaultCellStyle = dataGridViewCellStyle8;
+            dgcLineTotalAmount.HeaderText = "kopā ar PVN";
+            dgcLineTotalAmount.Name = "dgcLineTotalAmount";
+            dgcLineTotalAmount.ReadOnly = true;
+            dgcLineTotalAmount.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineTotalAmount.Width = 99;
             // 
             // bsInvoiceLines
             // 
@@ -1344,124 +1455,23 @@
             tbSettingsFileFolder.TabIndex = 0;
             tbSettingsFileFolder.ButtonClicked += tbSettingsFileFolder_ButtonClicked;
             // 
-            // dgcLineId
+            // grInvoiceNewColumn3
             // 
-            dgcLineId.DataPropertyName = "ID";
-            dgcLineId.HeaderText = "id";
-            dgcLineId.Name = "dgcLineId";
-            dgcLineId.ReadOnly = true;
-            dgcLineId.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineId.ToolTipText = "rēķina rindas identifikators";
-            dgcLineId.Width = 40;
+            grInvoiceNewColumn3.CaptionColumnWidth = 100;
+            grInvoiceNewColumn3.Command = KlonsLIB.MySourceGrid.GridRows.EMyGridRowCommands.StartNewSection;
+            grInvoiceNewColumn3.DataColumnWidth = 100;
+            grInvoiceNewColumn3.Name = "grInvoiceNewColumn3";
+            grInvoiceNewColumn3.RowTitle = "";
             // 
-            // dgcLineItemId
+            // tsbSendToEDS
             // 
-            dgcLineItemId.DataPropertyName = "ItemId";
-            dgcLineItemId.HeaderText = "artikuls";
-            dgcLineItemId.Name = "dgcLineItemId";
-            dgcLineItemId.ReadOnly = true;
-            dgcLineItemId.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineItemId.Width = 120;
-            // 
-            // dgcLineItemName
-            // 
-            dgcLineItemName.DataPropertyName = "ItemName";
-            dgcLineItemName.HeaderText = "nosaukums";
-            dgcLineItemName.Name = "dgcLineItemName";
-            dgcLineItemName.ReadOnly = true;
-            dgcLineItemName.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineItemName.Width = 200;
-            // 
-            // dgcLineQuantity
-            // 
-            dgcLineQuantity.DataPropertyName = "Quantity";
-            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.BottomCenter;
-            dgcLineQuantity.DefaultCellStyle = dataGridViewCellStyle2;
-            dgcLineQuantity.HeaderText = "daudzums";
-            dgcLineQuantity.Name = "dgcLineQuantity";
-            dgcLineQuantity.ReadOnly = true;
-            dgcLineQuantity.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineQuantity.Width = 80;
-            // 
-            // dgcLineUnit
-            // 
-            dgcLineUnit.DataPropertyName = "Unit";
-            dgcLineUnit.HeaderText = "mērv.";
-            dgcLineUnit.Name = "dgcLineUnit";
-            dgcLineUnit.ReadOnly = true;
-            dgcLineUnit.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineUnit.ToolTipText = "mērvienība";
-            dgcLineUnit.Width = 60;
-            // 
-            // dgcLinePrice
-            // 
-            dgcLinePrice.DataPropertyName = "Price";
-            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            dataGridViewCellStyle3.Format = "0.######";
-            dgcLinePrice.DefaultCellStyle = dataGridViewCellStyle3;
-            dgcLinePrice.HeaderText = "cena";
-            dgcLinePrice.Name = "dgcLinePrice";
-            dgcLinePrice.ReadOnly = true;
-            dgcLinePrice.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLinePrice.Width = 80;
-            // 
-            // dgcLineAllowanceCharge
-            // 
-            dgcLineAllowanceCharge.DataPropertyName = "AllowanceCharge";
-            dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle4.Format = "N2";
-            dgcLineAllowanceCharge.DefaultCellStyle = dataGridViewCellStyle4;
-            dgcLineAllowanceCharge.HeaderText = "atlaide";
-            dgcLineAllowanceCharge.Name = "dgcLineAllowanceCharge";
-            dgcLineAllowanceCharge.ReadOnly = true;
-            dgcLineAllowanceCharge.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineAllowanceCharge.Width = 80;
-            // 
-            // dgcLineTotalAmountBeforeTax
-            // 
-            dgcLineTotalAmountBeforeTax.DataPropertyName = "TotalAmountBeforeTax";
-            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle5.Format = "N2";
-            dgcLineTotalAmountBeforeTax.DefaultCellStyle = dataGridViewCellStyle5;
-            dgcLineTotalAmountBeforeTax.HeaderText = "summa";
-            dgcLineTotalAmountBeforeTax.Name = "dgcLineTotalAmountBeforeTax";
-            dgcLineTotalAmountBeforeTax.ReadOnly = true;
-            dgcLineTotalAmountBeforeTax.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineTotalAmountBeforeTax.Width = 90;
-            // 
-            // dgcLineVatRate
-            // 
-            dgcLineVatRate.DataPropertyName = "VatRate";
-            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            dgcLineVatRate.DefaultCellStyle = dataGridViewCellStyle6;
-            dgcLineVatRate.HeaderText = "PVN likme";
-            dgcLineVatRate.Name = "dgcLineVatRate";
-            dgcLineVatRate.ReadOnly = true;
-            dgcLineVatRate.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineVatRate.Width = 90;
-            // 
-            // dgcLineVatType
-            // 
-            dgcLineVatType.DataPropertyName = "VatType";
-            dataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dgcLineVatType.DefaultCellStyle = dataGridViewCellStyle7;
-            dgcLineVatType.HeaderText = "PVN vaids";
-            dgcLineVatType.Name = "dgcLineVatType";
-            dgcLineVatType.ReadOnly = true;
-            dgcLineVatType.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineVatType.Width = 120;
-            // 
-            // dgcLineTotalAmount
-            // 
-            dgcLineTotalAmount.DataPropertyName = "TotalAmount";
-            dataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle8.Format = "N2";
-            dgcLineTotalAmount.DefaultCellStyle = dataGridViewCellStyle8;
-            dgcLineTotalAmount.HeaderText = "kopā ar PVN";
-            dgcLineTotalAmount.Name = "dgcLineTotalAmount";
-            dgcLineTotalAmount.ReadOnly = true;
-            dgcLineTotalAmount.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            dgcLineTotalAmount.Width = 99;
+            tsbSendToEDS.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            tsbSendToEDS.Image = (System.Drawing.Image)resources.GetObject("tsbSendToEDS.Image");
+            tsbSendToEDS.ImageTransparentColor = System.Drawing.Color.Magenta;
+            tsbSendToEDS.Name = "tsbSendToEDS";
+            tsbSendToEDS.Size = new System.Drawing.Size(111, 24);
+            tsbSendToEDS.Text = "Nosūtīt uz EDS";
+            tsbSendToEDS.Click += tsbSendToEDS_Click;
             // 
             // Form_EInvoiceManager
             // 
@@ -1628,5 +1638,6 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineVatRate;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineVatType;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineTotalAmount;
+        private System.Windows.Forms.ToolStripButton tsbSendToEDS;
     }
 }

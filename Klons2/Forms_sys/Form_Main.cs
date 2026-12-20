@@ -1124,6 +1124,10 @@ namespace KlonsF
         {
             ShowFormM<KlonsM.FormsEI.Form_EInvoiceManager>();
         }
+        private void miMEdsEInvoiceList_Click(object sender, EventArgs e)
+        {
+            ShowFormM<KlonsM.FormsEI.Form_EdsEinvoiceList>();
+        }
 
         #endregion
 

@@ -47,12 +47,18 @@ namespace DataObjectsEI
         public string SupplierAddress { get; set; }
         public string SupplierAddressCountry { get; set; }
         public string SupplierEndpointID { get; set; }
+        /// <summary>Supplier's registration number, see GetPartyRegNr.</summary>
         public string SupplierID { get; set; }
+        /// <summary>Supplier's VAT number (PartyTaxScheme with TaxScheme VAT, BT-31).</summary>
+        public string SupplierVatID { get; set; }
         public string CustomerName { get; set; }
         public string CustomerAddress { get; set; }
         public string CustomerAddressCountry { get; set; }
         public string CustomerEndpointID { get; set; }
+        /// <summary>Customer's registration number, see GetPartyRegNr.</summary>
         public string CustomerID { get; set; }
+        /// <summary>Customer's VAT number (PartyTaxScheme with TaxScheme VAT, BT-48).</summary>
+        public string CustomerVatID { get; set; }
         public decimal TotalAmount { get; set; }
         public decimal TotalAmountBeforeTax { get; set; }
         /// <summary>Sum of document-level allowances (BT-107); 0 when the document has none. Already deducted in TotalAmountBeforeTax.</summary>
@@ -96,19 +102,21 @@ namespace DataObjectsEI
             if (PayerFinancialAccountID is null)
                 PayerFinancialAccountID = paymentMeans?.PaymentMandate?.PayerFinancialAccount?.ID?.Value;
 
-            SupplierName = invoice.AccountingSupplierParty.Party.PartyName.FirstOrDefault()?.Name;
-            SupplierID = invoice.AccountingSupplierParty.Party.PartyIdentification.FirstOrDefault()?.ID?.Value;
+            SupplierName = GetPartyName(invoice.AccountingSupplierParty?.Party);
+            SupplierID = GetPartyRegNr(invoice.AccountingSupplierParty?.Party);
+            SupplierVatID = GetPartyVatID(invoice.AccountingSupplierParty?.Party);
             SupplierEndpointID = invoice.AccountingSupplierParty.Party.EndpointID.Value;
-            var address = invoice.AccountingSupplierParty.Party.PostalAddress;
+            var address = invoice.AccountingSupplierParty?.Party?.PostalAddress;
             SupplierAddress = FormatAddress(address);
-            SupplierAddressCountry = address.Country.IdentificationCode;
+            SupplierAddressCountry = address?.Country?.IdentificationCode?.Value ?? SupplierAddressCountry;
 
-            CustomerName = invoice.AccountingCustomerParty.Party.PartyName.FirstOrDefault()?.Name;
-            CustomerID = invoice.AccountingCustomerParty.Party.PartyIdentification.FirstOrDefault()?.ID;
+            CustomerName = GetPartyName(invoice.AccountingCustomerParty?.Party);
+            CustomerID = GetPartyRegNr(invoice.AccountingCustomerParty?.Party);
+            CustomerVatID = GetPartyVatID(invoice.AccountingCustomerParty?.Party);
             CustomerEndpointID = invoice.AccountingCustomerParty.Party.EndpointID.Value;
-            address = invoice.AccountingCustomerParty.Party.PostalAddress;
+            address = invoice.AccountingCustomerParty?.Party?.PostalAddress;
             CustomerAddress = FormatAddress(address);
-            CustomerAddressCountry = address.Country.IdentificationCode;
+            CustomerAddressCountry = address?.Country?.IdentificationCode?.Value ?? CustomerAddressCountry;
 
             TotalAmount = invoice.LegalMonetaryTotal.TaxInclusiveAmount.Value;
             TotalAmountBeforeTax = invoice.LegalMonetaryTotal.TaxExclusiveAmount.Value;
@@ -150,19 +158,21 @@ namespace DataObjectsEI
             if (PayerFinancialAccountID is null)
                 PayerFinancialAccountID = paymentMeans?.PaymentMandate?.PayerFinancialAccount?.ID?.Value;
 
-            SupplierName = creditnote.AccountingSupplierParty.Party.PartyName.FirstOrDefault()?.Name;
-            SupplierID = creditnote.AccountingSupplierParty.Party.PartyIdentification.FirstOrDefault()?.ID?.Value;
+            SupplierName = GetPartyName(creditnote.AccountingSupplierParty?.Party);
+            SupplierID = GetPartyRegNr(creditnote.AccountingSupplierParty?.Party);
+            SupplierVatID = GetPartyVatID(creditnote.AccountingSupplierParty?.Party);
             SupplierEndpointID = creditnote.AccountingSupplierParty.Party.EndpointID.Value;
-            var address = creditnote.AccountingSupplierParty.Party.PostalAddress;
+            var address = creditnote.AccountingSupplierParty?.Party?.PostalAddress;
             SupplierAddress = FormatAddress(address);
-            SupplierAddressCountry = address.Country.IdentificationCode;
+            SupplierAddressCountry = address?.Country?.IdentificationCode?.Value ?? SupplierAddressCountry;
 
-            CustomerName = creditnote.AccountingCustomerParty.Party.PartyName.FirstOrDefault()?.Name;
-            CustomerID = creditnote.AccountingCustomerParty.Party.PartyIdentification.FirstOrDefault()?.ID?.Value;
+            CustomerName = GetPartyName(creditnote.AccountingCustomerParty?.Party);
+            CustomerID = GetPartyRegNr(creditnote.AccountingCustomerParty?.Party);
+            CustomerVatID = GetPartyVatID(creditnote.AccountingCustomerParty?.Party);
             CustomerEndpointID = creditnote.AccountingCustomerParty.Party.EndpointID.Value;
-            address = creditnote.AccountingCustomerParty.Party.PostalAddress;
+            address = creditnote.AccountingCustomerParty?.Party?.PostalAddress;
             CustomerAddress = FormatAddress(address);
-            CustomerAddressCountry = address.Country.IdentificationCode;
+            CustomerAddressCountry = address?.Country?.IdentificationCode?.Value ?? CustomerAddressCountry;
 
             TotalAmount = creditnote.LegalMonetaryTotal.TaxInclusiveAmount.Value;
             TotalAmountBeforeTax = creditnote.LegalMonetaryTotal.TaxExclusiveAmount.Value;
@@ -199,12 +209,14 @@ namespace DataObjectsEI
 
             SupplierName = invoice.SupplierName;
             SupplierID = invoice.SupplierID;
+            SupplierVatID = invoice.SupplierVatID;
             SupplierEndpointID = invoice.SupplierEndpointID;
             SupplierAddress = invoice.SupplierAddress;
             SupplierAddressCountry = invoice.SupplierAddressCountry;
 
             CustomerName = invoice.CustomerName;
             CustomerID = invoice.CustomerID;
+            CustomerVatID = invoice.CustomerVatID;
             CustomerEndpointID = invoice.CustomerEndpointID;
             CustomerAddress = invoice.CustomerAddress;
             CustomerAddressCountry = invoice.CustomerAddressCountry;
@@ -241,16 +253,67 @@ namespace DataObjectsEI
             return dt.Value.LocalDateTime;
         }
 
-        string FormatAddress(AddressType address)
+        /// <summary>
+        /// Name of a party. UBL / Peppol can give it in several places; the first non-empty one is used:
+        /// PartyName/Name (trading name, BT-28 / BT-45), PartyLegalEntity/RegistrationName (legal name, BT-27 / BT-44,
+        /// mandatory in Peppol), PartyTaxScheme/RegistrationName. Missing lists and elements give null, not an error.
+        /// </summary>
+        static string GetPartyName(PartyType party)
         {
-            string[] parts = [address.StreetName, address.CityName, address.CountrySubentity, address.PostalZone];
-            parts = parts
-                .Where(x => !string.IsNullOrEmpty(x))
+            if (party == null) return null;
+            string[] names =
+            [
+                party.PartyName?.Select(x => x?.Name?.Value).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                party.PartyLegalEntity?.Select(x => x?.RegistrationName?.Value).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                party.PartyTaxScheme?.Select(x => x?.RegistrationName?.Value).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+            ];
+            return names.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
+        }
+
+        static string FirstNonEmpty(IEnumerable<string> values) =>
+            values?.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).FirstOrDefault();
+
+        /// <summary>
+        /// Registration number of a party: PartyLegalEntity/CompanyID (legal registration identifier, BT-30 / BT-47),
+        /// else PartyIdentification/ID (party identifier, BT-29 / BT-46). Not the VAT number (see GetPartyVatID) nor the
+        /// EndpointID. Our own e-invoices (EInvoiceTools) write the registration number in both places.
+        /// </summary>
+        static string GetPartyRegNr(PartyType party)
+        {
+            if (party == null) return null;
+            return FirstNonEmpty(party.PartyLegalEntity?.Select(x => x?.CompanyID?.Value)) ??
+                FirstNonEmpty(party.PartyIdentification?.Select(x => x?.ID?.Value));
+        }
+
+        /// <summary>VAT number of a party: PartyTaxScheme/CompanyID of the scheme with TaxScheme/ID = VAT.</summary>
+        static string GetPartyVatID(PartyType party) =>
+            FirstNonEmpty(party?.PartyTaxScheme?
+                .Where(x => string.Equals(x?.TaxScheme?.ID?.Value?.Trim(), "VAT", StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.CompanyID?.Value));
+
+        /// <summary>
+        /// Address as one line: the structured parts (street, additional street, city, region, postal code) when there
+        /// are any, else the free-text AddressLine/Line lines; null when there is no address.
+        /// </summary>
+        static string FormatAddress(AddressType address)
+        {
+            if (address == null) return null;
+            string[] parts = [address.StreetName?.Value, address.AdditionalStreetName?.Value, address.CityName?.Value,
+                address.CountrySubentity?.Value, address.PostalZone?.Value];
+            var list = parts
+                .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Select(x => x.Trim())
-                .Where(x => !string.IsNullOrEmpty(x))
-                .ToArray();
-            var ret = string.Join(", ", parts);
-            return ret;
+                .ToList();
+            if (list.Count == 0)
+            {
+                list = (address.AddressLine ?? new())
+                    .Select(x => x?.Line?.Value)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Select(x => x.Trim())
+                    .ToList();
+            }
+            if (list.Count == 0) return null;
+            return string.Join(", ", list);
         }
     }
 }
