@@ -29,11 +29,11 @@
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle7 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle8 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle9 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle10 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Form_EdsEinvoiceList));
             dgvRows = new KlonsLIB.Components.MyDataGridView();
             dgcIssueDate = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -54,6 +54,9 @@
             tsbGetList = new System.Windows.Forms.ToolStripDropDownButton();
             tsmiGetByIssueDate = new System.Windows.Forms.ToolStripMenuItem();
             tsmiGetByReceivedAt = new System.Windows.Forms.ToolStripMenuItem();
+            tsbMarkAs = new System.Windows.Forms.ToolStripDropDownButton();
+            tsbMarkUnsuitable = new System.Windows.Forms.ToolStripMenuItem();
+            tsbMarkSuitable = new System.Windows.Forms.ToolStripMenuItem();
             tsbDownloadXml = new System.Windows.Forms.ToolStripButton();
             tsbSetKey = new System.Windows.Forms.ToolStripButton();
             label1 = new System.Windows.Forms.Label();
@@ -61,9 +64,6 @@
             tbDt2 = new KlonsLIB.Components.MyTextBox();
             tbDt1 = new KlonsLIB.Components.MyTextBox();
             bsRows = new System.Windows.Forms.BindingSource(components);
-            tsbMarkAs = new System.Windows.Forms.ToolStripDropDownButton();
-            tsbMarkSuitable = new System.Windows.Forms.ToolStripMenuItem();
-            tsbMarkUnsuitable = new System.Windows.Forms.ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dgvRows).BeginInit();
             panel1.SuspendLayout();
             toolStrip2.SuspendLayout();
@@ -87,8 +87,8 @@
             // dgcIssueDate
             // 
             dgcIssueDate.DataPropertyName = "IssueDate";
-            dataGridViewCellStyle6.Format = "dd.MM.yyyy";
-            dgcIssueDate.DefaultCellStyle = dataGridViewCellStyle6;
+            dataGridViewCellStyle1.Format = "dd.MM.yyyy";
+            dgcIssueDate.DefaultCellStyle = dataGridViewCellStyle1;
             dgcIssueDate.HeaderText = "datums";
             dgcIssueDate.Name = "dgcIssueDate";
             dgcIssueDate.ReadOnly = true;
@@ -129,9 +129,9 @@
             // dgcTotalPayableAmount
             // 
             dgcTotalPayableAmount.DataPropertyName = "TotalPayableAmount";
-            dataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
-            dataGridViewCellStyle7.Format = "N2";
-            dgcTotalPayableAmount.DefaultCellStyle = dataGridViewCellStyle7;
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+            dataGridViewCellStyle2.Format = "N2";
+            dgcTotalPayableAmount.DefaultCellStyle = dataGridViewCellStyle2;
             dgcTotalPayableAmount.HeaderText = "kopā apmaksai";
             dgcTotalPayableAmount.Name = "dgcTotalPayableAmount";
             dgcTotalPayableAmount.ReadOnly = true;
@@ -156,8 +156,8 @@
             // dgcReceivedAt
             // 
             dgcReceivedAt.DataPropertyName = "ReceivedAt";
-            dataGridViewCellStyle8.Format = "dd.MM.yyyy";
-            dgcReceivedAt.DefaultCellStyle = dataGridViewCellStyle8;
+            dataGridViewCellStyle3.Format = "dd.MM.yyyy";
+            dgcReceivedAt.DefaultCellStyle = dataGridViewCellStyle3;
             dgcReceivedAt.HeaderText = "nosūtīts: datums";
             dgcReceivedAt.Name = "dgcReceivedAt";
             dgcReceivedAt.ReadOnly = true;
@@ -166,8 +166,8 @@
             // dgcMarkSuitableAt
             // 
             dgcMarkSuitableAt.DataPropertyName = "MarkSuitableAt";
-            dataGridViewCellStyle9.Format = "dd.MM.yyyy";
-            dgcMarkSuitableAt.DefaultCellStyle = dataGridViewCellStyle9;
+            dataGridViewCellStyle4.Format = "dd.MM.yyyy";
+            dgcMarkSuitableAt.DefaultCellStyle = dataGridViewCellStyle4;
             dgcMarkSuitableAt.HeaderText = "derīgs: datums";
             dgcMarkSuitableAt.Name = "dgcMarkSuitableAt";
             dgcMarkSuitableAt.ReadOnly = true;
@@ -176,8 +176,8 @@
             // dgcMarkUnsuitableAt
             // 
             dgcMarkUnsuitableAt.DataPropertyName = "MarkUnsuitableAt";
-            dataGridViewCellStyle10.Format = "dd.MM.yyyy";
-            dgcMarkUnsuitableAt.DefaultCellStyle = dataGridViewCellStyle10;
+            dataGridViewCellStyle5.Format = "dd.MM.yyyy";
+            dgcMarkUnsuitableAt.DefaultCellStyle = dataGridViewCellStyle5;
             dgcMarkUnsuitableAt.HeaderText = "nederīgs: datums";
             dgcMarkUnsuitableAt.Name = "dgcMarkUnsuitableAt";
             dgcMarkUnsuitableAt.ReadOnly = true;
@@ -220,11 +220,11 @@
             // 
             // toolStrip2
             // 
-            toolStrip2.Dock = System.Windows.Forms.DockStyle.Bottom;
+            toolStrip2.Dock = System.Windows.Forms.DockStyle.None;
             toolStrip2.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbGetList, tsbMarkAs, tsbDownloadXml, tsbSetKey });
             toolStrip2.Location = new System.Drawing.Point(0, 30);
             toolStrip2.Name = "toolStrip2";
-            toolStrip2.Size = new System.Drawing.Size(927, 27);
+            toolStrip2.Size = new System.Drawing.Size(452, 27);
             toolStrip2.TabIndex = 0;
             toolStrip2.Text = "toolStrip2";
             // 
@@ -252,6 +252,30 @@
             tsmiGetByReceivedAt.Text = "pēc nosūtīšanas datuma";
             tsmiGetByReceivedAt.Click += tsmiGetByReceivedAt_Click;
             // 
+            // tsbMarkAs
+            // 
+            tsbMarkAs.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            tsbMarkAs.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbMarkUnsuitable, tsbMarkSuitable });
+            tsbMarkAs.Image = (System.Drawing.Image)resources.GetObject("tsbMarkAs.Image");
+            tsbMarkAs.ImageTransparentColor = System.Drawing.Color.Magenta;
+            tsbMarkAs.Name = "tsbMarkAs";
+            tsbMarkAs.Size = new System.Drawing.Size(74, 24);
+            tsbMarkAs.Text = "Atzīmēt";
+            // 
+            // tsbMarkUnsuitable
+            // 
+            tsbMarkUnsuitable.Name = "tsbMarkUnsuitable";
+            tsbMarkUnsuitable.Size = new System.Drawing.Size(156, 24);
+            tsbMarkUnsuitable.Text = "kā nederīgu";
+            tsbMarkUnsuitable.Click += tsbMarkUnsuitable_Click;
+            // 
+            // tsbMarkSuitable
+            // 
+            tsbMarkSuitable.Name = "tsbMarkSuitable";
+            tsbMarkSuitable.Size = new System.Drawing.Size(156, 24);
+            tsbMarkSuitable.Text = "kā derīgu";
+            tsbMarkSuitable.Click += tsbMarkSuitable_Click;
+            // 
             // tsbDownloadXml
             // 
             tsbDownloadXml.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
@@ -266,6 +290,7 @@
             tsbSetKey.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
             tsbSetKey.Image = (System.Drawing.Image)resources.GetObject("tsbSetKey.Image");
             tsbSetKey.ImageTransparentColor = System.Drawing.Color.Magenta;
+            tsbSetKey.Margin = new System.Windows.Forms.Padding(100, 1, 0, 2);
             tsbSetKey.Name = "tsbSetKey";
             tsbSetKey.Size = new System.Drawing.Size(63, 24);
             tsbSetKey.Text = "Atslēga";
@@ -310,30 +335,6 @@
             tbDt1.Name = "tbDt1";
             tbDt1.Size = new System.Drawing.Size(99, 23);
             tbDt1.TabIndex = 2;
-            // 
-            // tsbMarkAs
-            // 
-            tsbMarkAs.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            tsbMarkAs.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbMarkUnsuitable, tsbMarkSuitable });
-            tsbMarkAs.Image = (System.Drawing.Image)resources.GetObject("tsbMarkAs.Image");
-            tsbMarkAs.ImageTransparentColor = System.Drawing.Color.Magenta;
-            tsbMarkAs.Name = "tsbMarkAs";
-            tsbMarkAs.Size = new System.Drawing.Size(74, 24);
-            tsbMarkAs.Text = "Atzīmēt";
-            // 
-            // tsbMarkSuitable
-            // 
-            tsbMarkSuitable.Name = "tsbMarkSuitable";
-            tsbMarkSuitable.Size = new System.Drawing.Size(156, 24);
-            tsbMarkSuitable.Text = "kā derīgu";
-            tsbMarkSuitable.Click += tsbMarkSuitable_Click;
-            // 
-            // tsbMarkUnsuitable
-            // 
-            tsbMarkUnsuitable.Name = "tsbMarkUnsuitable";
-            tsbMarkUnsuitable.Size = new System.Drawing.Size(156, 24);
-            tsbMarkUnsuitable.Text = "kā nederīgu";
-            tsbMarkUnsuitable.Click += tsbMarkUnsuitable_Click;
             // 
             // Form_EdsEinvoiceList
             // 
