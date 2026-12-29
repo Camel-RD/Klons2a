@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Refit;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -8,6 +9,10 @@ using System.Windows.Forms;
 
 namespace KlonsF
 {
+    /// <summary>
+    /// Program entry point: DPI mode, default font (Microsoft Sans Serif 10), culture lv-LV with "." as decimal and a
+    /// space as group separator (exits if that fails), then the main window Form_Main.
+    /// </summary>
     static class Program
     {
         /// <summary>
@@ -22,9 +27,17 @@ namespace KlonsF
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetDefaultFont(new Font(new FontFamily("Microsoft Sans Serif"), 10f));
             if (!AdjustCurrentCulture()) return;
+            ReflectionSupport.EnsureRegistered();
             Application.Run(new Form_Main());
         }
 
+        /// <summary>
+        /// Switches the process to Latvian culture (dates dd.mm.yyyy, Latvian sorting and month names) but
+        /// forces '.' as the decimal separator and a space as the group separator. Amounts are typed, parsed
+        /// and exported with '.', and much parsing code (Utils.StringToDate, decimal.Parse) relies on this
+        /// culture being set process-wide before any form is created.
+        /// </summary>
+        /// <returns>false if the culture is not available; the application then exits.</returns>
         static bool AdjustCurrentCulture()
         {
             try

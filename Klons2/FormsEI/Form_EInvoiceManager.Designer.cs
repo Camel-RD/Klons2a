@@ -435,7 +435,7 @@
             // tbFilterInvoices
             // 
             tbFilterInvoices.BackColor = System.Drawing.SystemColors.Control;
-            tbFilterInvoices.Location = new System.Drawing.Point(488, 3);
+            tbFilterInvoices.Location = new System.Drawing.Point(630, 3);
             tbFilterInvoices.Name = "tbFilterInvoices";
             tbFilterInvoices.Size = new System.Drawing.Size(115, 23);
             tbFilterInvoices.TabIndex = 4;
@@ -444,7 +444,7 @@
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new System.Drawing.Point(432, 6);
+            label3.Location = new System.Drawing.Point(574, 6);
             label3.Name = "label3";
             label3.Size = new System.Drawing.Size(50, 17);
             label3.TabIndex = 3;
@@ -452,7 +452,7 @@
             // 
             // btShowFolder
             // 
-            btShowFolder.Location = new System.Drawing.Point(300, 1);
+            btShowFolder.Location = new System.Drawing.Point(442, 1);
             btShowFolder.Name = "btShowFolder";
             btShowFolder.Size = new System.Drawing.Size(92, 26);
             btShowFolder.TabIndex = 2;
@@ -474,10 +474,11 @@
             cbInvoiceFolder.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             cbInvoiceFolder.FormattingEnabled = true;
             cbInvoiceFolder.Location = new System.Drawing.Point(100, 3);
-            cbInvoiceFolder.MaxDropDownItems = 15;
+            cbInvoiceFolder.MaxDropDownItems = 25;
             cbInvoiceFolder.Name = "cbInvoiceFolder";
-            cbInvoiceFolder.Size = new System.Drawing.Size(178, 24);
+            cbInvoiceFolder.Size = new System.Drawing.Size(320, 24);
             cbInvoiceFolder.TabIndex = 0;
+            cbInvoiceFolder.DropDown += cbInvoiceFolder_DropDown;
             cbInvoiceFolder.SelectedIndexChanged += cbInvoiceFolder_SelectedIndexChanged;
             // 
             // tpInvoice

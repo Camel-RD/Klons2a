@@ -16,6 +16,10 @@
       <Platform Solution="*|x86" Project="x86" />
     </Project>
     <Project Path="XmlTools/EInvoiceXSL/EInvoiceXSL.shproj" />
+    <Project Path="XmlTools/SchToXslt/SchToXslt.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|x86" Project="x86" />
+    </Project>
     <Project Path="XmlTools/XmlTools/XmlTools.csproj">
       <Platform Solution="*|x64" Project="x64" />
       <Platform Solution="*|x86" Project="x86" />

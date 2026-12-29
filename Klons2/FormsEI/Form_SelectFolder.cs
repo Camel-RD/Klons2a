@@ -11,12 +11,14 @@ using System.Windows.Forms;
 using KlonsF.Classes;
 using KlonsLIB.Forms;
 using KlonsLIB.Misc;
+using KlonsM.Classes;
 
 namespace KlonsM.FormsEI
 {
     /// <summary>
     /// Chooses the target folder when the e-invoice manager moves the selected files to another folder (it must differ
-    /// from the current one).
+    /// from the current one). The folders are the subfolders of the e-invoice folder at any depth, shown as in the
+    /// manager (EInvoiceFolderList); the result is the folder's path relative to the e-invoice folder.
     /// </summary>
     public partial class Form_SelectFolder : MyFormBaseF
     {
@@ -25,6 +27,7 @@ namespace KlonsM.FormsEI
             SetupMenuRenderer();
             InitializeComponent();
             CheckMyFontAndColors();
+            EInvoiceFolderList.SetupCombo(cbInvoiceFolder);
         }
 
         public string SelectedFolder = null;
@@ -35,30 +38,41 @@ namespace KlonsM.FormsEI
 
         }
 
-        public static string SelectFolder(string currentfolder, string[] foldernames, int count_selectedfiles)
+        public static string SelectFolder(string currentfolder, IEnumerable<EInvoiceFolderItem> folders, int count_selectedfiles)
         {
             var frm = new Form_SelectFolder();
             frm.CurrentFolder = currentfolder;
-            frm.cbInvoiceFolder.Items.AddRange(foldernames);
+            EInvoiceFolderList.FillCombo(frm.cbInvoiceFolder, folders);
             frm.label2.Text = $"Norādi mapi uz kuru pārvietot {count_selectedfiles} failus no mapes [{currentfolder}]";
             var rt = frm.ShowDialog();
             if (rt != DialogResult.OK) return null;
             return frm.SelectedFolder;
         }
 
+        /// <summary>
+        /// The drop-down list is opening: refresh the subfolders and their file counts from the e-invoice folder.
+        /// </summary>
+        private void cbInvoiceFolder_DropDown(object sender, EventArgs e)
+        {
+            var folder = MyData.Params.EInvoiceFolder;
+            if (folder.IsNOE() || !System.IO.Directory.Exists(folder)) return;
+            EInvoiceFolderList.RefreshCombo(cbInvoiceFolder, folder);
+        }
+
         private void cmOk_Click(object sender, EventArgs e)
         {
-            if (cbInvoiceFolder.SelectedIndex == -1)
+            var folder = (cbInvoiceFolder.SelectedItem as EInvoiceFolderItem)?.RelativePath;
+            if (folder == null)
             {
                 MyData.MyMainForm.ShowWarning("Nav norādīta mape.",owner: this);
                 return;
             }
-            if (cbInvoiceFolder.Text == CurrentFolder)
+            if (string.Equals(folder, CurrentFolder, StringComparison.OrdinalIgnoreCase))
             {
                 MyData.MyMainForm.ShowWarning("Jāizvēlas mapi, kas atšķiras no pašreizējās.", owner: this);
                 return;
             }
-            SelectedFolder = cbInvoiceFolder.Text;
+            SelectedFolder = folder;
             DialogResult = DialogResult.OK;
         }
 

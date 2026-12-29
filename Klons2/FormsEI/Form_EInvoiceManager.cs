@@ -39,6 +39,7 @@ namespace KlonsM.FormsEI
             InitializeComponent();
             SetupMenuRenderer();
             CheckMyFontAndColors();
+            EInvoiceFolderList.SetupCombo(cbInvoiceFolder);
             MakeGrid();
             tcTabs.TabPages[1].Hide();
         }
@@ -289,47 +290,64 @@ namespace KlonsM.FormsEI
             return "Ok";
         }
 
+        bool updatingFolderList = false;  // the folder combo box is being refilled: don't reload the file list
+
         /// <summary>
-        /// Refreshes the subfolder combo box from the e-invoice folder.
+        /// Path of the chosen subfolder relative to the e-invoice folder (e.g. "Ienākošie\2026"); null if none is chosen.
         /// </summary>
-        void UpdateFolderList()
+        string SelectedSubFolder => (cbInvoiceFolder.SelectedItem as EInvoiceFolderItem)?.RelativePath;
+
+        /// <summary>
+        /// A file's folder relative to the e-invoice folder; just the folder's name for a file outside of it.
+        /// </summary>
+        string GetSubFolderName(string filename)
+        {
+            var dir = Path.GetDirectoryName(filename);
+            var basefolder = MyData.Params.EInvoiceFolder;
+            if (!basefolder.IsNOE())
+            {
+                var rel = Path.GetRelativePath(basefolder, dir);
+                if (rel != "." && !rel.StartsWith("..") && !Path.IsPathRooted(rel))
+                    return rel;
+            }
+            return Path.GetFileName(dir);
+        }
+
+        /// <summary>
+        /// Refreshes the subfolder combo box from the e-invoice folder: all subfolders at any depth, with their XML
+        /// file counts. The chosen folder stays chosen (its files are not reloaded); if it no longer exists, the
+        /// file list is emptied. Silent: no message if the e-invoice folder isn't usable.
+        /// </summary>
+        void UpdateFolderList(bool silent = false)
         {
             var ret = CheckFileFolder();
             if (ret != "Ok")
             {
-                MyMainForm.ShowWarning(ret);
+                if (!silent) MyMainForm.ShowWarning(ret);
                 return;
             }
             var folder = MyData.Params.EInvoiceFolder;
             if (!Directory.Exists(folder))
             {
-                MyMainForm.ShowWarning($"Mape {folder} nav atrasta.");
+                if (!silent) MyMainForm.ShowWarning($"Mape {folder} nav atrasta.");
                 return;
             }
-            var subfolders = Directory.GetDirectories(folder)
-                .Select(x => Path.GetFileName(x))
-                .OrderBy(x => x)
-                .ToArray();
-            bool haschanged = false;
-            if (cbInvoiceFolder.Items.Count != subfolders.Length)
+            var selectedfolder = SelectedSubFolder;
+            updatingFolderList = true;
+            try
             {
-                haschanged = true;
+                if (!EInvoiceFolderList.RefreshCombo(cbInvoiceFolder, folder)) return;
             }
-            else
+            finally
             {
-                for (int i = 0; i < subfolders.Length; i++)
-                {
-                    if ((string)cbInvoiceFolder.Items[i] != subfolders[i])
-                    {
-                        haschanged = true;
-                        break;
-                    }
-                }
+                updatingFolderList = false;
             }
-            if (haschanged)
+            if (selectedfolder != null && cbInvoiceFolder.SelectedIndex == -1)
             {
-                cbInvoiceFolder.Items.Clear();
-                cbInvoiceFolder.Items.AddRange(subfolders);
+                // the folder shown no longer exists
+                InvoiceList_Filtered = new BindingList<InvoiceView>();
+                InvoiceList_Full = new List<InvoiceView>();
+                bsInvoiceList.DataSource = InvoiceList_Filtered;
             }
         }
 
@@ -342,17 +360,26 @@ namespace KlonsM.FormsEI
         }
 
         /// <summary>
+        /// The drop-down list is opening: refresh the subfolders and their file counts (no messages).
+        /// </summary>
+        private void cbInvoiceFolder_DropDown(object sender, EventArgs e)
+        {
+            UpdateFolderList(silent: true);
+        }
+
+        /// <summary>
         /// Shows the files of the chosen subfolder.
         /// </summary>
         private void cbInvoiceFolder_SelectedIndexChanged(object sender, EventArgs e)
         {
-            int k = cbInvoiceFolder.SelectedIndex;
-            if (k == -1) return;
+            if (updatingFolderList) return;
+            var subfolder = SelectedSubFolder;
+            if (subfolder == null) return;
             var ret = CheckFileFolder();
             if (ret != "Ok")
                 return;
             var folder = MyData.Params.EInvoiceFolder;
-            folder = Path.Combine(folder, cbInvoiceFolder.Text);
+            folder = Path.Combine(folder, subfolder);
             ShowFolder(folder);
         }
 
@@ -475,7 +502,7 @@ namespace KlonsM.FormsEI
             invoiceview = new InvoiceView()
             {
                 FullFileName = filename,
-                SubFolderName = Path.GetFileName(Path.GetDirectoryName(filename)),
+                SubFolderName = GetSubFolderName(filename),
                 InvoiceDocumentExtension = document_extension
             };
             var err = ValidateInvoice(filename);
@@ -483,7 +510,7 @@ namespace KlonsM.FormsEI
             {
 
                 var fnm = Path.GetFileName(filename);
-                var folder = Path.GetFileName(Path.GetDirectoryName(filename));
+                var folder = invoiceview.SubFolderName;
                 var err2 = $"Fails:{folder}\\{fnm}\r\n{err}";
                 invoiceview.ValidationMessage = err;
                 AddFileError(fnm, folder, invoiceview.ValidationMessage);
@@ -736,7 +763,8 @@ namespace KlonsM.FormsEI
         }
 
         /// <summary>
-        /// Asks for the target subfolder and moves the ticked files there.
+        /// Asks for the target subfolder and moves the ticked files there; the folder list is refreshed before (so the
+        /// choice is current) and after (for the file counts).
         /// </summary>
         void MoveSelectedInvices()
         {
@@ -746,7 +774,7 @@ namespace KlonsM.FormsEI
                 MyMainForm.ShowWarning("Rēķinu saraksts ir tukšs.");
                 return;
             }
-            if (cbInvoiceFolder.SelectedIndex == -1)
+            if (SelectedSubFolder == null)
             {
                 MyMainForm.ShowWarning("Nav failu mape.");
                 return;
@@ -757,13 +785,16 @@ namespace KlonsM.FormsEI
                 MyMainForm.ShowWarning("Neviens rēķins nav atzīmēts.");
                 return;
             }
-            var currentfolder = cbInvoiceFolder.Text;
-            var foldernames = cbInvoiceFolder.Items.Cast<string>().ToArray();
-            var dest_foldername = Form_SelectFolder.SelectFolder(currentfolder, foldernames, selected_invoices.Count);
+            UpdateFolderList();
+            var currentfolder = SelectedSubFolder;
+            if (currentfolder == null) return;
+            var folders = EInvoiceFolderList.GetItems(cbInvoiceFolder);
+            var dest_foldername = Form_SelectFolder.SelectFolder(currentfolder, folders, selected_invoices.Count);
             if (dest_foldername == null) return;
-            var src_foldername = cbInvoiceFolder.Text;
+            var src_foldername = currentfolder;
             var base_foldername = MyData.Params.EInvoiceFolder;
             MoveSelectedToFolder(base_foldername, src_foldername, dest_foldername, selected_invoices);
+            UpdateFolderList();  // the file counts have changed
         }
 
         /// <summary>
@@ -771,13 +802,13 @@ namespace KlonsM.FormsEI
         /// </summary>
         void OpenInExplorerSelectedFolder()
         {
-            int k = cbInvoiceFolder.SelectedIndex;
-            if (k == -1) return;
+            var subfolder = SelectedSubFolder;
+            if (subfolder == null) return;
             var ret = CheckFileFolder();
             if (ret != "Ok")
                 return;
             var folder = MyData.Params.EInvoiceFolder;
-            folder = Path.Combine(folder, cbInvoiceFolder.Text);
+            folder = Path.Combine(folder, subfolder);
             OpenFolderInExplorer(folder);
         }
 
@@ -1314,15 +1345,13 @@ namespace KlonsM.FormsEI
                 $"({MyData.Params.CompName} {MyData.Params.CompRegNr})?", this)) return;
             if (!EdsClient.Init(this)) return;
 
+            var dt1 = DateTime.Today;  // the day the upload started
             var uploaded = Form_SendingToEds.Upload(selected_invoices, EdsClient, this);
             if (uploaded.Count == 0) return;
             if (!MyMainForm.AskSomething("Atvērt EDS dokumentu sarakstu?", this)) return;
 
-            var today = DateTime.Today;
-            var issuedates = uploaded.Select(x => x.Invoice.IssueDate ?? today).ToList();
-            var dt1 = issuedates.Min();
-            var dt2 = issuedates.Max();
-            if (dt2 < today) dt2 = today;
+            // the list is loaded by the date of submission to EDS: today (from dt1, should the upload have passed midnight)
+            var dt2 = DateTime.Today;
             var frm = MyMainForm.ShowForm(typeof(Form_EdsEinvoiceList)) as Form_EdsEinvoiceList;
             if (frm == null) return;
             await frm.ShowUploaded(EdsClient, dt1, dt2, uploaded.Select(x => x.Id));

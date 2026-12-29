@@ -51,9 +51,11 @@
             cbInvoiceFolder.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             cbInvoiceFolder.FormattingEnabled = true;
             cbInvoiceFolder.Location = new System.Drawing.Point(12, 26);
+            cbInvoiceFolder.MaxDropDownItems = 25;
             cbInvoiceFolder.Name = "cbInvoiceFolder";
-            cbInvoiceFolder.Size = new System.Drawing.Size(269, 24);
+            cbInvoiceFolder.Size = new System.Drawing.Size(391, 24);
             cbInvoiceFolder.TabIndex = 0;
+            cbInvoiceFolder.DropDown += cbInvoiceFolder_DropDown;
             // 
             // cmOk
             // 

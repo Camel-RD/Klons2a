@@ -18,8 +18,8 @@ using System.Windows.Forms;
 namespace KlonsM.FormsEI
 {
     /// <summary>
-    /// EDS e-invoice list: downloads the documents with issue date in the given range, filters them by party type and
-    /// suitability, marks the current document suitable / unsuitable. API calls go through EdsApiClient.
+    /// EDS e-invoice list: downloads the documents with issue date or submission (receivedAt) date in the given range
+    /// (drop-down button "Lejuplādēt"), filters them by party type and suitability, marks the current document suitable / unsuitable. API calls go through EdsApiClient.
     /// </summary>
     public partial class Form_EdsEinvoiceList : MyFormBaseF
     {
@@ -47,7 +47,8 @@ namespace KlonsM.FormsEI
 
         /// <summary>
         /// Called after uploading e-invoices (Form_EInvoiceManager): takes over the uploader's client (so the password is
-        /// not asked again), sets the date range, downloads the list and moves to the first of the uploaded documents.
+        /// not asked again), sets the date range, downloads the list of the documents submitted to EDS (receivedAt) in
+        /// that range and moves to the first of the uploaded documents.
         /// </summary>
         public async Task ShowUploaded(EdsApiClient client, DateTime dt1, DateTime dt2, IEnumerable<long> metadataIds)
         {
@@ -56,7 +57,7 @@ namespace KlonsM.FormsEI
             tbDt2.Text = Utils.DateToString(dt2);
             cbPartyType.SelectedIndex = 0;
             cbSuitable.SelectedIndex = 0;
-            await DoGetList();
+            await DoGetList(byReceivedAt: true);
             var ids = metadataIds?.ToHashSet() ?? new HashSet<long>();
             if (RowsFiltered == null || ids.Count == 0) return;
             var first = RowsFiltered.FirstOrDefault(x => ids.Contains(x.MetadataId));
@@ -90,10 +91,11 @@ namespace KlonsM.FormsEI
         }
 
         /// <summary>
-        /// Downloads the list of e-invoices with issue date in the range Dt1 - Dt2, all pages, into RowsAll and shows it
-        /// filtered (DoFilter). The list shown is replaced only when the whole download succeeds.
+        /// Downloads the list of e-invoices with issue date (or, with byReceivedAt, the date of submission to EDS) in the
+        /// range Dt1 - Dt2, all pages, into RowsAll and shows it filtered (DoFilter). The list shown is replaced only
+        /// when the whole download succeeds.
         /// </summary>
-        async Task DoGetList()
+        async Task DoGetList(bool byReceivedAt = false)
         {
             if (!CheckParams()) return;
             if (!Client.Init(this)) return;
@@ -103,7 +105,7 @@ namespace KlonsM.FormsEI
             Cursor = Cursors.WaitCursor;
             try
             {
-                (rows, truncated) = await Client.GetInvoiceList(Dt1, Dt2);
+                (rows, truncated) = await Client.GetInvoiceList(Dt1, Dt2, byReceivedAt);
             }
             catch (Exception ex)
             {
@@ -164,9 +166,14 @@ namespace KlonsM.FormsEI
         }
 
 
-        private async void tsbGetList_Click(object sender, EventArgs e)
+        private async void tsmiGetByIssueDate_Click(object sender, EventArgs e)
         {
-            await DoGetList();
+            await DoGetList(byReceivedAt: false);
+        }
+
+        private async void tsmiGetByReceivedAt_Click(object sender, EventArgs e)
+        {
+            await DoGetList(byReceivedAt: true);
         }
 
         /// <summary>Name of the other party of the document (see DoFilter on the reversed Party).</summary>

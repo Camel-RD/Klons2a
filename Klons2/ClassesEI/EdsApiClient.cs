@@ -178,16 +178,41 @@ public class EdsApiClient
         "{ \"$date\": \"" + dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00.000Z\" }";
 
     /// <summary>
-    /// All e-invoices with issue date from dt1 to dt2 inclusive, ordered by issue date, metadataId; reads all pages
-    /// (at most MaxPages, truncated is then true).
+    /// Converts the timestamps of a row (receivedAt, markSuitableAt, markUnsuitableAt) to local time, so the rest of
+    /// the program shows and compares them as local date and time. The moment itself doesn't change, whatever offset
+    /// the API sent it with. issueDate and dueDate are calendar dates of the document and are left as received.
     /// </summary>
-    public async Task<(List<InvoiceItemResponse> rows, bool truncated)> GetInvoiceList(DateTime dt1, DateTime dt2)
+    static InvoiceItemResponse ToLocalTimes(InvoiceItemResponse row)
+    {
+        if (row == null) return null;
+        row.ReceivedAt = row.ReceivedAt.ToLocalTime();
+        row.MarkSuitableAt = row.MarkSuitableAt?.ToLocalTime();
+        row.MarkUnsuitableAt = row.MarkUnsuitableAt?.ToLocalTime();
+        return row;
+    }
+
+    /// <summary>Start of a local day as a UTC moment, for filtering a timestamp field (receivedAt).</summary>
+    static string QLocalDayStart(DateTime dt) =>
+        "{ \"$date\": \"" + DateTime.SpecifyKind(dt.Date, DateTimeKind.Local).ToUniversalTime()
+            .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture) + "\" }";
+
+    /// <summary>
+    /// All e-invoices of the days dt1 to dt2 inclusive; reads all pages (at most MaxPages, truncated is then true).
+    /// By issue date (issueDate), ordered by issue date, metadataId; or, with byReceivedAt, by the time the document
+    /// was submitted to EDS (receivedAt, the days taken in local time), ordered by receivedAt, metadataId.
+    /// The timestamps of the rows are returned in local time (ToLocalTimes).
+    /// </summary>
+    public async Task<(List<InvoiceItemResponse> rows, bool truncated)> GetInvoiceList(DateTime dt1, DateTime dt2,
+        bool byReceivedAt = false)
     {
         var api = CheckApi();
+        var field = byReceivedAt ? "receivedAt" : "issueDate";
+        var qfrom = byReceivedAt ? QLocalDayStart(dt1) : QDate(dt1.Date);
+        var qto = byReceivedAt ? QLocalDayStart(dt2.Date.AddDays(1)) : QDate(dt2.Date.AddDays(1));
         var q = "{ \"$and\": [ " +
-            $"{{ \"issueDate\": {{ \"$gte\": {QDate(dt1.Date)} }} }}, " +
-            $"{{ \"issueDate\": {{ \"$lt\": {QDate(dt2.Date.AddDays(1))} }} }} ], " +
-            "\"$orderby\": { \"issueDate\": 1, \"metadataId\": 1 } }";
+            $"{{ \"{field}\": {{ \"$gte\": {qfrom} }} }}, " +
+            $"{{ \"{field}\": {{ \"$lt\": {qto} }} }} ], " +
+            $"\"$orderby\": {{ \"{field}\": 1, \"metadataId\": 1 }} }}";
         var rows = new List<InvoiceItemResponse>();
         for (int page = 0; page < MaxPages; page++)
         {
@@ -195,21 +220,21 @@ public class EdsApiClient
             Check(resp, "Neizdevās saņemt e-rēķinu sarakstu.");
             var result = resp.Content;
             if (result?.Items != null)
-                rows.AddRange(result.Items);
+                rows.AddRange(result.Items.Select(ToLocalTimes));
             if (result == null || !result.HasNextPage)
                 return (rows, false);
         }
         return (rows, true);
     }
 
-    /// <summary>One list row by metadataId; null if the API does not return it.</summary>
+    /// <summary>One list row by metadataId (timestamps in local time); null if the API does not return it.</summary>
     public async Task<InvoiceItemResponse> GetInvoiceItem(long metadataId)
     {
         var api = CheckApi();
         var q = $"{{ \"metadataId\": {metadataId} }}";
         var resp = await api.GetInvoices(null, 0, 1, q);
         Check(resp, "Neizdevās saņemt e-rēķina datus.");
-        return resp.Content?.Items?.FirstOrDefault(x => x.MetadataId == metadataId);
+        return ToLocalTimes(resp.Content?.Items?.FirstOrDefault(x => x.MetadataId == metadataId));
     }
 
     public async Task MarkSuitable(long metadataId)
