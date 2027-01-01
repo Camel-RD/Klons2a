@@ -78,6 +78,18 @@ namespace DataObjectsEI
         public decimal TotalAmountTax { get; set; }
         public decimal TotalAmountPayable { get; set; }
         public BindingList<InvoiceLine> InvoiceLines { get; private set; } = new();
+        /// <summary>
+        /// Document-level allowances (BG-20) and charges (BG-21), each with its VAT category and rate: they change the
+        /// taxable amount of that category. Their sums are AllowanceTotalAmount and ChargeTotalAmount.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public List<InvoiceAllowance> DocAllowances { get; private set; } = new();
+        /// <summary>
+        /// VAT breakdown of the file (BG-23), one entry per VAT category and rate: the taxable amount (that category's
+        /// line amounts - document-level allowances + charges) and the VAT calculated on it.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public List<InvoiceVatSubtotal> VatSubtotals { get; private set; } = new();
 
         public void ReadFrom(InvoiceType invoice)
         {
@@ -127,6 +139,9 @@ namespace DataObjectsEI
             DocType = GetInvoiceDocType(InvoiceTypeCode, BillingReferenceId, PrepaidAmount);
             TotalAmountTax = TotalAmount - TotalAmountBeforeTax;
             TotalAmountPayable = invoice.LegalMonetaryTotal.PayableAmount.Value;
+
+            ReadDocAllowances(invoice.AllowanceCharge);
+            ReadVatSubtotals(invoice.TaxTotal);
 
             var lines = invoice.InvoiceLine.Select(x => new InvoiceLine(x)).ToList();
             InvoiceLines.Clear();
@@ -182,6 +197,9 @@ namespace DataObjectsEI
             TotalAmountTax = TotalAmount - TotalAmountBeforeTax;
             TotalAmountPayable = creditnote.LegalMonetaryTotal.PayableAmount.Value;
 
+            ReadDocAllowances(creditnote.AllowanceCharge);
+            ReadVatSubtotals(creditnote.TaxTotal);
+
             var lines = creditnote.CreditNoteLine.Select(x => new InvoiceLine(x)).ToList();
             InvoiceLines.Clear();
             foreach (var line in lines)
@@ -232,6 +250,71 @@ namespace DataObjectsEI
             InvoiceLines.Clear();
             foreach (var line in invoice.InvoiceLines)
                 InvoiceLines.Add(line);
+
+            DocAllowances.Clear();
+            DocAllowances.AddRange(invoice.DocAllowances);
+            VatSubtotals.Clear();
+            VatSubtotals.AddRange(invoice.VatSubtotals);
+        }
+
+        /// <summary>
+        /// Reads the document-level allowances and charges (cac:AllowanceCharge of the document, not of the lines).
+        /// </summary>
+        void ReadDocAllowances(List<AllowanceChargeType> list)
+        {
+            DocAllowances.Clear();
+            if (list == null) return;
+            foreach (var x in list)
+            {
+                if (x == null) continue;
+                var taxcategory = x.TaxCategory?.FirstOrDefault();
+                var reasons = (x.AllowanceChargeReason ?? new())
+                    .Select(r => r?.Value)
+                    .Where(r => !string.IsNullOrWhiteSpace(r))
+                    .Select(r => r.Trim())
+                    .ToList();
+                var item = new InvoiceAllowance()
+                {
+                    IsCharge = x.ChargeIndicator,
+                    Amount = x.Amount?.Value ?? 0M,
+                    VatCategory = taxcategory?.ID,
+                    VatRate = taxcategory?.Percent ?? 0M,
+                    Reason = reasons.Count == 0 ? null : string.Join("; ", reasons)
+                };
+                if (string.IsNullOrWhiteSpace(item.VatCategory)) item.VatCategory = null;
+                else item.VatCategory = item.VatCategory.Trim();
+                DocAllowances.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// Reads the VAT breakdown: the subtotals of the first cac:TaxTotal that has any (a second TaxTotal, in the tax
+        /// accounting currency, has none).
+        /// </summary>
+        void ReadVatSubtotals(List<TaxTotalType> list)
+        {
+            VatSubtotals.Clear();
+            if (list == null) return;
+            var subtotals = list
+                .Where(x => x?.TaxSubtotal != null && x.TaxSubtotal.Count > 0)
+                .Select(x => x.TaxSubtotal)
+                .FirstOrDefault();
+            if (subtotals == null) return;
+            foreach (var x in subtotals)
+            {
+                if (x == null) continue;
+                var taxcategory = x.TaxCategory;
+                var item = new InvoiceVatSubtotal()
+                {
+                    TaxableAmount = x.TaxableAmount?.Value ?? 0M,
+                    TaxAmount = x.TaxAmount?.Value ?? 0M,
+                    VatCategory = taxcategory?.ID,
+                    VatRate = taxcategory?.Percent ?? 0M
+                };
+                if (string.IsNullOrWhiteSpace(item.VatCategory)) item.VatCategory = null;
+                else item.VatCategory = item.VatCategory.Trim();
+                VatSubtotals.Add(item);
+            }
         }
 
         /// <summary>
@@ -315,5 +398,30 @@ namespace DataObjectsEI
             if (list.Count == 0) return null;
             return string.Join(", ", list);
         }
+    }
+
+    /// <summary>A document-level allowance or charge of an e-invoice (BG-20 / BG-21).</summary>
+    public class InvoiceAllowance
+    {
+        /// <summary>True = a charge (added), false = an allowance (deducted).</summary>
+        public bool IsCharge { get; set; }
+        /// <summary>Amount without VAT as in the file, positive.</summary>
+        public decimal Amount { get; set; }
+        /// <summary>VAT category code (S, AE, Z, E, O, ...).</summary>
+        public string VatCategory { get; set; }
+        /// <summary>VAT percent; 0 when the file gives none.</summary>
+        public decimal VatRate { get; set; }
+        public string Reason { get; set; }
+        /// <summary>Amount with its sign: a charge positive, an allowance negative.</summary>
+        public decimal SignedAmount => IsCharge ? Amount : -Amount;
+    }
+
+    /// <summary>One entry of the VAT breakdown of an e-invoice (BG-23): a VAT category and rate with its taxable amount and VAT.</summary>
+    public class InvoiceVatSubtotal
+    {
+        public string VatCategory { get; set; }
+        public decimal VatRate { get; set; }
+        public decimal TaxableAmount { get; set; }
+        public decimal TaxAmount { get; set; }
     }
 }

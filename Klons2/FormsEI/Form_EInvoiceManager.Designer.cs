@@ -63,6 +63,7 @@
             tsbValidateAll = new System.Windows.Forms.ToolStripMenuItem();
             tsbMoveSelectedInvices = new System.Windows.Forms.ToolStripButton();
             tsbShowRealInvoice = new System.Windows.Forms.ToolStripButton();
+            tsbSendToEDS = new System.Windows.Forms.ToolStripButton();
             panel1 = new System.Windows.Forms.Panel();
             tbFilterInvoices = new System.Windows.Forms.TextBox();
             label3 = new System.Windows.Forms.Label();
@@ -112,6 +113,7 @@
             dgvLines = new KlonsLIB.Components.MyDataGridView();
             dgcLineId = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcLineItemId = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            dgcLineItemBarCode = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcLineItemName = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcLineQuantity = new System.Windows.Forms.DataGridViewTextBoxColumn();
             dgcLineUnit = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -161,7 +163,7 @@
             label1 = new System.Windows.Forms.Label();
             tbSettingsFileFolder = new KlonsLIB.Components.TextBoxWithButton();
             grInvoiceNewColumn3 = new KlonsLIB.MySourceGrid.GridRows.MyGridRowCommand();
-            tsbSendToEDS = new System.Windows.Forms.ToolStripButton();
+            tsbImportDoc = new System.Windows.Forms.ToolStripButton();
             tcTabs.SuspendLayout();
             tpInvoiceList.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvInvoiceList).BeginInit();
@@ -326,7 +328,7 @@
             // tspInvoiceList
             // 
             tspInvoiceList.Dock = System.Windows.Forms.DockStyle.Bottom;
-            tspInvoiceList.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbShowInvoice, tsdSelectInveoices, tsdValidateInveoices, tsbMoveSelectedInvices, tsbShowRealInvoice, tsbSendToEDS });
+            tspInvoiceList.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { tsbShowInvoice, tsdSelectInveoices, tsdValidateInveoices, tsbMoveSelectedInvices, tsbShowRealInvoice, tsbSendToEDS, tsbImportDoc });
             tspInvoiceList.Location = new System.Drawing.Point(3, 264);
             tspInvoiceList.Name = "tspInvoiceList";
             tspInvoiceList.Padding = new System.Windows.Forms.Padding(0, 3, 1, 2);
@@ -381,21 +383,21 @@
             // tsbValidateCurrent
             // 
             tsbValidateCurrent.Name = "tsbValidateCurrent";
-            tsbValidateCurrent.Size = new System.Drawing.Size(145, 24);
+            tsbValidateCurrent.Size = new System.Drawing.Size(180, 24);
             tsbValidateCurrent.Text = "Norādīto";
             tsbValidateCurrent.Click += tsbValidateCurrent_Click;
             // 
             // tsbValidateSelected
             // 
             tsbValidateSelected.Name = "tsbValidateSelected";
-            tsbValidateSelected.Size = new System.Drawing.Size(145, 24);
+            tsbValidateSelected.Size = new System.Drawing.Size(180, 24);
             tsbValidateSelected.Text = "Atzīmētos";
             tsbValidateSelected.Click += tsbValidateSelected_Click;
             // 
             // tsbValidateAll
             // 
             tsbValidateAll.Name = "tsbValidateAll";
-            tsbValidateAll.Size = new System.Drawing.Size(145, 24);
+            tsbValidateAll.Size = new System.Drawing.Size(180, 24);
             tsbValidateAll.Text = "Visus";
             tsbValidateAll.Click += tsbValidateAll_Click;
             // 
@@ -418,6 +420,16 @@
             tsbShowRealInvoice.Size = new System.Drawing.Size(130, 24);
             tsbShowRealInvoice.Text = "Rādīt pilno rēķinu";
             tsbShowRealInvoice.Click += tsbShowRealInvoice_Click;
+            // 
+            // tsbSendToEDS
+            // 
+            tsbSendToEDS.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            tsbSendToEDS.Image = (System.Drawing.Image)resources.GetObject("tsbSendToEDS.Image");
+            tsbSendToEDS.ImageTransparentColor = System.Drawing.Color.Magenta;
+            tsbSendToEDS.Name = "tsbSendToEDS";
+            tsbSendToEDS.Size = new System.Drawing.Size(111, 24);
+            tsbSendToEDS.Text = "Nosūtīt uz EDS";
+            tsbSendToEDS.Click += tsbSendToEDS_Click;
             // 
             // panel1
             // 
@@ -584,6 +596,7 @@
             invoiceView1.CustomerEndpointID = null;
             invoiceView1.CustomerID = null;
             invoiceView1.CustomerName = null;
+            invoiceView1.CustomerVatID = null;
             invoiceView1.DocType = null;
             invoiceView1.DueDate = new System.DateTime(0L);
             invoiceView1.Email = null;
@@ -603,6 +616,7 @@
             invoiceView1.SupplierEndpointID = null;
             invoiceView1.SupplierID = null;
             invoiceView1.SupplierName = null;
+            invoiceView1.SupplierVatID = null;
             invoiceView1.TotalAmount = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.TotalAmountBeforeTax = new decimal(new int[] { 0, 0, 0, 0 });
             invoiceView1.TotalAmountPayable = new decimal(new int[] { 0, 0, 0, 0 });
@@ -662,7 +676,6 @@
             // grInvoiceTotalLines
             // 
             grInvoiceTotalLines.AllowNull = true;
-            grInvoiceTotalLines.DataMember = null;
             grInvoiceTotalLines.GridPropertyName = "TotalAmountLines";
             grInvoiceTotalLines.Name = "grInvoiceTotalLines";
             grInvoiceTotalLines.RowTitle = "Kopā (rindas)";
@@ -930,6 +943,7 @@
             // 
             // grtLineTextBox
             // 
+            grtLineTextBox.DataMember = null;
             grtLineTextBox.Name = "grtLineTextBox";
             grtLineTextBox.RowTitle = null;
             grtLineTextBox.RowValueType = KlonsLIB.MySourceGrid.GridRows.EMyGridRowValueType.String;
@@ -942,7 +956,7 @@
             dgvLines.AutoGenerateColumns = false;
             dgvLines.BackgroundColor = System.Drawing.SystemColors.Control;
             dgvLines.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvLines.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { dgcLineId, dgcLineItemId, dgcLineItemName, dgcLineQuantity, dgcLineUnit, dgcLinePrice, dgcLineAllowanceCharge, dgcLineTotalAmountBeforeTax, dgcLineVatRate, dgcLineVatType, dgcLineTotalAmount });
+            dgvLines.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] { dgcLineId, dgcLineItemId, dgcLineItemBarCode, dgcLineItemName, dgcLineQuantity, dgcLineUnit, dgcLinePrice, dgcLineAllowanceCharge, dgcLineTotalAmountBeforeTax, dgcLineVatRate, dgcLineVatType, dgcLineTotalAmount });
             dgvLines.DataSource = bsInvoiceLines;
             dgvLines.Dock = System.Windows.Forms.DockStyle.Fill;
             dgvLines.Location = new System.Drawing.Point(0, 0);
@@ -965,12 +979,22 @@
             // 
             // dgcLineItemId
             // 
-            dgcLineItemId.DataPropertyName = "ItemId";
+            dgcLineItemId.DataPropertyName = "PartnerItemCode";
             dgcLineItemId.HeaderText = "artikuls";
             dgcLineItemId.Name = "dgcLineItemId";
             dgcLineItemId.ReadOnly = true;
             dgcLineItemId.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineItemId.ToolTipText = "partnera preces kods";
             dgcLineItemId.Width = 120;
+            // 
+            // dgcLineItemBarCode
+            // 
+            dgcLineItemBarCode.DataPropertyName = "ItemBarCode";
+            dgcLineItemBarCode.HeaderText = "svītrkods";
+            dgcLineItemBarCode.Name = "dgcLineItemBarCode";
+            dgcLineItemBarCode.ReadOnly = true;
+            dgcLineItemBarCode.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            dgcLineItemBarCode.Width = 110;
             // 
             // dgcLineItemName
             // 
@@ -1464,15 +1488,15 @@
             grInvoiceNewColumn3.Name = "grInvoiceNewColumn3";
             grInvoiceNewColumn3.RowTitle = "";
             // 
-            // tsbSendToEDS
+            // tsbImportDoc
             // 
-            tsbSendToEDS.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            tsbSendToEDS.Image = (System.Drawing.Image)resources.GetObject("tsbSendToEDS.Image");
-            tsbSendToEDS.ImageTransparentColor = System.Drawing.Color.Magenta;
-            tsbSendToEDS.Name = "tsbSendToEDS";
-            tsbSendToEDS.Size = new System.Drawing.Size(111, 24);
-            tsbSendToEDS.Text = "Nosūtīt uz EDS";
-            tsbSendToEDS.Click += tsbSendToEDS_Click;
+            tsbImportDoc.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            tsbImportDoc.Image = (System.Drawing.Image)resources.GetObject("tsbImportDoc.Image");
+            tsbImportDoc.ImageTransparentColor = System.Drawing.Color.Magenta;
+            tsbImportDoc.Name = "tsbImportDoc";
+            tsbImportDoc.Size = new System.Drawing.Size(71, 24);
+            tsbImportDoc.Text = "Importēt";
+            tsbImportDoc.Click += tsbImportDoc_Click;
             // 
             // Form_EInvoiceManager
             // 
@@ -1630,6 +1654,7 @@
         private KlonsLIB.MySourceGrid.GridRows.MyGridRowTitle grInvoiceTitleNote;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineId;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineItemId;
+        private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineItemBarCode;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineItemName;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineQuantity;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineUnit;
@@ -1640,5 +1665,6 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineVatType;
         private System.Windows.Forms.DataGridViewTextBoxColumn dgcLineTotalAmount;
         private System.Windows.Forms.ToolStripButton tsbSendToEDS;
+        private System.Windows.Forms.ToolStripButton tsbImportDoc;
     }
 }

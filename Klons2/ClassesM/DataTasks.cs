@@ -2157,6 +2157,7 @@ namespace KlonsM.Classes
             Add_SetNewIDsItem("M_ITEMS", x => x.M_ITEMS, x => x.SP_M_GEN_ITEMS_ID);
             Add_SetNewIDsItem("M_ITEMS_CAT", x => x.M_ITEMS_CAT, x => x.SP_M_GEN_ITEMS_CAT_ID);
             Add_SetNewIDsItem("M_ITEMS_TEXTS", x => x.M_ITEMS_TEXTS, x => x.SP_M_GEN_ITEMS_TEXTS_ID);
+            Add_SetNewIDsItem("M_ITEMS_MAP", x => x.M_ITEMS_MAP, x => x.SP_M_GEN_ITEMS_MAP_ID);
             Add_SetNewIDsItem("M_STORES", x => x.M_STORES, x => x.SP_M_GEN_STORES_ID);
             Add_SetNewIDsItem("M_CONTACTS", x => x.M_CONTACTS, x => x.SP_M_GEN_CONTACTS_ID);
             Add_SetNewIDsItem("M_ADDRESSSES", x => x.M_ADDRESSSES, x => x.SP_M_GEN_ADDRESSSES_ID);

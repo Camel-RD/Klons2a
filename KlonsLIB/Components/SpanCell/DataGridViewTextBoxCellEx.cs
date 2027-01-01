@@ -1,10 +1,9 @@
 ﻿using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace KlonsLIB.Components.SpanCell
 {
-
-    // !!!!!  Dosnt work on doublebuffered datagridview
 
     /// <summary>
     /// Text grid cell that can span several columns/rows (ISpannedCell).
@@ -15,6 +14,8 @@ namespace KlonsLIB.Components.SpanCell
         private int m_ColumnSpan = 1;
         private int m_RowSpan = 1;
         private DataGridViewTextBoxCellEx m_OwnerCell;
+        // Appearance the span was last painted with (used by the owner cell only).
+        private readonly SpannedCellPaintState m_PaintState = new SpannedCellPaintState();
         #endregion
 
         #region Properties
@@ -123,9 +124,35 @@ namespace KlonsLIB.Components.SpanCell
             clipBounds = DataGridViewCellExHelper.GetSpannedCellClipBounds(ownerCell, cellBounds2,
                 DataGridViewHelper.SingleVerticalBorderAdded(DataGridView),
                 DataGridViewHelper.SingleHorizontalBorderAdded(DataGridView));
-            using (var g = DataGridView.CreateGraphics())
+
+            // The grid invalidates single cells (e.g. the one that got selected or deselected),
+            // so only a part of the span may be repainted here. When the span looks different
+            // than the last time it was painted, repaint all of it to keep its parts consistent.
+            // The comparison must not depend on which cell of the span is being painted,
+            // so the owner cell derives its values the same way as the other cells do above.
+            var stateValue = value;
+            var stateErrorText = errorText;
+            var stateStyle = cellStyle;
+            if (m_OwnerCell == null)
             {
-                g.SetClip(clipBounds);
+                stateValue = GetValue(rowIndex);
+                stateErrorText = GetErrorText(rowIndex);
+                stateStyle = GetInheritedStyle(null, rowIndex, true);
+                GetFormattedValue(stateValue, rowIndex, ref stateStyle, null, null, DataGridViewDataErrorContexts.Display);
+            }
+            DataGridViewCellExHelper.InvalidateSpanIfAppearanceChanged(
+                ownerCell, ownerCell.m_PaintState, clipBounds,
+                (cellState & DataGridViewElementStates.Selected) != 0,
+                stateValue, stateErrorText, stateStyle);
+
+            // Paint on the Graphics we were given, not on DataGridView.CreateGraphics():
+            // painting directly to the screen bypasses the back buffer of a DoubleBuffered grid,
+            // which then overwrites the spanned cell with its own (never painted, black) content.
+            var g = graphics;
+            var savedClip = g.Clip;
+            g.SetClip(clipBounds, CombineMode.Intersect);
+            try
+            {
                 //Paint the content.
                 advancedBorderStyle = DataGridViewCellExHelper.AdjustCellBorderStyle(ownerCell);
                 ownerCell.NativePaint(g, clipBounds, cellBounds2, rowIndex, cellState,
@@ -156,6 +183,11 @@ namespace KlonsLIB.Components.SpanCell
                     };
                     rightBottomCell.PaintBorder(g, clipBounds, cellBounds2, cellStyle, advancedBorderStyle3);
                 }
+            }
+            finally
+            {
+                g.Clip = savedClip;
+                savedClip.Dispose();
             }
         }
 

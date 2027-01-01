@@ -552,8 +552,8 @@ namespace KlonsM.FormsEI
         }
 
         /// <summary>
-        /// Display adjustments of the lines: item ID and barcode in one column, unit code (UN/ECE) replaced by our unit
-        /// code (when found), VAT category letter by a Latvian word.
+        /// Display adjustments of the lines: unit code (UN/ECE) replaced by our unit code (when found), VAT category
+        /// letter by a Latvian word. The item identifiers are left as read; the grid shows the partner's item code and the barcode.
         /// </summary>
         public void AdjustLine(InvoiceView invoice)
         {
@@ -561,14 +561,6 @@ namespace KlonsM.FormsEI
             var table_units = MyData.DataSetKlonsM.M_UNITS;
             foreach (var line in invoice.InvoiceLines)
             {
-                line.ItemId = (line.ItemId, line.ItemBarCode) switch
-                {
-                    (null, null) => null,
-                    (null, _) => line.ItemBarCode,
-                    (_, null) => line.ItemId,
-                    _ => $"{line.ItemId}; {line.ItemBarCode}"
-                };
-
                 var code2 = line.Unit;
                 if (!code2.IsNOE())
                 {
@@ -692,12 +684,16 @@ namespace KlonsM.FormsEI
             {
                 var err = ReadInvoice(invoice.FullFileName, out var updated_invoice);
                 invoice.ReadFrom(updated_invoice);
+                // ReadFrom copies the invoice data only (Invoice); the file's own fields are InvoiceView's
+                invoice.ValidationMessage = updated_invoice.ValidationMessage;
+                invoice.InvoiceDocumentExtension = updated_invoice.InvoiceDocumentExtension;
                 UpdateEmail(invoice);
                 if (!err)
                 {
                     haserrors = true;
                 }
             }
+            dgvInvoiceList.Refresh();  // the rows are changed in place
             if (haserrors)
             {
                 tcTabs.SelectedTab = tpErrors;
@@ -1360,6 +1356,127 @@ namespace KlonsM.FormsEI
         private async void tsbSendToEDS_Click(object sender, EventArgs e)
         {
             await SendToEds();
+        }
+
+        /// <summary>
+        /// Toolbar: import the current e-invoice as a warehouse document.
+        /// </summary>
+        private void tsbImportDoc_Click(object sender, EventArgs e)
+        {
+            ImportCurrentInvoice();
+        }
+
+        /// <summary>Registration or VAT number as compared: letters and digits only, upper case, without a leading "LV".</summary>
+        static string NormRegNr(string regnr)
+        {
+            if (regnr.IsNOE()) return "";
+            var s = new string(regnr.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            return s.StartsWith("LV") ? s.Substring(2) : s;
+        }
+
+        /// <summary>True when the party's registration number or VAT number is our company's (Params).</summary>
+        bool IsOurCompany(string regnr, string vatnr)
+        {
+            var myregnr = NormRegNr(MyData.Params.CompRegNr);
+            var myvatnr = NormRegNr(MyData.Params.CompRegNrPVN);
+            regnr = NormRegNr(regnr);
+            vatnr = NormRegNr(vatnr);
+            if (myregnr != "" && (regnr == myregnr || vatnr == myregnr)) return true;
+            if (myvatnr != "" && (regnr == myvatnr || vatnr == myvatnr)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Opens the import form (Form_EInvoiceImport) for the current e-invoice, after the checks: the file must be
+        /// valid, of a kind that can be imported, and a received invoice (our own sales invoices are refused; when
+        /// the customer in the file is not our company the user is asked). When a partner card of the supplier
+        /// already has a warehouse document with the invoice's number and date, the invoice may have been imported
+        /// already: the user is asked whether to go on.
+        /// </summary>
+        void ImportCurrentInvoice()
+        {
+            var invoice = bsInvoiceList.Current as InvoiceView;
+            if (invoice == null)
+            {
+                MyMainForm.ShowWarning("Nav izvēlēts rēķins.", owner: this);
+                return;
+            }
+            if (invoice.ValidationMessage != "Ok")
+            {
+                MyMainForm.ShowWarning("Rēķina fails nav derīgs (skatīt kļūdu sarakstu).\nImportēt var tikai derīgu e-rēķinu.", owner: this);
+                return;
+            }
+            var kindmsg = Form_EInvoiceImport.CheckInvoiceKind(invoice);
+            if (kindmsg != "Ok")
+            {
+                MyMainForm.ShowWarning(kindmsg, owner: this);
+                return;
+            }
+            if (MyData.Params.CompRegNr.IsNOE() && MyData.Params.CompRegNrPVN.IsNOE())
+            {
+                MyMainForm.ShowWarning("Parametros nav norādīts uzņēmuma reģistrācijas numurs, " +
+                    "tāpēc nevar noteikt, vai rēķins ir saņemts vai izrakstīts.", owner: this);
+                return;
+            }
+            if (IsOurCompany(invoice.SupplierID, invoice.SupplierVatID))
+            {
+                MyMainForm.ShowWarning("Šis ir mūsu uzņēmuma izrakstīts (pārdošanas) rēķins.\n" +
+                    "Importēt var tikai saņemtos rēķinus.", owner: this);
+                return;
+            }
+            if (!IsOurCompany(invoice.CustomerID, invoice.CustomerVatID))
+            {
+                if (!MyMainForm.AskSomething(
+                    $"Rēķina saņēmējs ({invoice.CustomerName}, reģ.nr. {invoice.CustomerID}) nav mūsu uzņēmums.\n\nVai turpināt?",
+                    this)) return;
+            }
+
+            try
+            {
+                KlonsM.Classes.DataMLoader.CheckLoad();  // the partner list is needed for the check below
+                var partners = EInvoiceItemMapper.FindPartners(invoice.SupplierID, invoice.SupplierVatID);
+                EInvoiceItemMapper.SplitDocNumber(invoice.ID, out string sr, out string nr);
+                if (sr != null && sr.Length > 10) sr = sr.Substring(0, 10);  // as the import cuts them
+                if (nr != null && nr.Length > 20) nr = nr.Substring(0, 20);
+                if (invoice.IssueDate != null && !nr.IsNOE())
+                {
+                    var dt = invoice.IssueDate.Value.Date;
+                    var dr_partner = partners.FirstOrDefault(x => Form_EInvoiceImport.DocExists(x.ID, dt, sr, nr));
+                    if (dr_partner != null)
+                    {
+                        if (!MyMainForm.AskSomething(
+                            $"Partnerim {dr_partner.CODE} jau ir noliktavas dokuments {sr} {nr} ar datumu {dt:dd.MM.yyyy}.\n" +
+                            "Iespējams, šis rēķins jau ir importēts.\n\nVai turpināt?", this)) return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Form_Error.ShowException(ex, "Neizdevās pārbaudīt, vai rēķins jau ir importēts.");
+                return;
+            }
+
+            var fm = MyMainForm.ShowFormM<Form_EInvoiceImport>();
+            if (fm == null) return;
+            fm.SetInvoice(invoice);
+        }
+
+        /// <summary>
+        /// Called by the import form after it has moved an e-invoice file to another folder itself: if the file is
+        /// in the list shown, its row is taken out, and the folder list (file counts) is refreshed. The import form
+        /// does not depend on this form: it only tells the manager forms that happen to be open.
+        /// </summary>
+        public void FileMovedElsewhere(string oldfullfilename)
+        {
+            if (IsDisposed || oldfullfilename.IsNOE()) return;
+            var invoice = InvoiceList_Full.FirstOrDefault(x =>
+                string.Equals(x.FullFileName, oldfullfilename, StringComparison.OrdinalIgnoreCase));
+            if (invoice != null)
+            {
+                InvoiceList_Filtered.Remove(invoice);
+                InvoiceList_Full.Remove(invoice);
+            }
+            UpdateFolderList(silent: true);
         }
     }
 }

@@ -30,6 +30,7 @@ namespace KlonsM.Classes
                 ds.M_ACCOUNTTYPE,
                 ds.M_DOCS,
                 ds.M_DOCTYPES,
+                ds.M_ITEMS_MAP,
                 ds.M_ITEMS,
                 ds.M_ITEMS_TEXTS,
                 ds.M_ITEMS_CAT,
@@ -266,6 +267,27 @@ namespace KlonsM.Classes
             var ad = MyData.KlonsMTableAdapterManager.M_ROWSTableAdapter;
             ad.ClearBeforeFill = clearbefore;
             ad.FillBy_sp_mfilter_row_01(table_rows, iddoc);
+        }
+
+        /// <summary>
+        /// Loads the item mapping rows (M_ITEMS_MAP) of one partner; idstore null = of all partners. The table is not
+        /// part of FillAll: it is loaded by partner when the e-invoice import or the mapping list needs it. With
+        /// clearbefore false the rows are merged into those already loaded (by ID).
+        /// </summary>
+        public static bool LoadItemsMapByFilter(int? idstore, bool clearbefore)
+        {
+            return DoLoadCheckErrors(() =>
+            {
+                LoadItemsMapByFilterA(idstore, clearbefore);
+            });
+        }
+
+        public static void LoadItemsMapByFilterA(int? idstore, bool clearbefore)
+        {
+            var table_map = MyData.DataSetKlonsM.M_ITEMS_MAP;
+            var ad = MyData.KlonsMTableAdapterManager.M_ITEMS_MAPTableAdapter;
+            ad.ClearBeforeFill = clearbefore;
+            ad.FillBy_SP_M_FILTER_ITEMS_MAP_01(table_map, idstore);
         }
 
         public static bool LoadInvDocsByFilter(DateTime? dt1, DateTime? dt2, 

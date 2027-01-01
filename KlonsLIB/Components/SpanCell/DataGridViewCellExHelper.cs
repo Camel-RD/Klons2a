@@ -74,6 +74,33 @@ namespace KlonsLIB.Components.SpanCell
             return clipBounds;
         }
 
+        /// <summary>
+        /// Called while painting a spanned cell. The grid often repaints only a part of the span
+        /// (it invalidates single cells), so when the span is about to be painted with another
+        /// appearance than the last time, the whole span is invalidated and gets repainted
+        /// completely in the next paint pass.
+        /// </summary>
+        public static void InvalidateSpanIfAppearanceChanged<TCell>(
+            TCell ownerCell,
+            SpannedCellPaintState paintState,
+            Rectangle spannedClipBounds,
+            bool selected,
+            object value,
+            string errorText,
+            DataGridViewCellStyle cellStyle)
+            where TCell : DataGridViewCell, ISpannedCell
+        {
+            var dataGridView = ownerCell.DataGridView;
+            var currentCell = dataGridView.CurrentCellAddress;
+            bool focused = dataGridView.Focused
+                           && currentCell.X == ownerCell.ColumnIndex
+                           && currentCell.Y == ownerCell.RowIndex;
+            bool changed = paintState.Update(
+                selected, value, errorText, cellStyle, focused, ownerCell.IsInEditMode);
+            if (changed && spannedClipBounds.Width > 0 && spannedClipBounds.Height > 0)
+                dataGridView.Invalidate(spannedClipBounds);
+        }
+
         public static Rectangle GetSpannedCellBoundsFromChildCellBounds<TCell>(
             TCell childCell,
             Rectangle childCellBounds,
@@ -232,5 +259,51 @@ namespace KlonsLIB.Components.SpanCell
         }
 
 	    #endregion    
+    }
+
+    /// <summary>
+    /// Remembers what a spanned cell looked like the last time it was painted.
+    /// </summary>
+    sealed class SpannedCellPaintState
+    {
+        private bool m_Initialized;
+        private bool m_Selected;
+        private object m_Value;
+        private string m_ErrorText;
+        private DataGridViewCellStyle m_CellStyle;
+        private bool m_Focused;
+        private bool m_Editing;
+
+        /// <summary>
+        /// Stores the new appearance; returns true when it differs from the previous one.
+        /// </summary>
+        public bool Update(
+            bool selected,
+            object value,
+            string errorText,
+            DataGridViewCellStyle cellStyle,
+            bool focused,
+            bool editing)
+        {
+            if (m_Initialized
+                && m_Selected == selected
+                && Equals(m_Value, value)
+                && m_ErrorText == errorText
+                && m_Focused == focused
+                && m_Editing == editing
+                && (m_CellStyle == null ? cellStyle == null : m_CellStyle.Equals(cellStyle)))
+            {
+                return false;
+            }
+            m_Initialized = true;
+            m_Selected = selected;
+            m_Value = value;
+            m_ErrorText = errorText;
+            // the grid reuses its style objects, keep a copy.
+            m_CellStyle = cellStyle == null ? null : new DataGridViewCellStyle(cellStyle);
+            m_Focused = focused;
+            m_Editing = editing;
+            return true;
+        }
     }
 }

@@ -1,0 +1,106 @@
+-- 060: import of warehouse documents from e-invoice files. M_ITEMS_MAP maps a partner's item code (or, when the
+-- e-invoice has no code, the item name) to our item.
+--   IDSTORE - the partner (M_STORES)
+--   CODE    - the partner's item code as in the e-invoice: the seller's item identifier or, when there is none, the
+--             barcode (standard item identifier); NULL = the row is matched by NAME. Unique per partner.
+--   NAME    - the partner's item name: the key when CODE is NULL, otherwise the name last seen, for information
+--   IDITEM  - our item (M_ITEMS)
+--   IDUNITS - the partner's unit, when it differs from our item's unit; NULL = any unit
+--   COEF    - our quantity = partner's quantity x COEF (our price = partner's price / COEF); 1 = same unit
+
+CREATE SEQUENCE GEN_M_ITEMS_MAP_ID;
+
+CREATE TABLE M_ITEMS_MAP (
+    ID INTEGER NOT NULL,
+    IDSTORE INTEGER NOT NULL,
+    CODE VARCHAR(100),
+    NAME VARCHAR(300),
+    IDITEM INTEGER NOT NULL,
+    IDUNITS INTEGER,
+    COEF NUMERIC(15,6) DEFAULT 1 NOT NULL);
+
+ALTER TABLE M_ITEMS_MAP ADD CONSTRAINT PK_M_ITEMS_MAP PRIMARY KEY (ID);
+
+ALTER TABLE M_ITEMS_MAP ADD CONSTRAINT FK_M_ITEMS_MAP_IDSTORE FOREIGN KEY (IDSTORE) REFERENCES M_STORES (ID);
+
+ALTER TABLE M_ITEMS_MAP ADD CONSTRAINT FK_M_ITEMS_MAP_IDITEM FOREIGN KEY (IDITEM) REFERENCES M_ITEMS (ID);
+
+ALTER TABLE M_ITEMS_MAP ADD CONSTRAINT FK_M_ITEMS_MAP_IDUNITS FOREIGN KEY (IDUNITS) REFERENCES M_UNITS (ID);
+
+-- one row per partner's code; rows without a code (CODE is NULL) are not limited by a unique index
+CREATE UNIQUE INDEX M_ITEMS_MAP_CODE ON M_ITEMS_MAP (IDSTORE, CODE);
+
+SET TERM !! ;
+
+CREATE TRIGGER M_ITEMS_MAP_BI FOR M_ITEMS_MAP
+ACTIVE
+BEFORE INSERT
+POSITION 0
+as
+begin
+  if ((new.id is null) or (new.id < 0))  then
+    new.id = gen_id(gen_m_items_map_id,1);
+end!!
+
+CREATE PROCEDURE SP_M_GEN_ITEMS_MAP_ID
+RETURNS (
+  ID INTEGER)
+AS
+begin
+  id = gen_id(gen_m_items_map_id, 1);
+  suspend;
+end!!
+
+-- the mapping rows of one partner; PIDSTORE NULL = the rows of all partners
+CREATE PROCEDURE SP_M_FILTER_ITEMS_MAP_01 (
+    PIDSTORE INTEGER)
+RETURNS (
+    ID TYPE OF COLUMN M_ITEMS_MAP.ID,
+    IDSTORE TYPE OF COLUMN M_ITEMS_MAP.IDSTORE,
+    CODE TYPE OF COLUMN M_ITEMS_MAP.CODE,
+    NAME TYPE OF COLUMN M_ITEMS_MAP.NAME,
+    IDITEM TYPE OF COLUMN M_ITEMS_MAP.IDITEM,
+    IDUNITS TYPE OF COLUMN M_ITEMS_MAP.IDUNITS,
+    COEF TYPE OF COLUMN M_ITEMS_MAP.COEF)
+AS
+begin
+    for select
+        m_items_map.id,
+        m_items_map.idstore,
+        m_items_map.code,
+        m_items_map.name,
+        m_items_map.iditem,
+        m_items_map.idunits,
+        m_items_map.coef
+    from m_items_map
+    where :pidstore is null or
+        m_items_map.idstore = :pidstore
+    order by m_items_map.idstore, m_items_map.code, m_items_map.name
+    into
+        :id,
+        :idstore,
+        :code,
+        :name,
+        :iditem,
+        :idunits,
+        :coef
+    do
+    begin
+        suspend;
+    end
+end!!
+
+SET TERM ; !!
+
+GRANT EXECUTE ON PROCEDURE SP_M_GEN_ITEMS_MAP_ID TO KLONS WITH GRANT OPTION;
+GRANT EXECUTE ON PROCEDURE SP_M_FILTER_ITEMS_MAP_01 TO KLONS WITH GRANT OPTION;
+GRANT USAGE ON SEQUENCE GEN_M_ITEMS_MAP_ID TO KLONS WITH GRANT OPTION;
+GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON M_ITEMS_MAP TO KLONS WITH GRANT OPTION;
+GRANT EXECUTE ON PROCEDURE SP_M_GEN_ITEMS_MAP_ID TO ROLE USERS;
+GRANT EXECUTE ON PROCEDURE SP_M_FILTER_ITEMS_MAP_01 TO ROLE USERS;
+GRANT USAGE ON SEQUENCE GEN_M_ITEMS_MAP_ID TO ROLE USERS;
+GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES ON M_ITEMS_MAP TO ROLE USERS;
+
+UPDATE Params
+SET PVALUE = '060'
+WHERE PNAME = 'version';
