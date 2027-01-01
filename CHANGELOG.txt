@@ -1,3 +1,7 @@
+v2027.01.#01
+	E-rēķini:
+		pievienots e-rēķinu imports
+
 v2026.12.#07
 	E-rēķini:
 		pievienota avansa rēķinu apstrāde

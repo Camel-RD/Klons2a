@@ -152,6 +152,7 @@ Programmas noliktavas uzskaites modulī ietilspst:
   - e-Rēķinu eksports
   - e-Rēķinu pārlūks
   - e-Rēķinu imports
+  - e-Rēķinu saraksts no EDS
 
   
 **SVARĪGI !!!**
